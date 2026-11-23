@@ -13,6 +13,8 @@
 use chrono::{DateTime, Datelike, Duration, NaiveDate, Utc};
 use sqlx::SqlitePool;
 use std::collections::{HashMap, HashSet};
+use std::sync::LazyLock;
+use tokio::sync::Mutex;
 
 use crate::error::AppError;
 use crate::models::app::AppJoinCols;
@@ -41,6 +43,9 @@ const BROWSER_FAMILIES: [(&str, &[&str]); 3] = [
 ];
 
 pub struct EntityService;
+
+/// 串行化自动合并组落库与解散，避免首屏并发请求同时检测到新组后重复 INSERT 撞唯一索引。
+static AUTO_GROUP_SYNC_LOCK: LazyLock<Mutex<()>> = LazyLock::new(|| Mutex::new(()));
 
 #[derive(Debug, Clone)]
 pub(crate) struct AppAgg {
@@ -782,6 +787,7 @@ impl EntityService {
 
     /// 解散一个自动组：写 suppression，删组。manual 组同样删掉。
     pub async fn dissolve_group(pool: &SqlitePool, id: i64) -> Result<(), AppError> {
+        let _guard = AUTO_GROUP_SYNC_LOCK.lock().await;
         let row: Option<(Option<String>,)> =
             sqlx::query_as("SELECT AutoKey FROM EntityMergeGroups WHERE ID = ?")
                 .bind(id)
@@ -2156,8 +2162,10 @@ async fn load_suppressions(pool: &SqlitePool) -> Result<HashSet<String>, AppErro
     Ok(rows.into_iter().map(|(r,)| r).collect())
 }
 
-/// 自动组落库（幂等）。判定用全量应用表：只看本窗口会让「今天没跑的成员」整组消失。
+/// 自动组落库（幂等、并发安全）。判定用全量应用表：只看本窗口会让「今天没跑的成员」整组消失。
 async fn sync_auto_groups(pool: &SqlitePool) -> Result<(), AppError> {
+    let _guard = AUTO_GROUP_SYNC_LOCK.lock().await;
+
     let all = load_app_aggregates_all(pool).await?;
     let no_excluded: HashSet<i64> = HashSet::new();
     let browser_ids: HashSet<i64> = resolve_browser_apps(&all, &no_excluded)
@@ -2214,34 +2222,58 @@ async fn sync_auto_groups(pool: &SqlitePool) -> Result<(), AppError> {
         rows.into_iter().map(|(key,)| key).collect()
     };
 
-    for group in &auto_groups {
-        if existing_keys.contains(&group.key) {
-            continue;
-        }
+    let pending: Vec<_> = auto_groups
+        .iter()
+        .filter(|group| !existing_keys.contains(&group.key))
+        .collect();
+    if pending.is_empty() {
+        return Ok(());
+    }
+
+    let mut tx = pool.begin().await?;
+    for group in pending {
         let primary = group
             .members
             .first()
             .cloned()
             .unwrap_or_else(|| group.name.clone());
         let result = sqlx::query(
-            "INSERT INTO EntityMergeGroups (Name, Kind, AutoKey, PrimaryRef, IsAuto, UpdatedAt) VALUES (?, 'app', ?, ?, 1, datetime('now'))",
+            r#"
+            INSERT INTO EntityMergeGroups (Name, Kind, AutoKey, PrimaryRef, IsAuto, UpdatedAt)
+            VALUES (?, 'app', ?, ?, 1, datetime('now'))
+            ON CONFLICT(AutoKey) WHERE AutoKey IS NOT NULL DO NOTHING
+            "#,
         )
         .bind(&group.name)
         .bind(&group.key)
         .bind(&primary)
-        .execute(pool)
+        .execute(&mut *tx)
         .await?;
-        let group_id = result.last_insert_rowid();
-        for member in group.members.iter().take(GROUP_ORDER_MAX) {
-            sqlx::query(
-                "INSERT OR IGNORE INTO EntityMergeMembers (GroupID, MemberRef, AddedAt) VALUES (?, ?, datetime('now'))",
-            )
-            .bind(group_id)
-            .bind(member)
-            .execute(pool)
-            .await?;
+
+        let group_id = if result.rows_affected() > 0 {
+            Some(result.last_insert_rowid())
+        } else {
+            let existing: Option<(i64,)> =
+                sqlx::query_as("SELECT ID FROM EntityMergeGroups WHERE AutoKey = ?")
+                    .bind(&group.key)
+                    .fetch_optional(&mut *tx)
+                    .await?;
+            existing.map(|(id,)| id)
+        };
+
+        if let Some(group_id) = group_id {
+            for member in group.members.iter().take(GROUP_ORDER_MAX) {
+                sqlx::query(
+                    "INSERT OR IGNORE INTO EntityMergeMembers (GroupID, MemberRef, AddedAt) VALUES (?, ?, datetime('now'))",
+                )
+                .bind(group_id)
+                .bind(member)
+                .execute(&mut *tx)
+                .await?;
+            }
         }
     }
+    tx.commit().await?;
 
     Ok(())
 }
@@ -2840,6 +2872,85 @@ mod tests {
         assert!(groups.groups.is_empty());
         assert_eq!(groups.suppressed.len(), 1);
         let _ = app_id;
+    }
+
+    #[tokio::test]
+    async fn concurrent_entity_queries_do_not_collide_on_auto_group_insert() {
+        let db_dir = test_config_dir("concurrent-auto-group");
+        let db_path = db_dir.join("concurrent.db");
+        let _ = std::fs::remove_file(&db_path);
+        let opts = sqlx::sqlite::SqliteConnectOptions::new()
+            .filename(&db_path)
+            .create_if_missing(true);
+        let pool = sqlx::sqlite::SqlitePoolOptions::new()
+            .max_connections(4)
+            .connect_with(opts)
+            .await
+            .expect("open file sqlite");
+        crate::migrations::run(&pool, "Asia/Shanghai")
+            .await
+            .expect("run migrations");
+        let _ = seed(&pool).await;
+        let config = ConfigService::new(&db_dir);
+
+        let category: (i64,) = sqlx::query_as("SELECT ID FROM CategoryModels LIMIT 1")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        let setup = sqlx::query(
+            r#"INSERT INTO AppModels (Name, Alias, CategoryID, TotalTime, File, IconFile, Description, Publisher)
+               VALUES ('Super-Productivity-Setup', NULL, ?, 120, 'D:\Downloads\Super-Productivity-Setup.exe', NULL, 'Super Productivity', NULL)"#,
+        )
+        .bind(category.0)
+        .execute(&pool)
+        .await
+        .unwrap()
+        .last_insert_rowid();
+        let main = sqlx::query(
+            r#"INSERT INTO AppModels (Name, Alias, CategoryID, TotalTime, File, IconFile, Description, Publisher)
+               VALUES ('Super Productivity', NULL, ?, 600, 'D:\Downloads\Super Productivity.exe', NULL, 'Super Productivity', NULL)"#,
+        )
+        .bind(category.0)
+        .execute(&pool)
+        .await
+        .unwrap()
+        .last_insert_rowid();
+
+        for (id, seconds) in [(main, 600_i64), (setup, 120_i64)] {
+            sqlx::query(
+                "INSERT INTO HoursLogModels (DataTime, AppModelID, Time) VALUES ('2026-11-12T04:00:00+00:00', ?, ?)",
+            )
+            .bind(id)
+            .bind(seconds)
+            .execute(&pool)
+            .await
+            .unwrap();
+        }
+
+        let day = chrono::NaiveDate::from_ymd_opt(2026, 11, 12).unwrap();
+        let prev = chrono::NaiveDate::from_ymd_opt(2026, 11, 11).unwrap();
+        let (r1, r2, r3, r4) = tokio::join!(
+            EntityService::list(&pool, &config, day, day, "Asia/Shanghai", false, None),
+            EntityService::list(&pool, &config, prev, prev, "Asia/Shanghai", false, None),
+            EntityService::hours(&pool, &config, day, day, "hour", "Asia/Shanghai", false),
+            EntityService::hours(&pool, &config, prev, prev, "hour", "Asia/Shanghai", false),
+        );
+
+        assert!(r1.is_ok(), "list today failed: {:?}", r1.err());
+        assert!(r2.is_ok(), "list prev failed: {:?}", r2.err());
+        assert!(r3.is_ok(), "hours today failed: {:?}", r3.err());
+        assert!(r4.is_ok(), "hours prev failed: {:?}", r4.err());
+
+        let count: (i64,) = sqlx::query_as(
+            "SELECT COUNT(*) FROM EntityMergeGroups WHERE AutoKey IS NOT NULL",
+        )
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        assert_eq!(count.0, 1);
+
+        pool.close().await;
+        let _ = std::fs::remove_dir_all(&db_dir);
     }
 
     #[test]
