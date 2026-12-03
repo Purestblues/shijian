@@ -14,22 +14,26 @@ namespace ShiJian.Tests;
 public class SmoothScrollTests
 {
     [Fact]
-    public void ComputeNextOffset_WheelDecayIsPerceptibleAndConvergesWithinBudget()
+    public void ComputeSpringStep_GentleStartZeroOvershootAndConvergesWithinBudget()
     {
         var current = new Vector(0, 0);
+        var velocity = Vector.Zero;
         var target = new Vector(0, SmoothScroll.WheelStepPx);
         var snapped = false;
 
-        var firstFrame = SmoothScroll.ComputeNextOffset(current, target, 1.0 / 60.0, SmoothScroll.WheelDecayRate, out _);
+        // 临界阻尼弹簧第 1 帧速度从 0 平滑起升，不应像一阶指数衰减那样骤跳超过 6%
+        var firstFrame = SmoothScroll.ComputeSpringStep(
+            current, velocity, target, 1.0 / 60.0, SmoothScroll.WheelSpringOmega, out var firstVel, out _);
         var firstFrameFraction = firstFrame.Y / target.Y;
-        // 离散滚轮每帧温和起步（~17.5%），避免单帧骤跳超过 22%
-        Assert.InRange(firstFrameFraction, 0.12, 0.22);
+        Assert.InRange(firstFrameFraction, 0.008, 0.06);
+        Assert.True(firstVel.Y > 0);
 
-        for (var frame = 0; frame < 45; frame++)
+        for (var frame = 0; frame < 60; frame++)
         {
-            var next = SmoothScroll.ComputeNextOffset(current, target, 1.0 / 60.0, SmoothScroll.WheelDecayRate, out snapped);
+            var next = SmoothScroll.ComputeSpringStep(
+                current, velocity, target, 1.0 / 60.0, SmoothScroll.WheelSpringOmega, out velocity, out snapped);
             Assert.True(next.Y >= current.Y, "Offset should move monotonically toward target");
-            Assert.True(next.Y <= target.Y, "Exponential decay must not overshoot target");
+            Assert.True(next.Y <= target.Y + 1e-6, "Critically-damped spring must not overshoot target");
             current = next;
             if (snapped)
             {
@@ -37,37 +41,98 @@ public class SmoothScrollTests
             }
         }
 
-        Assert.True(snapped, "Wheel smooth scroll should snap within ~45 frames at 60Hz");
+        Assert.True(snapped, "Wheel spring scroll should converge cleanly within ~60 frames at 60Hz");
         Assert.Equal(target, current);
+        Assert.Equal(Vector.Zero, velocity);
+    }
+
+    [Fact]
+    public void ComputeSpringStep_IsFramerateIndependentAcross60HzAnd144Hz()
+    {
+        var target = new Vector(0, SmoothScroll.WheelStepPx * 2);
+
+        var pos60 = Vector.Zero;
+        var vel60 = Vector.Zero;
+        for (var i = 0; i < 9; i++)
+        {
+            pos60 = SmoothScroll.ComputeSpringStep(
+                pos60, vel60, target, 1.0 / 60.0, SmoothScroll.WheelSpringOmega, out vel60, out _);
+        }
+
+        // 144Hz 下模拟同样的 0.15s（取 21 帧 + 补足剩余时间）
+        var pos144 = Vector.Zero;
+        var vel144 = Vector.Zero;
+        const double totalSeconds = 9.0 / 60.0;
+        const double dt144 = 1.0 / 144.0;
+        var steps144 = (int)Math.Floor(totalSeconds / dt144);
+        for (var i = 0; i < steps144; i++)
+        {
+            pos144 = SmoothScroll.ComputeSpringStep(
+                pos144, vel144, target, dt144, SmoothScroll.WheelSpringOmega, out vel144, out _);
+        }
+        var remainder = totalSeconds - steps144 * dt144;
+        if (remainder > 1e-6)
+        {
+            pos144 = SmoothScroll.ComputeSpringStep(
+                pos144, vel144, target, remainder, SmoothScroll.WheelSpringOmega, out vel144, out _);
+        }
+
+        Assert.InRange(Math.Abs(pos60.Y - pos144.Y), 0.0, 0.5);
+        Assert.InRange(Math.Abs(vel60.Y - vel144.Y), 0.0, 2.0);
+    }
+
+    [Fact]
+    public void ComputeSpringStep_MidFlightTargetUpdatePreservesVelocityContinuity()
+    {
+        var pos = Vector.Zero;
+        var vel = Vector.Zero;
+        var target1 = new Vector(0, SmoothScroll.WheelStepPx);
+
+        for (var i = 0; i < 5; i++)
+        {
+            pos = SmoothScroll.ComputeSpringStep(
+                pos, vel, target1, 1.0 / 60.0, SmoothScroll.WheelSpringOmega, out vel, out _);
+        }
+
+        Assert.True(vel.Y > 100.0, "Mid-flight spring should carry continuous velocity");
+
+        var target2 = target1 + new Vector(0, SmoothScroll.WheelStepPx);
+        var nextPos = SmoothScroll.ComputeSpringStep(
+            pos, vel, target2, 1.0 / 60.0, SmoothScroll.WheelSpringOmega, out var nextVel, out var snapped);
+
+        Assert.False(snapped);
+        Assert.True(nextPos.Y > pos.Y);
+        Assert.True(nextVel.Y >= vel.Y * 0.9, "Adding target mid-flight should smoothly accelerate without dropping velocity to zero");
     }
 
     [Fact]
     public void ComputeWheelStep_DistinguishesPrecisionTrackpadAndBurstAcceleration()
     {
-        var precision = SmoothScroll.ComputeWheelStep(new Vector(0, -0.3), 16, new Vector(0, -0.3), out var precisionDecay);
-        Assert.Equal(SmoothScroll.PrecisionDecayRate, precisionDecay);
+        var precision = SmoothScroll.ComputeWheelStep(new Vector(0, -0.3), 16, new Vector(0, -0.3), out var precisionOmega);
+        Assert.Equal(SmoothScroll.PrecisionSpringOmega, precisionOmega);
         Assert.Equal(0.3 * SmoothScroll.WheelStepPx, precision.Y, 3);
 
-        var singleWheel = SmoothScroll.ComputeWheelStep(new Vector(0, -1.0), 300, Vector.Zero, out var wheelDecay);
-        Assert.Equal(SmoothScroll.WheelDecayRate, wheelDecay);
+        var singleWheel = SmoothScroll.ComputeWheelStep(new Vector(0, -1.0), 300, Vector.Zero, out var wheelOmega);
+        Assert.Equal(SmoothScroll.WheelSpringOmega, wheelOmega);
         Assert.Equal(SmoothScroll.WheelStepPx, singleWheel.Y, 3);
 
-        var burstWheel = SmoothScroll.ComputeWheelStep(new Vector(0, -1.0), 40, new Vector(0, -1.0), out var burstDecay);
-        Assert.Equal(SmoothScroll.WheelDecayRate, burstDecay);
+        var burstWheel = SmoothScroll.ComputeWheelStep(new Vector(0, -1.0), 40, new Vector(0, -1.0), out var burstOmega);
+        Assert.Equal(SmoothScroll.WheelSpringOmega, burstOmega);
         Assert.True(burstWheel.Y > SmoothScroll.WheelStepPx);
         Assert.True(burstWheel.Y <= SmoothScroll.WheelStepPx * SmoothScroll.MaxBurstMultiplier);
     }
 
     [Fact]
-    public void ComputeNextOffset_AlreadyWithinThreshold_SnapsImmediately()
+    public void ComputeSpringStep_AlreadyWithinThreshold_SnapsImmediately()
     {
         var target = new Vector(0, 120);
-        var current = new Vector(0, 119.75);
+        var current = new Vector(0, 119.85);
 
-        var next = SmoothScroll.ComputeNextOffset(current, target, 1.0 / 60.0, out var snapped);
+        var next = SmoothScroll.ComputeSpringStep(current, Vector.Zero, target, 1.0 / 60.0, out var nextVel, out var snapped);
 
         Assert.True(snapped);
         Assert.Equal(target, next);
+        Assert.Equal(Vector.Zero, nextVel);
     }
 
     [AvaloniaFact]
@@ -210,6 +275,39 @@ public class SmoothScrollTests
         }
         finally
         {
+            Motion.SetEnabled(true);
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public void MotionEnabled_MouseWheelStartsSpringAnimation()
+    {
+        var sv = new ScrollViewer
+        {
+            Height = 150,
+            Content = new Border { Width = 200, Height = 1200 }
+        };
+        var window = new Window
+        {
+            Width = 260,
+            Height = 160,
+            Content = sv
+        };
+
+        try
+        {
+            SmoothScroll.EnsureRegistered();
+            Motion.SetEnabled(true);
+            window.Show();
+            Dispatcher.UIThread.RunJobs();
+
+            window.MouseWheel(new Point(50, 50), new Vector(0, -1));
+            Assert.True(SmoothScroll.IsAnimating(sv));
+        }
+        finally
+        {
+            SmoothScroll.CancelAnimation(sv);
             Motion.SetEnabled(true);
             window.Close();
         }

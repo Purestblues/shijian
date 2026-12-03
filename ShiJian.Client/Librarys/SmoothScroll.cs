@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using Avalonia;
 using Avalonia.Animation.Easings;
@@ -15,38 +16,38 @@ namespace ShiJian.Client.Librarys;
 
 /// <summary>
 /// 全局应用内平滑滚动拦截器（N13 + Interaction Motion Redesign）。
-/// 为应用内 <see cref="ScrollViewer"/> 提供双模态（离散滚轮惯性 / 高精度触控板高阻尼）与
-/// 程序化曲线跳转（<see cref="AnimateTo"/> / <see cref="ScrollBy"/>），
+/// 为应用内 <see cref="ScrollViewer"/> 提供基于二阶临界阻尼弹簧（位置与速度 C1 连续）的双模态惯性滚动
+/// （离散滚轮长滑行 / 高精度触控板高阻尼）与程序化曲线跳转（<see cref="AnimateTo"/> / <see cref="ScrollBy"/>），
 /// 遵循 <see cref="Motion.IsEnabled"/> 系统减动效偏好，并处理嵌套边界穿透与滑块拖拽打断。
 /// </summary>
 public static class SmoothScroll
 {
     /// <summary>单格离散鼠标滚轮的基础滚动步长（像素）</summary>
-    public const double WheelStepPx = 96.0;
+    public const double WheelStepPx = 116.0;
 
-    /// <summary>离散鼠标滚轮指数衰减速率（1/秒）：约 260ms 达到 95% 沉降，~300ms 贴合收敛</summary>
-    public const double WheelDecayRate = 11.5;
+    /// <summary>离散鼠标滚轮临界阻尼弹簧角频率（rad/s）：柔和加速起滑 + ~500ms 无极滑行收敛</summary>
+    public const double WheelSpringOmega = 11.5;
 
-    /// <summary>高精度触控板微增量衰减速率（1/秒）：约 95ms 顺滑跟手不粘滞</summary>
-    public const double PrecisionDecayRate = 28.0;
-
-    /// <summary>向后兼容默认衰减常量（等同于离散鼠标滚轮衰减）</summary>
-    public const double DecayRate = WheelDecayRate;
+    /// <summary>高精度触控板/自由滚轮微增量临界阻尼弹簧角频率（rad/s）：跟手不粘滞且平滑过滤微小抖动</summary>
+    public const double PrecisionSpringOmega = 20.0;
 
     /// <summary>低于该滚轮 delta 幅度判定为高精度触控板/微增量手势</summary>
     public const double PrecisionDeltaThreshold = 0.85;
 
-    /// <summary>距离目标小于该阈值（像素）时直接对齐并结束动画</summary>
-    public const double SnapThresholdPx = 0.35;
+    /// <summary>距离目标小于该阈值（像素）且速度低于 <see cref="SnapVelocityPxPerSec"/> 时对齐并结束动画</summary>
+    public const double SnapThresholdPx = 0.25;
+
+    /// <summary>弹簧收尾吸附的速度阈值（像素/秒）</summary>
+    public const double SnapVelocityPxPerSec = 2.0;
 
     /// <summary>连续滚轮同向连击加速时间窗口（毫秒）</summary>
-    public const double BurstWindowMs = 140.0;
+    public const double BurstWindowMs = 240.0;
 
-    /// <summary>连击加速最大倍率（1.0x → 1.28x 线性加速）</summary>
-    public const double MaxBurstMultiplier = 1.28;
+    /// <summary>连击加速最大倍率（1.0x → 2.1x 平滑加速）</summary>
+    public const double MaxBurstMultiplier = 2.1;
 
-    /// <summary>未消费累积待滚距离上限（像素），防止长距离连续甩滚尾迹失控</summary>
-    public const double MaxPendingDeltaPx = 900.0;
+    /// <summary>未消费累积待滚距离上限（像素），兼顾长页面连续甩滚惯性与可控边界</summary>
+    public const double MaxPendingDeltaPx = 2400.0;
 
     public static readonly AttachedProperty<bool> IsEnabledProperty =
         AvaloniaProperty.RegisterAttached<Control, ScrollViewer, bool>(
@@ -59,7 +60,7 @@ public static class SmoothScroll
 
     private enum ScrollAnimMode
     {
-        ExponentialDamping,
+        CriticallyDampedSpring,
         TimedCurve
     }
 
@@ -69,10 +70,12 @@ public static class SmoothScroll
         public Vector StartOffset;
         public Vector TargetOffset;
         public Vector LastAppliedOffset;
+        public Vector Velocity;
         public Vector LastWheelDelta;
         public long LastWheelTickMs;
+        public long LastWheelStopwatchTick;
         public TimeSpan LastFrameTimestamp;
-        public double DecayRate = WheelDecayRate;
+        public double SpringOmega = WheelSpringOmega;
         public double CurveElapsedSeconds;
         public double CurveDurationSeconds;
         public Easing CurveEasing = MotionTokens.Standard();
@@ -127,6 +130,7 @@ public static class SmoothScroll
             state.TargetOffset = viewer.Offset;
             state.StartOffset = viewer.Offset;
             state.LastAppliedOffset = viewer.Offset;
+            state.Velocity = Vector.Zero;
             state.LastFrameTimestamp = TimeSpan.Zero;
             state.CurveElapsedSeconds = 0;
         }
@@ -167,6 +171,7 @@ public static class SmoothScroll
         state.StartOffset = viewer.Offset;
         state.TargetOffset = clamped;
         state.LastAppliedOffset = viewer.Offset;
+        state.Velocity = Vector.Zero;
         state.LastFrameTimestamp = TimeSpan.Zero;
         state.CurveElapsedSeconds = 0;
         state.CurveDurationSeconds = effectiveDuration.TotalSeconds;
@@ -194,17 +199,17 @@ public static class SmoothScroll
         AnimateTo(viewer, baseOffset + delta, duration);
     }
 
-    /// <summary>根据滚轮/触控板增量和连击间隔计算单次目标位移及匹配的指数衰减速率</summary>
-    public static Vector ComputeWheelStep(Vector delta, double elapsedMs, Vector previousDelta, out double decayRate)
+    /// <summary>根据滚轮/触控板增量和连击间隔计算单次目标位移及匹配的临界阻尼弹簧角频率</summary>
+    public static Vector ComputeWheelStep(Vector delta, double elapsedMs, Vector previousDelta, out double springOmega)
     {
         var magnitude = Math.Max(Math.Abs(delta.X), Math.Abs(delta.Y));
         if (magnitude > 0 && magnitude < PrecisionDeltaThreshold)
         {
-            decayRate = PrecisionDecayRate;
+            springOmega = PrecisionSpringOmega;
             return new Vector(-delta.X * WheelStepPx, -delta.Y * WheelStepPx);
         }
 
-        decayRate = WheelDecayRate;
+        springOmega = WheelSpringOmega;
         var multiplier = 1.0;
 
         var sameSignY = Math.Abs(delta.Y) > 1e-6 && Math.Sign(delta.Y) == Math.Sign(previousDelta.Y);
@@ -217,36 +222,72 @@ public static class SmoothScroll
         return new Vector(-delta.X * WheelStepPx * multiplier, -delta.Y * WheelStepPx * multiplier);
     }
 
-    /// <summary>使用默认离散滚轮衰减速率计算指数阻尼下一帧偏移量</summary>
-    public static Vector ComputeNextOffset(Vector current, Vector target, double dtSeconds, out bool snapped)
-        => ComputeNextOffset(current, target, dtSeconds, WheelDecayRate, out snapped);
+    /// <summary>使用默认离散滚轮弹簧角频率计算临界阻尼弹簧下一帧位置与速度</summary>
+    public static Vector ComputeSpringStep(
+        Vector current,
+        Vector velocity,
+        Vector target,
+        double dtSeconds,
+        out Vector nextVelocity,
+        out bool snapped)
+        => ComputeSpringStep(current, velocity, target, dtSeconds, WheelSpringOmega, out nextVelocity, out snapped);
 
-    /// <summary>使用指定衰减速率计算指数阻尼下一帧滚动偏移量</summary>
-    public static Vector ComputeNextOffset(Vector current, Vector target, double dtSeconds, double decayRate, out bool snapped)
+    /// <summary>
+    /// 使用二阶临界阻尼弹簧（Critically-Damped Spring）精确解析解计算下一帧位置与速度。
+    /// 位置与速度 C1 连续、零过冲、严格帧率无关。
+    /// </summary>
+    public static Vector ComputeSpringStep(
+        Vector current,
+        Vector velocity,
+        Vector target,
+        double dtSeconds,
+        double angularFrequency,
+        out Vector nextVelocity,
+        out bool snapped)
     {
-        var dx = target.X - current.X;
-        var dy = target.Y - current.Y;
+        var dt = Math.Clamp(dtSeconds, 0.0, 0.05);
+        var omega = Math.Max(0.1, angularFrequency);
 
-        var snapX = Math.Abs(dx) <= SnapThresholdPx;
-        var snapY = Math.Abs(dy) <= SnapThresholdPx;
+        var nextX = StepAxisSpring(current.X, velocity.X, target.X, dt, omega, out var nextVelX, out var snapX);
+        var nextY = StepAxisSpring(current.Y, velocity.Y, target.Y, dt, omega, out var nextVelY, out var snapY);
 
-        if (snapX && snapY)
+        nextVelocity = new Vector(nextVelX, nextVelY);
+        snapped = snapX && snapY;
+        return snapped ? target : new Vector(nextX, nextY);
+    }
+
+    private static double StepAxisSpring(
+        double current,
+        double velocity,
+        double target,
+        double dt,
+        double omega,
+        out double nextVelocity,
+        out bool snapped)
+    {
+        var delta = current - target;
+        if (Math.Abs(delta) <= SnapThresholdPx && Math.Abs(velocity) <= SnapVelocityPxPerSec)
         {
+            nextVelocity = 0.0;
             snapped = true;
             return target;
         }
 
-        // dt 上限钳位到 100ms，避免切窗/卡顿回来出现瞬跳
-        var dt = Math.Clamp(dtSeconds, 0.0, 0.1);
-        var factor = 1.0 - Math.Exp(-dt * decayRate);
+        var exp = Math.Exp(-omega * dt);
+        var temp = velocity + omega * delta;
+        var next = target + (delta + temp * dt) * exp;
+        var nextVel = (velocity - omega * temp * dt) * exp;
 
-        var nextX = snapX ? target.X : current.X + dx * factor;
-        var nextY = snapY ? target.Y : current.Y + dy * factor;
+        if (Math.Abs(target - next) <= SnapThresholdPx && Math.Abs(nextVel) <= SnapVelocityPxPerSec)
+        {
+            nextVelocity = 0.0;
+            snapped = true;
+            return target;
+        }
 
-        snapped = Math.Abs(target.X - nextX) <= SnapThresholdPx
-                  && Math.Abs(target.Y - nextY) <= SnapThresholdPx;
-
-        return snapped ? target : new Vector(nextX, nextY);
+        nextVelocity = nextVel;
+        snapped = false;
+        return next;
     }
 
     /// <summary>判断 ScrollViewer 在指定滚轮方向上是否仍有可滚动空间</summary>
@@ -297,6 +338,7 @@ public static class SmoothScroll
                 }
                 state.IsAnimating = false;
                 state.LastAppliedOffset = sv.Offset;
+                state.Velocity = Vector.Zero;
                 state.LastFrameTimestamp = TimeSpan.Zero;
                 state.CurveElapsedSeconds = 0;
             }
@@ -353,13 +395,23 @@ public static class SmoothScroll
         if (!Motion.IsEnabled || !GetIsEnabled(sv)) return;
         if (e.KeyModifiers.HasFlag(KeyModifiers.Control)) return;
 
+        var effectiveDelta = e.Delta;
+        if (e.KeyModifiers.HasFlag(KeyModifiers.Shift)
+            && Math.Abs(effectiveDelta.X) < 1e-6
+            && Math.Abs(effectiveDelta.Y) > 1e-6
+            && sv.HorizontalScrollBarVisibility != ScrollBarVisibility.Disabled
+            && GetMaxOffset(sv).X > 0.5)
+        {
+            effectiveDelta = new Vector(effectiveDelta.Y, 0);
+        }
+
         // 优先让更内层的可滚动容器消化本次滚轮；仅当内层无法在该方向继续滚动时才由外层接管
-        if (HasInnerScrollableConsumer(sv, e.Source as Visual, e.Delta))
+        if (HasInnerScrollableConsumer(sv, e.Source as Visual, effectiveDelta))
         {
             return;
         }
 
-        if (!CanScrollInDirection(sv, e.Delta))
+        if (!CanScrollInDirection(sv, effectiveDelta))
         {
             return;
         }
@@ -367,34 +419,45 @@ public static class SmoothScroll
         var state = States.GetOrCreateValue(sv);
 
         // 若外部操作（拖拽滚动条或编程重置）修改了 Offset，则从最新 Offset 重新起算
-        if (!state.IsAnimating || state.Mode != ScrollAnimMode.ExponentialDamping || HasExternalOffsetChange(sv, state))
+        var externalReset = !state.IsAnimating
+                            || state.Mode != ScrollAnimMode.CriticallyDampedSpring
+                            || HasExternalOffsetChange(sv, state);
+        if (externalReset)
         {
-            state.Mode = ScrollAnimMode.ExponentialDamping;
-            state.TargetOffset = state.IsAnimating && !HasExternalOffsetChange(sv, state)
-                ? state.TargetOffset
-                : sv.Offset;
+            state.Mode = ScrollAnimMode.CriticallyDampedSpring;
+            state.TargetOffset = sv.Offset;
             state.LastAppliedOffset = sv.Offset;
+            state.Velocity = Vector.Zero;
             state.LastFrameTimestamp = TimeSpan.Zero;
         }
 
         var nowMs = Environment.TickCount64;
         var elapsedMs = state.LastWheelTickMs > 0 ? Math.Max(0.0, nowMs - state.LastWheelTickMs) : BurstWindowMs + 1;
-        var step = ComputeWheelStep(e.Delta, elapsedMs, state.LastWheelDelta, out var decayRate);
+        var step = ComputeWheelStep(effectiveDelta, elapsedMs, state.LastWheelDelta, out var springOmega);
         state.LastWheelTickMs = nowMs;
-        state.LastWheelDelta = e.Delta;
-        state.DecayRate = decayRate;
+        state.LastWheelStopwatchTick = Stopwatch.GetTimestamp();
+        state.LastWheelDelta = effectiveDelta;
+        state.SpringOmega = springOmega;
 
         var maskedStep = new Vector(
             sv.HorizontalScrollBarVisibility != ScrollBarVisibility.Disabled ? step.X : 0,
             sv.VerticalScrollBarVisibility != ScrollBarVisibility.Disabled ? step.Y : 0);
 
-        var rawTarget = state.TargetOffset + maskedStep;
+        // 若滚轮在中途反向，将对应轴的目标基点重置到当前 Offset，再叠加新步长，确保反向立刻响应且速度平滑转向
+        var baseTargetX = IsOppositeDirection(maskedStep.X, state.TargetOffset.X - sv.Offset.X)
+            ? sv.Offset.X
+            : state.TargetOffset.X;
+        var baseTargetY = IsOppositeDirection(maskedStep.Y, state.TargetOffset.Y - sv.Offset.Y)
+            ? sv.Offset.Y
+            : state.TargetOffset.Y;
+
+        var rawTarget = new Vector(baseTargetX + maskedStep.X, baseTargetY + maskedStep.Y);
         var clampedPending = new Vector(
             sv.Offset.X + Math.Clamp(rawTarget.X - sv.Offset.X, -MaxPendingDeltaPx, MaxPendingDeltaPx),
             sv.Offset.Y + Math.Clamp(rawTarget.Y - sv.Offset.Y, -MaxPendingDeltaPx, MaxPendingDeltaPx));
 
         var nextTarget = ClampOffset(sv, clampedPending);
-        if ((nextTarget - sv.Offset).Length <= SnapThresholdPx)
+        if ((nextTarget - sv.Offset).Length <= SnapThresholdPx && state.Velocity.Length <= SnapVelocityPxPerSec)
         {
             return;
         }
@@ -413,6 +476,9 @@ public static class SmoothScroll
         ScheduleNextFrame(state.AttachedTopLevel);
         e.Handled = true;
     }
+
+    private static bool IsOppositeDirection(double step, double remaining)
+        => (step > 1e-6 && remaining < -1e-6) || (step < -1e-6 && remaining > 1e-6);
 
     private static bool IsInsideScrollBar(Visual? source, ScrollViewer owner)
     {
@@ -543,6 +609,7 @@ public static class SmoothScroll
             if (!sv.IsEffectivelyVisible || TopLevel.GetTopLevel(sv) == null)
             {
                 state.IsAnimating = false;
+                state.Velocity = Vector.Zero;
                 ActiveViewers.RemoveAt(i);
                 continue;
             }
@@ -551,17 +618,29 @@ public static class SmoothScroll
             {
                 // 用户拖拽了滚动条或业务代码显式复位 Offset，停止惯性追踪
                 state.IsAnimating = false;
+                state.Velocity = Vector.Zero;
                 state.LastAppliedOffset = sv.Offset;
                 ActiveViewers.RemoveAt(i);
                 continue;
             }
 
-            var target = ClampOffset(sv, state.TargetOffset);
+            var maxOffset = GetMaxOffset(sv);
+            var target = new Vector(
+                Math.Clamp(state.TargetOffset.X, 0.0, maxOffset.X),
+                Math.Clamp(state.TargetOffset.Y, 0.0, maxOffset.Y));
             state.TargetOffset = target;
 
-            var dt = state.LastFrameTimestamp == TimeSpan.Zero
-                ? 1.0 / 60.0
-                : Math.Max(0.001, (timestamp - state.LastFrameTimestamp).TotalSeconds);
+            double dt;
+            if (state.LastFrameTimestamp == TimeSpan.Zero)
+            {
+                dt = state.LastWheelStopwatchTick > 0
+                    ? Math.Clamp(Stopwatch.GetElapsedTime(state.LastWheelStopwatchTick).TotalSeconds, 1.0 / 240.0, 1.0 / 60.0)
+                    : 1.0 / 120.0;
+            }
+            else
+            {
+                dt = Math.Max(0.001, (timestamp - state.LastFrameTimestamp).TotalSeconds);
+            }
             state.LastFrameTimestamp = timestamp;
 
             Vector next;
@@ -582,7 +661,19 @@ public static class SmoothScroll
             }
             else
             {
-                next = ComputeNextOffset(sv.Offset, target, dt, state.DecayRate, out snapped);
+                next = ComputeSpringStep(sv.Offset, state.Velocity, target, dt, state.SpringOmega, out var nextVel, out snapped);
+                next = new Vector(
+                    Math.Clamp(next.X, 0.0, maxOffset.X),
+                    Math.Clamp(next.Y, 0.0, maxOffset.Y));
+
+                // 触及可滚边界时清零对应轴朝向边界的速度，避免余速顶住边界空转
+                var velX = (next.X <= 0.0 && nextVel.X < 0.0) || (next.X >= maxOffset.X && nextVel.X > 0.0)
+                    ? 0.0
+                    : nextVel.X;
+                var velY = (next.Y <= 0.0 && nextVel.Y < 0.0) || (next.Y >= maxOffset.Y && nextVel.Y > 0.0)
+                    ? 0.0
+                    : nextVel.Y;
+                state.Velocity = new Vector(velX, velY);
             }
 
             sv.Offset = next;
@@ -591,6 +682,7 @@ public static class SmoothScroll
             if (snapped)
             {
                 state.IsAnimating = false;
+                state.Velocity = Vector.Zero;
                 state.LastFrameTimestamp = TimeSpan.Zero;
                 state.CurveElapsedSeconds = 0;
                 ActiveViewers.RemoveAt(i);
