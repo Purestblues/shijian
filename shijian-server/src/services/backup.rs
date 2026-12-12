@@ -91,6 +91,8 @@ pub struct BackupCounts {
     pub activity_edit_sets: i64,
     #[serde(default)]
     pub window_title_segments: i64,
+    #[serde(default)]
+    pub web_activity_segments: i64,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -660,6 +662,7 @@ async fn query_counts(pool: &SqlitePool) -> Result<BackupCounts, AppError> {
         plugin_records: count_table(pool, "PluginRecords").await,
         activity_edit_sets: count_table(pool, "ActivityEditSets").await,
         window_title_segments: count_table(pool, "WindowTitleSegments").await,
+        web_activity_segments: count_table(pool, "WebActivitySegments").await,
     })
 }
 
@@ -862,10 +865,18 @@ async fn replace_from_stage(dst: &SqlitePool, src: &SqlitePool) -> Result<(), Ap
     .await
     .unwrap_or_default();
 
+    let web_activity_segments = sqlx::query(
+        "SELECT ID, SegmentId, BrowserRef, UrlId, SiteId, StartTime, EndTime, Duration, SchemaVersion, CreatedAt FROM WebActivitySegments",
+    )
+    .fetch_all(src)
+    .await
+    .unwrap_or_default();
+
     let mut tx = dst.begin().await?;
     sqlx::query("PRAGMA foreign_keys = OFF").execute(&mut *tx).await?;
 
     for table in [
+        "WebActivitySegments",
         "WindowTitleSegments",
         "ActivityEditGroups",
         "ActivityEditSets",
@@ -1117,6 +1128,24 @@ async fn replace_from_stage(dst: &SqlitePool, src: &SqlitePool) -> Result<(), Ap
         .await?;
     }
 
+    for row in web_activity_segments {
+        sqlx::query(
+            "INSERT INTO WebActivitySegments (ID, SegmentId, BrowserRef, UrlId, SiteId, StartTime, EndTime, Duration, SchemaVersion, CreatedAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        )
+        .bind(row.get::<i64, _>("ID"))
+        .bind(row.get::<String, _>("SegmentId"))
+        .bind(row.get::<Option<String>, _>("BrowserRef"))
+        .bind(row.get::<i64, _>("UrlId"))
+        .bind(row.get::<i64, _>("SiteId"))
+        .bind(row.get::<String, _>("StartTime"))
+        .bind(row.get::<String, _>("EndTime"))
+        .bind(row.get::<i64, _>("Duration"))
+        .bind(row.get::<i64, _>("SchemaVersion"))
+        .bind(row.get::<String, _>("CreatedAt"))
+        .execute(&mut *tx)
+        .await?;
+    }
+
     sqlx::query("PRAGMA foreign_keys = ON").execute(&mut *tx).await?;
     tx.commit().await?;
     Ok(())
@@ -1188,6 +1217,12 @@ async fn merge_from_stage(dst: &SqlitePool, src: &SqlitePool) -> Result<(), AppE
     .unwrap_or_default();
     let src_edit_groups = sqlx::query(
         "SELECT EditSetID, SortOrder, DisplayName, CategoryId, CategoryName, Note, OverrideMask, SourceKeysJson FROM ActivityEditGroups ORDER BY EditSetID, SortOrder",
+    )
+    .fetch_all(src)
+    .await
+    .unwrap_or_default();
+    let src_web_segments = sqlx::query(
+        "SELECT SegmentId, BrowserRef, UrlId, SiteId, StartTime, EndTime, Duration, SchemaVersion, CreatedAt FROM WebActivitySegments",
     )
     .fetch_all(src)
     .await
@@ -1529,6 +1564,28 @@ async fn merge_from_stage(dst: &SqlitePool, src: &SqlitePool) -> Result<(), AppE
         .bind(dur)
         .bind(dst_site_id)
         .bind(browser_ref)
+        .execute(&mut *tx)
+        .await?;
+    }
+
+    for r in src_web_segments {
+        let src_url_id: i64 = r.get("UrlId");
+        let src_site_id: i64 = r.get("SiteId");
+        let (Some(&dst_url_id), Some(&dst_site_id)) = (url_map.get(&src_url_id), site_map.get(&src_site_id)) else {
+            continue;
+        };
+        sqlx::query(
+            "INSERT OR IGNORE INTO WebActivitySegments (SegmentId, BrowserRef, UrlId, SiteId, StartTime, EndTime, Duration, SchemaVersion, CreatedAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        )
+        .bind(r.get::<String, _>("SegmentId"))
+        .bind(r.get::<Option<String>, _>("BrowserRef"))
+        .bind(dst_url_id)
+        .bind(dst_site_id)
+        .bind(r.get::<String, _>("StartTime"))
+        .bind(r.get::<String, _>("EndTime"))
+        .bind(r.get::<i64, _>("Duration"))
+        .bind(r.get::<i64, _>("SchemaVersion"))
+        .bind(r.get::<String, _>("CreatedAt"))
         .execute(&mut *tx)
         .await?;
     }

@@ -162,6 +162,23 @@ public sealed class ActivityDayDataModel
     public long Revision { get; set; }
     public bool CanUndo { get; set; }
     public List<ActivityEditGroupDataModel> Edits { get; set; } = [];
+    public List<WebActivitySegmentDataModel> WebSegments { get; set; } = [];
+}
+
+public sealed class WebActivitySegmentDataModel
+{
+    public long Id { get; set; }
+    public string SegmentId { get; set; } = string.Empty;
+    public int SiteId { get; set; }
+    public string SiteName { get; set; } = string.Empty;
+    public string Domain { get; set; } = string.Empty;
+    public int CategoryId { get; set; }
+    public string? CategoryName { get; set; }
+    public string? Title { get; set; }
+    public string? BrowserRef { get; set; }
+    public DateTime StartTime { get; set; }
+    public DateTime EndTime { get; set; }
+    public long Duration { get; set; }
 }
 
 public sealed class ActivityEditGroupDataModel

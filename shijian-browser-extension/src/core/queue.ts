@@ -7,14 +7,15 @@ export class Queue {
 
   add(data: BrowseData): void {
     const last = this.items[this.items.length - 1];
-    // 合并相邻时段：同 URL、时间连续或紧挨（gap 在 0-60s）
-    if (last && last.Url === data.Url) {
+    // 仅在确定连续（同 URL、同浏览器、gap 在 0-2s）时合并，且绝不将 gap 计入有效时长
+    if (last && last.Url === data.Url && last.Browser === data.Browser) {
       const lastEndTime = last.ActiveTime + last.Duration;
       const gap = data.ActiveTime - lastEndTime;
-      // 只允许正向时间连续，gap >= 0 且 <= 60s
-      if (gap >= 0 && gap <= 60) {
-        // 合并时段：扩展 Duration，ActiveTime 保持最早
-        last.Duration += data.Duration + gap;
+      if (gap >= 0 && gap <= 2) {
+        last.Duration += data.Duration;
+        if (!last.SegmentId && data.SegmentId) {
+          last.SegmentId = data.SegmentId;
+        }
         return;
       }
     }

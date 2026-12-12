@@ -13,5 +13,6 @@ pub mod data;
 pub mod entity;
 pub mod web_data;
 pub mod web_domain;
+pub mod web_segments;
 pub mod webdav;
 pub mod window_titles;

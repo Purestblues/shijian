@@ -96,6 +96,9 @@ pub struct AddUrlBrowseTimeRequest {
     /// 上报方浏览器标识（chrome / firefox / safari，扩展构建期注入）；旧版扩展不带此字段
     #[serde(default)]
     pub browser: Option<String>,
+    /// 幂等活动片段标识；旧版扩展不带此字段
+    #[serde(default)]
+    pub segment_id: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

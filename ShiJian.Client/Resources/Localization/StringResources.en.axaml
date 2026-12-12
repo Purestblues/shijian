@@ -83,6 +83,9 @@
     <system:String x:Key="WindowTitlePreviewBlocked">Blocked: process is not in the allowed list</system:String>
     <system:String x:Key="WindowTitlePreviewDropped">Dropped due to sensitive keyword or empty title</system:String>
     <system:String x:Key="WindowTitlePreviewResult">Result ({0}): {1}</system:String>
+    <system:String x:Key="ActivityReviewWebSegmentsTitle">Web activity (exact segments)</system:String>
+    <system:String x:Key="ActivityReviewWebSegmentsTag">Exact segments</system:String>
+    <system:String x:Key="ActivityReviewWebSegmentsDesc">Capped by entity mutual-exclusion budgets; hours covered here are omitted from hourly fallback below.</system:String>
 
 
     <system:String x:Key="SideOverview">Overview</system:String>

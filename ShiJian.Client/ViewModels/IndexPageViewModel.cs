@@ -476,7 +476,8 @@ public partial class IndexPageViewModel : IndexPageModel
             _activityTitleSegments = await titlesTask;
             ActivityReviewRevision = data.Revision;
             CanUndoActivityEdit = data.CanUndo;
-            DailyWebHours = BuildDailyWebHours(data.UsageHours);
+            DailyWebSegments = BuildDailyWebSegments(data.WebSegments);
+            DailyWebHours = BuildDailyWebHours(data.UsageHours, data.WebSegments);
             RebuildActivityReviewGroups();
             RaiseEditCommandsCanExecuteChanged();
             _activityReviewHasLoaded = true;
@@ -715,7 +716,46 @@ public partial class IndexPageViewModel : IndexPageModel
         }
     }
 
-    private static List<DailyWebHourModel> BuildDailyWebHours(EntityHoursModel usageHours)
+    internal static List<DailyWebSegmentModel> BuildDailyWebSegments(
+        IReadOnlyList<WebActivitySegmentDataModel>? webSegments)
+    {
+        if (webSegments == null || webSegments.Count == 0)
+            return [];
+
+        return webSegments
+            .Where(seg => seg.Duration > 0)
+            .OrderBy(seg => seg.StartTime)
+            .ThenBy(seg => seg.Id)
+            .Select(seg =>
+            {
+                var localStart = seg.StartTime.Kind switch
+                {
+                    DateTimeKind.Utc => seg.StartTime.ToLocalTime(),
+                    DateTimeKind.Unspecified => DateTime.SpecifyKind(seg.StartTime, DateTimeKind.Local),
+                    _ => seg.StartTime
+                };
+                var localEnd = seg.EndTime.Kind switch
+                {
+                    DateTimeKind.Utc => seg.EndTime.ToLocalTime(),
+                    DateTimeKind.Unspecified => DateTime.SpecifyKind(seg.EndTime, DateTimeKind.Local),
+                    _ => seg.EndTime
+                };
+                var siteName = !string.IsNullOrWhiteSpace(seg.SiteName) ? seg.SiteName : seg.Domain;
+                return new DailyWebSegmentModel
+                {
+                    Interval = $"{localStart:HH:mm} – {localEnd:HH:mm}",
+                    SiteName = siteName,
+                    Title = seg.Title?.Trim() ?? string.Empty,
+                    Duration = InsightBuilder.FormatDuration(seg.Duration),
+                    ActiveSeconds = seg.Duration
+                };
+            })
+            .ToList();
+    }
+
+    internal static List<DailyWebHourModel> BuildDailyWebHours(
+        EntityHoursModel usageHours,
+        IReadOnlyList<WebActivitySegmentDataModel>? webSegments = null)
     {
         var rows = usageHours.Rows
             .Where(row => string.Equals(row.Kind, "site", StringComparison.Ordinal))
@@ -724,6 +764,31 @@ public partial class IndexPageViewModel : IndexPageModel
 
         for (var index = 0; index < usageHours.Labels.Count; index++)
         {
+            var hasBucketTime = DateTimeOffset.TryParse(
+                usageHours.Labels[index],
+                CultureInfo.InvariantCulture,
+                DateTimeStyles.RoundtripKind,
+                out var bucketOffset);
+
+            if (hasBucketTime && webSegments != null && webSegments.Count > 0)
+            {
+                var bucketStartUtc = bucketOffset.UtcDateTime;
+                var bucketEndUtc = bucketStartUtc.AddHours(1);
+                var coveredByExactSegments = webSegments.Any(seg =>
+                {
+                    if (seg.Duration <= 0) return false;
+                    var segStartUtc = seg.StartTime.Kind == DateTimeKind.Utc
+                        ? seg.StartTime
+                        : seg.StartTime.ToUniversalTime();
+                    var segEndUtc = seg.EndTime.Kind == DateTimeKind.Utc
+                        ? seg.EndTime
+                        : seg.EndTime.ToUniversalTime();
+                    return segStartUtc < bucketEndUtc && segEndUtc > bucketStartUtc;
+                });
+                if (coveredByExactSegments)
+                    continue;
+            }
+
             var sites = rows
                 .Where(row => row.Values.Length > index && row.Values[index] > 0)
                 .Select(row => new DailyWebSiteHourModel
@@ -736,9 +801,8 @@ public partial class IndexPageViewModel : IndexPageModel
                 .ToList();
             if (sites.Count == 0) continue;
 
-            var label = DateTime.TryParse(usageHours.Labels[index], CultureInfo.InvariantCulture,
-                DateTimeStyles.RoundtripKind, out var bucketStart)
-                ? bucketStart.ToString("HH:00", CultureInfo.CurrentCulture)
+            var label = hasBucketTime
+                ? bucketOffset.LocalDateTime.ToString("HH:00", CultureInfo.CurrentCulture)
                 : usageHours.Labels[index];
             var totalSeconds = rows.Sum(row => row.Values.Length > index ? row.Values[index] : 0);
 

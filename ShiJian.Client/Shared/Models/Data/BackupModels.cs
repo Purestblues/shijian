@@ -16,6 +16,7 @@ public class BackupCounts
     public long PluginRecords { get; set; }
     public long ActivityEditSets { get; set; }
     public long WindowTitleSegments { get; set; }
+    public long WebActivitySegments { get; set; }
 }
 
 public class BackupManifest

@@ -8,7 +8,18 @@ declare const __SHIJIAN_BROWSER__: string;
 export const BROWSER_NAME: string =
   typeof __SHIJIAN_BROWSER__ === 'string' && __SHIJIAN_BROWSER__ ? __SHIJIAN_BROWSER__ : 'unknown';
 
-/** 统一构造上报体，浏览器标识只在这里贴一次，避免三处漏写 */
+let segmentSeq = 0;
+
+function nextSegmentId(activeTime: number): string {
+  if (typeof globalThis !== 'undefined' && globalThis.crypto && typeof globalThis.crypto.randomUUID === 'function') {
+    return `${BROWSER_NAME}-${globalThis.crypto.randomUUID()}`;
+  }
+  segmentSeq += 1;
+  const rand = Math.random().toString(36).slice(2, 10);
+  return `${BROWSER_NAME}-${activeTime}-${segmentSeq}-${rand}`;
+}
+
+/** 统一构造上报体，浏览器标识与幂等 SegmentId 只在这里贴一次 */
 export function createBrowseData(
   url: string,
   title: string,
@@ -23,5 +34,6 @@ export function createBrowseData(
     Duration: duration,
     ActiveTime: activeTime,
     Browser: BROWSER_NAME,
+    SegmentId: nextSegmentId(activeTime),
   };
 }

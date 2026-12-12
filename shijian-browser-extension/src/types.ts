@@ -13,6 +13,8 @@ export interface BrowseData {
   ActiveTime: number;
   /** 构建期注入的浏览器标识（chrome / firefox / safari），服务端据此把站点归属到浏览器 */
   Browser: string;
+  /** 幂等活动片段标识，用于服务端去重与精确网页时间线重建 */
+  SegmentId?: string;
 }
 
 export interface SavedState {

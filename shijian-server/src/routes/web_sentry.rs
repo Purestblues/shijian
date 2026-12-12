@@ -37,6 +37,9 @@ struct WebBrowseData {
     /// 扩展构建期注入的浏览器标识；旧版扩展不带，解析为 None
     #[serde(rename = "Browser", default)]
     browser: Option<String>,
+    /// 幂等活动片段标识；旧版扩展不带
+    #[serde(rename = "SegmentId", default)]
+    segment_id: Option<String>,
 }
 
 pub fn router(state: Arc<SentryState>) -> Router {
@@ -110,6 +113,7 @@ async fn handle_browse_data(state: Arc<SentryState>, data: WebBrowseData) {
         date_time,
         icon_url: data.icon,
         browser: data.browser,
+        segment_id: data.segment_id,
     };
 
     let favicons_dir = &state.web_favicons_dir;

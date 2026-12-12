@@ -178,6 +178,16 @@ public sealed class DailyWebSiteHourModel
     public required long ActiveSeconds { get; init; }
 }
 
+public sealed class DailyWebSegmentModel
+{
+    public required string Interval { get; init; }
+    public required string SiteName { get; init; }
+    public required string Title { get; init; }
+    public bool HasTitle => !string.IsNullOrWhiteSpace(Title);
+    public required string Duration { get; init; }
+    public required long ActiveSeconds { get; init; }
+}
+
 public sealed class ActivityInsightCardModel : UINotifyPropertyChanged
 {
     private bool _isExpanded;

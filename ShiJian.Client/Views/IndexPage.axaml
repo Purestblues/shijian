@@ -356,6 +356,39 @@
                                Text="{Binding ActivityReviewStatus}" TextWrapping="Wrap" FontSize="12"
                                Foreground="{DynamicResource SubTextBrush}" />
 
+                    <StackPanel IsVisible="{Binding HasDailyWebSegments}" Spacing="6" Margin="0,8,0,0">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                            <TextBlock Text="{DynamicResource ActivityReviewWebSegmentsTitle}" FontWeight="SemiBold" />
+                            <TextBlock Grid.Column="1" Text="{DynamicResource ActivityReviewWebSegmentsTag}"
+                                       FontSize="11" Foreground="{DynamicResource ThemeBrush}" />
+                        </Grid>
+                        <TextBlock Text="{DynamicResource ActivityReviewWebSegmentsDesc}" FontSize="11"
+                                   TextWrapping="Wrap" Foreground="{DynamicResource SubTextBrush}" />
+                        <ItemsControl ItemsSource="{Binding DailyWebSegments}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="activity:DailyWebSegmentModel">
+                                    <StackPanel Margin="8,3,8,3" Spacing="1">
+                                        <Grid ColumnDefinitions="92,*,Auto" ColumnSpacing="10">
+                                            <TextBlock Text="{Binding Interval}" FontSize="11"
+                                                       FontFeatures="tnum"
+                                                       Foreground="{DynamicResource SubTextBrush}" />
+                                            <TextBlock Grid.Column="1" Text="{Binding SiteName}"
+                                                       FontSize="12" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Grid.Column="2" Text="{Binding Duration}" FontSize="11"
+                                                       FontFeatures="tnum"
+                                                       Foreground="{DynamicResource SubTextBrush}" />
+                                        </Grid>
+                                        <TextBlock IsVisible="{Binding HasTitle}"
+                                                   Text="{Binding Title}"
+                                                   Margin="102,0,0,0" FontSize="10"
+                                                   Foreground="{DynamicResource SubTextBrush}"
+                                                   TextTrimming="CharacterEllipsis" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+
                     <StackPanel Spacing="8" Margin="0,8,0,0">
                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
                             <TextBlock Text="{DynamicResource ActivityReviewWebHourly}" FontWeight="SemiBold" />

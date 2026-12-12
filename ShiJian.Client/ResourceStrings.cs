@@ -85,6 +85,9 @@ public static class ResourceStrings
     public static string WindowTitlePreviewBlocked => GetStringValue("WindowTitlePreviewBlocked");
     public static string WindowTitlePreviewDropped => GetStringValue("WindowTitlePreviewDropped");
     public static string WindowTitlePreviewResult => GetStringValue("WindowTitlePreviewResult");
+    public static string ActivityReviewWebSegmentsTitle => GetStringValue("ActivityReviewWebSegmentsTitle");
+    public static string ActivityReviewWebSegmentsTag => GetStringValue("ActivityReviewWebSegmentsTag");
+    public static string ActivityReviewWebSegmentsDesc => GetStringValue("ActivityReviewWebSegmentsDesc");
     public static string Refresh => GetStringValue("Refresh");
     public static string Weekly => GetStringValue("Weekly");
     public static string Monthly => GetStringValue("Monthly");

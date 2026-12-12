@@ -8,7 +8,7 @@ use sqlx::SqlitePool;
 use std::collections::HashMap;
 use tracing::{info, warn};
 
-pub(crate) const MIGRATION_STEPS: [&str; 29] = [
+pub(crate) const MIGRATION_STEPS: [&str; 30] = [
     "baseline",
     "add_columns",
     "rename_columns",
@@ -38,6 +38,7 @@ pub(crate) const MIGRATION_STEPS: [&str; 29] = [
     "builtin_auto_category",
     "activity_edits",
     "window_title_segments",
+    "web_activity_segments",
 ];
 
 const BASELINE_SQL: &str = r#"
@@ -539,6 +540,35 @@ pub(crate) async fn run(pool: &SqlitePool, tz_id: &str) -> anyhow::Result<()> {
         .await
         .context("创建窗口标题片段表")?;
         mark_done(&mut tx, "window_title_segments").await?;
+    }
+
+    if !is_done(&mut tx, "web_activity_segments").await? {
+        execute_batch(
+            &mut tx,
+            r#"
+            CREATE TABLE IF NOT EXISTS WebActivitySegments (
+                ID INTEGER PRIMARY KEY AUTOINCREMENT,
+                SegmentId TEXT NOT NULL,
+                BrowserRef TEXT,
+                UrlId INTEGER NOT NULL,
+                SiteId INTEGER NOT NULL,
+                StartTime TEXT NOT NULL,
+                EndTime TEXT NOT NULL,
+                Duration INTEGER NOT NULL,
+                SchemaVersion INTEGER NOT NULL DEFAULT 1,
+                CreatedAt TEXT NOT NULL
+            );
+            CREATE UNIQUE INDEX IF NOT EXISTS idx_web_activity_segments_segid
+                ON WebActivitySegments(SegmentId);
+            CREATE INDEX IF NOT EXISTS idx_web_activity_segments_time
+                ON WebActivitySegments(StartTime, EndTime);
+            CREATE INDEX IF NOT EXISTS idx_web_activity_segments_site_time
+                ON WebActivitySegments(SiteId, StartTime);
+            "#,
+        )
+        .await
+        .context("创建精确网页活动片段表")?;
+        mark_done(&mut tx, "web_activity_segments").await?;
     }
 
     tx.commit().await.context("提交迁移事务失败")?;

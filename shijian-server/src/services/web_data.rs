@@ -1,4 +1,4 @@
-use chrono::{DateTime, Datelike, Duration, NaiveDate, NaiveDateTime, Timelike, Utc};
+use chrono::{DateTime, Datelike, Duration, NaiveDate, NaiveDateTime, SecondsFormat, Timelike, Utc};
 use regex::RegexSet;
 use sqlx::SqlitePool;
 use std::collections::HashMap;
@@ -136,7 +136,30 @@ impl WebDataService {
             current_req.duration = constants::MAX_WEB_DURATION_SECS;
         }
 
+        let normalized_segment_id = current_req
+            .segment_id
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(|s| s.chars().take(128).collect::<String>());
+        let orig_start = current_req.date_time.unwrap_or_else(Utc::now);
+        let orig_duration = current_req.duration;
+
         let mut tx = pool.begin().await?;
+
+        if let Some(ref seg_id) = normalized_segment_id {
+            let exists: Option<(i64,)> = sqlx::query_as(
+                "SELECT 1 FROM WebActivitySegments WHERE SegmentId = ? LIMIT 1",
+            )
+            .bind(seg_id)
+            .fetch_optional(&mut *tx)
+            .await?;
+            if exists.is_some() {
+                tx.commit().await?;
+                return Ok((0, 0));
+            }
+        }
+
         let mut loop_count = 0;
         let (result_site_id, result_url_id) = loop {
             loop_count += 1;
@@ -242,12 +265,33 @@ impl WebDataService {
                     date_time: Some(log_time + Duration::hours(1)),
                     icon_url: current_req.icon_url.clone(),
                     browser: current_req.browser.clone(),
+                    segment_id: None,
                 };
                 continue;
             }
 
             break (site_id, url_id);
         };
+
+        if let Some(ref seg_id) = normalized_segment_id {
+            if result_site_id > 0 && result_url_id > 0 && orig_duration > 0 {
+                let seg_end = orig_start + Duration::seconds(orig_duration);
+                let now_str = Utc::now().to_rfc3339_opts(SecondsFormat::Secs, true);
+                sqlx::query(
+                    "INSERT OR IGNORE INTO WebActivitySegments (SegmentId, BrowserRef, UrlId, SiteId, StartTime, EndTime, Duration, SchemaVersion, CreatedAt) VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?)",
+                )
+                .bind(seg_id)
+                .bind(browser_ref.as_deref())
+                .bind(result_url_id)
+                .bind(result_site_id)
+                .bind(orig_start)
+                .bind(seg_end)
+                .bind(orig_duration)
+                .bind(&now_str)
+                .execute(&mut *tx)
+                .await?;
+            }
+        }
 
         tx.commit().await?;
 
@@ -481,6 +525,7 @@ impl WebDataService {
         info!("clear_web_data: start={:?} end={:?} site_id={:?}", start, end, site_id);
         if let Some(sid) = site_id {
             sqlx::query("DELETE FROM WebBrowseLogModels WHERE SiteId = ?").bind(sid).execute(pool).await?;
+            sqlx::query("DELETE FROM WebActivitySegments WHERE SiteId = ?").bind(sid).execute(pool).await?;
             sqlx::query(
                 "UPDATE WebSiteModels SET Duration = COALESCE((SELECT SUM(Duration) FROM WebBrowseLogModels WHERE SiteId = ?), 0) WHERE ID = ?"
             )
@@ -496,6 +541,8 @@ impl WebDataService {
             let utc_start = tz_naive_to_utc(NaiveDateTime::new(start, chrono::NaiveTime::from_hms_opt(0, 0, 0).unwrap()), &parse_timezone(tz_id));
             let utc_end = tz_naive_to_utc(end_dt, &parse_timezone(tz_id));
             sqlx::query("DELETE FROM WebBrowseLogModels WHERE LogTime >= ? AND LogTime <= ?")
+                .bind(utc_start).bind(utc_end).execute(pool).await?;
+            sqlx::query("DELETE FROM WebActivitySegments WHERE EndTime > ? AND StartTime < ?")
                 .bind(utc_start).bind(utc_end).execute(pool).await?;
 
             // 重算所有 WebSite 的 Duration，避免按日期范围清除后总计虚高

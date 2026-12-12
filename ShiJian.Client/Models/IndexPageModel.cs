@@ -45,6 +45,7 @@ public partial class IndexPageModel : ModelBase
     private bool _canMoveNextActivityDay;
     private List<DailyActivityGroupModel> _dailyActivityGroups = [];
     private List<DailyWebHourModel> _dailyWebHours = [];
+    private List<DailyWebSegmentModel> _dailyWebSegments = [];
     private List<ActivityInsightCardModel> _activityInsights = [];
     private bool _isActivityInsightsLoading;
     private string _activityInsightsEmptyText = string.Empty;
@@ -664,6 +665,19 @@ public partial class IndexPageModel : ModelBase
 
     public bool HasDailyWebHours => _dailyWebHours.Count > 0;
     public bool HasNoDailyWebHours => _dailyWebHours.Count == 0;
+
+    public List<DailyWebSegmentModel> DailyWebSegments
+    {
+        get => _dailyWebSegments;
+        set
+        {
+            _dailyWebSegments = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(HasDailyWebSegments));
+        }
+    }
+
+    public bool HasDailyWebSegments => _dailyWebSegments.Count > 0;
 
     public List<ActivityInsightCardModel> ActivityInsights
     {

@@ -20,6 +20,7 @@ use crate::services::activity_insights::ActivityInsightsService;
 use crate::services::config::ConfigService;
 use crate::services::data::DataService;
 use crate::services::entity::EntityService;
+use crate::services::web_segments::WebSegmentsService;
 use crate::services::window_titles::WindowTitleService;
 
 #[derive(Debug, Deserialize)]
@@ -95,6 +96,25 @@ async fn get_day(
 
     match (app_sessions, usage_hours, edits_state) {
         (Ok(app_sessions), Ok(usage_hours), Ok(edits_state)) => {
+            let web_segments = match WebSegmentsService::get_day_web_segments(
+                &pool,
+                &config_service,
+                query.date,
+                &query.timezone,
+                &usage_hours,
+            )
+            .await
+            {
+                Ok(segments) => segments,
+                Err(error) => {
+                    return Json(ApiResponse {
+                        code: 500,
+                        message: error.to_string(),
+                        data: None,
+                    });
+                }
+            };
+
             Json(ApiResponse::ok(ActivityDayModel {
                 date: query.date,
                 timezone: query.timezone,
@@ -103,6 +123,7 @@ async fn get_day(
                 revision: edits_state.revision,
                 can_undo: edits_state.can_undo,
                 edits: edits_state.groups,
+                web_segments,
             }))
         }
         (Err(error), _, _) | (_, Err(error), _) | (_, _, Err(error)) => Json(ApiResponse {

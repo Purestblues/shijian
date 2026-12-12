@@ -83,6 +83,9 @@
     <system:String x:Key="WindowTitlePreviewBlocked">未在白名单内，不会采集</system:String>
     <system:String x:Key="WindowTitlePreviewDropped">命中敏感词或为空，已丢弃</system:String>
     <system:String x:Key="WindowTitlePreviewResult">结果（{0}）：{1}</system:String>
+    <system:String x:Key="ActivityReviewWebSegmentsTitle">网页活动（精确片段）</system:String>
+    <system:String x:Key="ActivityReviewWebSegmentsTag">精确片段</system:String>
+    <system:String x:Key="ActivityReviewWebSegmentsDesc">已按实体互斥预算封顶；已有精确片段的小时不再重复计入下方小时汇总。</system:String>
 
 
     <system:String x:Key="SideOverview">概览</system:String>

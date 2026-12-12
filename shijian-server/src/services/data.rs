@@ -478,6 +478,12 @@ impl DataService {
             .execute(pool)
             .await?;
 
+        sqlx::query("DELETE FROM WebActivitySegments WHERE EndTime > ? AND StartTime < ?")
+            .bind(utc_start)
+            .bind(utc_end)
+            .execute(pool)
+            .await?;
+
         let start_str = start.format("%Y-%m-%d").to_string();
         let end_str = end.format("%Y-%m-%d").to_string();
         sqlx::query(

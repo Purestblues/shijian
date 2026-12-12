@@ -14,6 +14,27 @@ pub struct ActivityDayModel {
     pub revision: i64,
     pub can_undo: bool,
     pub edits: Vec<ActivityEditGroupModel>,
+    pub web_segments: Vec<WebActivitySegmentModel>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WebActivitySegmentModel {
+    pub id: i64,
+    pub segment_id: String,
+    pub site_id: i64,
+    pub site_name: String,
+    pub domain: String,
+    pub category_id: i64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub category_name: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub browser_ref: Option<String>,
+    pub start_time: DateTime<Utc>,
+    pub end_time: DateTime<Utc>,
+    pub duration: i64,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]

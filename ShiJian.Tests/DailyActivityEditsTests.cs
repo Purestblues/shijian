@@ -4,6 +4,7 @@ using System.Linq;
 using ShiJian.Client.Librarys;
 using ShiJian.Client.Shared.Models;
 using ShiJian.Client.Shared.Models.Entity;
+using ShiJian.Client.ViewModels;
 using Xunit;
 
 namespace ShiJian.Tests;
@@ -160,6 +161,56 @@ public class DailyActivityEditsTests
 
         var withoutTitles = DailyActivityBuilder.BuildWithEdits([session1, session2], null, []);
         Assert.False(withoutTitles.Groups[0].Children[0].Sessions[0].HasTitleHint);
+    }
+
+    [Fact]
+    public void BuildDailyWebHours_OmitsHoursCoveredByExactWebSegmentsAndKeepsFallbackHours()
+    {
+        var hour10 = new DateTimeOffset(2026, 12, 12, 10, 0, 0, TimeSpan.FromHours(8));
+        var hour11 = new DateTimeOffset(2026, 12, 12, 11, 0, 0, TimeSpan.FromHours(8));
+
+        var usageHours = new EntityHoursModel
+        {
+            Labels = [hour10.ToString("O"), hour11.ToString("O")],
+            Rows =
+            [
+                new EntityHoursRow
+                {
+                    Key = "site:1",
+                    Kind = "site",
+                    Name = "GitHub",
+                    Values = [600, 420]
+                }
+            ],
+            BucketCount = 2
+        };
+
+        var segments = new List<WebActivitySegmentDataModel>
+        {
+            new()
+            {
+                Id = 1,
+                SegmentId = "chrome-1",
+                SiteId = 1,
+                SiteName = "GitHub",
+                Domain = "github.com",
+                Title = "Pull Request",
+                StartTime = hour10.UtcDateTime.AddMinutes(5),
+                EndTime = hour10.UtcDateTime.AddMinutes(15),
+                Duration = 600
+            }
+        };
+
+        var builtSegments = IndexPageViewModel.BuildDailyWebSegments(segments);
+        var seg = Assert.Single(builtSegments);
+        Assert.Equal("GitHub", seg.SiteName);
+        Assert.Equal("Pull Request", seg.Title);
+
+        // Hour 10 is covered by exact segments -> omitted from hourly fallback; hour 11 stays as fallback
+        var fallbackHours = IndexPageViewModel.BuildDailyWebHours(usageHours, segments);
+        var onlyFallback = Assert.Single(fallbackHours);
+        Assert.Equal("GitHub", onlyFallback.SiteName);
+        Assert.Equal(420, Assert.Single(onlyFallback.Sites).ActiveSeconds);
     }
 
     private static AppModel App(int id, string name, CategoryModel? category) => new()
