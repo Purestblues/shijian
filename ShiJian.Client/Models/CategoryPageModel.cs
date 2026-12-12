@@ -34,7 +34,6 @@ public partial class CategoryPageModel : ModelBase
     private SelectItemModel _entityTypeMode;
     private SelectItemModel _entityFilterMode;
     private SelectItemModel _entitySortMode;
-    private ObservableCollection<CategoryEntityRow> _filteredEntities = new();
     private CategoryEntityRow? _selectedEntityItem;
     private int _uncategorizedEntityCount;
     private int _totalEntityCount;
@@ -161,7 +160,7 @@ public partial class CategoryPageModel : ModelBase
         new() { Id = 3, Name = ResourceStrings.SortUncategorizedFirst }
     ];
 
-    public ObservableCollection<CategoryEntityRow> FilteredEntities => _filteredEntities;
+    public IReadOnlyList<CategoryEntityRow> FilteredEntities { get; private set; } = [];
 
     public CategoryEntityRow? SelectedEntityItem
     {
@@ -209,8 +208,10 @@ public partial class CategoryPageModel : ModelBase
         OnPropertyChanged(nameof(AppEmptyHeaderText));
     }
 
-    public void NotifyEntityListState()
+    protected void SetFilteredEntities(IReadOnlyList<CategoryEntityRow> rows)
     {
+        FilteredEntities = rows;
+        OnPropertyChanged(nameof(FilteredEntities));
         OnPropertyChanged(nameof(HasFilteredEntities));
     }
 

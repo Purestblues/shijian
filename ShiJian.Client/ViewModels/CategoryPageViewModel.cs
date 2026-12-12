@@ -957,9 +957,7 @@ public class CategoryPageViewModel : CategoryPageModel
 
         if (IsEntityBrowseMode)
         {
-            if (_entitiesLoaded)
-                ApplyEntityFilterAndSort();
-            else
+            if (!_entitiesLoaded)
                 _ = ExecuteAsync(LoadDataCoreAsync);
         }
         else if (_categoryStatsDirty || !_categoryStatsLoaded)
@@ -1054,18 +1052,19 @@ public class CategoryPageViewModel : CategoryPageModel
             _categoryStatsDirty = true;
         }
 
-        _allAppEntityRows = CategoryEntityViewHelper.BuildAppRows(
-            appsTask.Result,
-            categories,
-            groupsTask.Result,
-            entityTask.Result,
-            ResourceStrings.SystemCategoryUncategorized);
-        _allWebEntityRows = CategoryEntityViewHelper.BuildSiteRows(
-            sitesTask.Result,
-            categories,
-            groupsTask.Result,
-            entityTask.Result,
-            ResourceStrings.SystemCategoryUncategorized);
+        var uncategorized = ResourceStrings.SystemCategoryUncategorized;
+        var rows = await Task.Run(() =>
+        {
+            var apps = CategoryEntityViewHelper.BuildAppRows(
+                appsTask.Result, categories, groupsTask.Result, entityTask.Result, uncategorized);
+            cancellationToken.ThrowIfCancellationRequested();
+            var sites = CategoryEntityViewHelper.BuildSiteRows(
+                sitesTask.Result, categories, groupsTask.Result, entityTask.Result, uncategorized);
+            return (apps, sites);
+        }, cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
+        _allAppEntityRows = rows.apps;
+        _allWebEntityRows = rows.sites;
         _entitiesLoaded = true;
         ApplyEntityFilterAndSort();
     }
@@ -1097,8 +1096,8 @@ public class CategoryPageViewModel : CategoryPageModel
         };
 
         var desired = CategoryEntityViewHelper.FilterAndSort(source, EntitySearchInput, filter, sort);
-        CategoryCardStats.SyncCollection(FilteredEntities, desired);
-        NotifyEntityListState();
+        if (!FilteredEntities.SequenceEqual(desired))
+            SetFilteredEntities(desired);
         if (resetScroll)
             EntityScrollResetRequested?.Invoke();
     }
@@ -1209,7 +1208,7 @@ public class CategoryPageViewModel : CategoryPageModel
         ChartColorHelper.ThemeChanged -= OnThemeChanged;
         ActiveAppCategories?.Clear();
         EmptyAppCategories?.Clear();
-        FilteredEntities?.Clear();
+        SetFilteredEntities([]);
         TagPickerOptions?.Clear();
         EditDirectories?.Clear();
         EditUrlPatterns?.Clear();

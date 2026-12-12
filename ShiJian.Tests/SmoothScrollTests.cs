@@ -246,6 +246,43 @@ public class SmoothScrollTests
     }
 
     [AvaloniaFact]
+    public void RepeatedWheelAtPendingBoundary_DoesNotJumpOrLeakToParent()
+    {
+        var inner = new ScrollViewer { Height = 120, Content = new Border { Height = 180 } };
+        var outer = new ScrollViewer
+        {
+            Content = new StackPanel { Children = { inner, new Border { Height = 500 } } }
+        };
+        var window = new Window { Width = 320, Height = 240, Content = outer };
+        try
+        {
+            SmoothScroll.EnsureRegistered();
+            Motion.SetEnabled(true);
+            window.Show();
+            Dispatcher.UIThread.RunJobs();
+            var point = new Point(50, 50);
+            window.MouseWheel(point, new Vector(0, -1));
+            window.MouseWheel(point, new Vector(0, -1));
+            Assert.True(SmoothScroll.IsAnimating(inner));
+            Assert.False(SmoothScroll.IsAnimating(outer));
+            Assert.InRange(inner.Offset.Y, 0, 30);
+
+            window.MouseWheel(point, new Vector(0, 1));
+            Assert.False(SmoothScroll.IsAnimating(outer));
+            SmoothScroll.CancelAnimation(inner);
+            inner.ScrollToEnd();
+            window.MouseWheel(point, new Vector(0, -1));
+            Assert.True(SmoothScroll.IsAnimating(outer));
+        }
+        finally
+        {
+            SmoothScroll.CancelAnimation(inner);
+            SmoothScroll.CancelAnimation(outer);
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
     public void MotionDisabled_DoesNotInterceptWheelAndUsesDefaultJump()
     {
         var sv = new ScrollViewer

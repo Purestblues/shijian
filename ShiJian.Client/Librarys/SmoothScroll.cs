@@ -23,7 +23,7 @@ namespace ShiJian.Client.Librarys;
 public static class SmoothScroll
 {
     /// <summary>单格离散鼠标滚轮的基础滚动步长（像素）</summary>
-    public const double WheelStepPx = 116.0;
+    public const double WheelStepPx = 87.0;
 
     /// <summary>离散鼠标滚轮临界阻尼弹簧角频率（rad/s）：柔和加速起滑 + ~500ms 无极滑行收敛</summary>
     public const double WheelSpringOmega = 11.5;
@@ -43,8 +43,8 @@ public static class SmoothScroll
     /// <summary>连续滚轮同向连击加速时间窗口（毫秒）</summary>
     public const double BurstWindowMs = 240.0;
 
-    /// <summary>连击加速最大倍率（1.0x → 2.1x 平滑加速）</summary>
-    public const double MaxBurstMultiplier = 2.1;
+    /// <summary>连击加速最大倍率</summary>
+    public const double MaxBurstMultiplier = 1.35;
 
     /// <summary>未消费累积待滚距离上限（像素），兼顾长页面连续甩滚惯性与可控边界</summary>
     public const double MaxPendingDeltaPx = 2400.0;
@@ -293,9 +293,10 @@ public static class SmoothScroll
     /// <summary>判断 ScrollViewer 在指定滚轮方向上是否仍有可滚动空间</summary>
     public static bool CanScrollInDirection(ScrollViewer sv, Vector wheelDelta)
     {
-        var baseOffset = States.TryGetValue(sv, out var s) && s.IsAnimating
-            ? s.TargetOffset
-            : sv.Offset;
+        var current = sv.Offset;
+        var target = States.TryGetValue(sv, out var state) && state.IsAnimating && !HasExternalOffsetChange(sv, state)
+            ? state.TargetOffset
+            : current;
 
         var maxOffset = GetMaxOffset(sv);
         var canVertical = sv.VerticalScrollBarVisibility != ScrollBarVisibility.Disabled
@@ -303,8 +304,8 @@ public static class SmoothScroll
                           && Math.Abs(wheelDelta.Y) > 1e-6;
         if (canVertical)
         {
-            if (wheelDelta.Y > 0 && baseOffset.Y > 0.5) return true;
-            if (wheelDelta.Y < 0 && baseOffset.Y < maxOffset.Y - 0.5) return true;
+            if (wheelDelta.Y > 0 && Math.Max(current.Y, target.Y) > SnapThresholdPx) return true;
+            if (wheelDelta.Y < 0 && Math.Min(current.Y, target.Y) < maxOffset.Y - SnapThresholdPx) return true;
         }
 
         var canHorizontal = sv.HorizontalScrollBarVisibility != ScrollBarVisibility.Disabled
@@ -312,8 +313,8 @@ public static class SmoothScroll
                             && Math.Abs(wheelDelta.X) > 1e-6;
         if (canHorizontal)
         {
-            if (wheelDelta.X > 0 && baseOffset.X > 0.5) return true;
-            if (wheelDelta.X < 0 && baseOffset.X < maxOffset.X - 0.5) return true;
+            if (wheelDelta.X > 0 && Math.Max(current.X, target.X) > SnapThresholdPx) return true;
+            if (wheelDelta.X < 0 && Math.Min(current.X, target.X) < maxOffset.X - SnapThresholdPx) return true;
         }
 
         return false;
@@ -444,12 +445,11 @@ public static class SmoothScroll
             sv.VerticalScrollBarVisibility != ScrollBarVisibility.Disabled ? step.Y : 0);
 
         // 若滚轮在中途反向，将对应轴的目标基点重置到当前 Offset，再叠加新步长，确保反向立刻响应且速度平滑转向
-        var baseTargetX = IsOppositeDirection(maskedStep.X, state.TargetOffset.X - sv.Offset.X)
-            ? sv.Offset.X
-            : state.TargetOffset.X;
-        var baseTargetY = IsOppositeDirection(maskedStep.Y, state.TargetOffset.Y - sv.Offset.Y)
-            ? sv.Offset.Y
-            : state.TargetOffset.Y;
+        var reverseX = IsOppositeDirection(maskedStep.X, state.TargetOffset.X - sv.Offset.X);
+        var reverseY = IsOppositeDirection(maskedStep.Y, state.TargetOffset.Y - sv.Offset.Y);
+        var baseTargetX = reverseX ? sv.Offset.X : state.TargetOffset.X;
+        var baseTargetY = reverseY ? sv.Offset.Y : state.TargetOffset.Y;
+        state.Velocity = new Vector(reverseX ? 0 : state.Velocity.X, reverseY ? 0 : state.Velocity.Y);
 
         var rawTarget = new Vector(baseTargetX + maskedStep.X, baseTargetY + maskedStep.Y);
         var clampedPending = new Vector(
@@ -459,6 +459,8 @@ public static class SmoothScroll
         var nextTarget = ClampOffset(sv, clampedPending);
         if ((nextTarget - sv.Offset).Length <= SnapThresholdPx && state.Velocity.Length <= SnapVelocityPxPerSec)
         {
+            CancelAnimation(sv);
+            e.Handled = true;
             return;
         }
 

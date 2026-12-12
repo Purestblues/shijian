@@ -1,12 +1,16 @@
+using System.Linq;
 using Avalonia;
 using Avalonia.Animation.Easings;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
+using Avalonia.Controls.Templates;
 using Avalonia.Headless.XUnit;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
+using ShiJian.Client.Controls.Category;
 using ShiJian.Client.Librarys;
 using ShiJian.Client.Models;
 using Xunit;
@@ -68,42 +72,47 @@ public class CategoryEntityCardTests
     }
 
     [AvaloniaFact]
-    public void WrapPanel_LaysOutEntityCardsInMultiColumnGrid()
+    public void EntityCardPanel_VirtualizesRowsAndRebindsAfterScrollingAndFiltering()
     {
-        var items = new[]
+        var items = Enumerable.Range(0, 1000).Select(index => new CategoryEntityRow { PrimaryId = index }).ToArray();
+        var list = new ListBox
         {
-            new CategoryEntityRow { PrimaryId = 1, Name = "App1", CategoryName = "开发" },
-            new CategoryEntityRow { PrimaryId = 2, Name = "Site2", IsSite = true, CategoryName = "未分类", IsUncategorized = true },
-            new CategoryEntityRow { PrimaryId = 3, Name = "App3", CategoryName = "办公" }
+            ItemsSource = items,
+            ItemsPanel = new FuncTemplate<Panel?>(() => new EntityCardPanel())
         };
-
-        var panel = new WrapPanel { Width = 700 };
-        foreach (var item in items)
-        {
-            panel.Children.Add(new Border
-            {
-                Width = 198,
-                Height = 156,
-                Margin = new Thickness(4),
-                DataContext = item
-            });
-        }
-
-        var window = new Window { Width = 800, Height = 400, Content = panel };
+        ScrollViewer.SetHorizontalScrollBarVisibility(list, Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled);
+        var window = new Window { Width = 700, Height = 400, Content = list };
         window.Show();
         Dispatcher.UIThread.RunJobs();
 
         try
         {
-            var first = panel.Children[0];
-            var second = panel.Children[1];
-            var third = panel.Children[2];
-
-            // All 3 cards (3 * 206 = 618 <= 700) sit on the same horizontal row instead of wide single-column strips
+            var panel = list.FindDescendantOfType<EntityCardPanel>()!;
+            var viewer = list.FindDescendantOfType<ScrollViewer>()!;
+            Assert.InRange(panel.Children.Count, 3, 15);
+            var first = list.ContainerFromIndex(0)!;
+            var second = list.ContainerFromIndex(1)!;
+            var third = list.ContainerFromIndex(2)!;
             Assert.Equal(first.Bounds.Y, second.Bounds.Y);
             Assert.Equal(first.Bounds.Y, third.Bounds.Y);
             Assert.True(second.Bounds.X > first.Bounds.X);
             Assert.True(third.Bounds.X > second.Bounds.X);
+            Assert.Null(list.ContainerFromIndex(999));
+
+            viewer.ScrollToEnd();
+            window.UpdateLayout();
+            Assert.Null(list.ContainerFromIndex(0));
+            Assert.Same(items[999], list.ContainerFromIndex(999)?.DataContext);
+            Assert.InRange(panel.Children.Count, 1, 15);
+
+            list.ScrollIntoView(42);
+            window.UpdateLayout();
+            Assert.Same(items[42], list.ContainerFromIndex(42)?.DataContext);
+            list.ItemsSource = new[] { items[99], items[20] };
+            window.UpdateLayout();
+            Assert.Equal(2, panel.Children.Count);
+            Assert.Same(items[99], list.ContainerFromIndex(0)?.DataContext);
+            Assert.Same(items[20], list.ContainerFromIndex(1)?.DataContext);
         }
         finally
         {
