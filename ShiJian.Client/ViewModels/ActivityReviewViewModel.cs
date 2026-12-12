@@ -1,22 +1,21 @@
 using System;
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
 using System.Globalization;
 using System.Linq;
-using System.Net;
-using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Input;
-using ShiJian.Client.Controls.Select;
+using Avalonia.Threading;
 using ShiJian.Client.Events;
 using ShiJian.Client.Foundation;
 using ShiJian.Client.Foundation.Rx;
 using ShiJian.Client.Librarys;
 using ShiJian.Client.Logging;
 using ShiJian.Client.Models;
-using ShiJian.Client.Servicers;
 using ShiJian.Client.Servicers.Interfaces;
-using ShiJian.Client.Shared.Models;
+using ShiJian.Client.Shared.Event;
+using ShiJian.Client.Shared.Models.Config;
 using ShiJian.Client.Shared.Models.Entity;
 using ShiJian.Client.Shared.Servicers.Interfaces;
 using ShiJian.Client.Views;
@@ -25,683 +24,505 @@ namespace ShiJian.Client.ViewModels;
 
 public sealed class ActivityReviewViewModel : ActivityReviewPageModel
 {
-    private readonly IData _dataService;
-    private readonly ICategorys _categoryService;
+    private readonly IAiInsightScheduler _aiInsightScheduler;
     private readonly IAppConfig _appConfig;
     private readonly INavigationService _navigationService;
     private readonly IStateService _stateService;
     private readonly IAppEventService _appEventService;
     private readonly IToastService _toastService;
-    private readonly IAiReviewService? _aiReviewService;
-
-    private IReadOnlyList<CategoryModel> _categories = [];
-    private ActivityDayDataModel? _lastDayData;
-    private List<WindowTitleSegmentDataModel> _lastTitleSegments = [];
-    private long _revision;
-    private bool _suppressDateReload;
-    private DateTime _loadedDateForAi = DateTime.MinValue;
 
     public ActivityReviewViewModel(
-        IData data,
-        ICategorys categories,
+        IAiInsightScheduler aiInsightScheduler,
         IAppConfig appConfig,
         INavigationService navigationService,
         IStateService stateService,
         IAppEventService appEventService,
-        IToastService toastService,
-        IAiReviewService? aiReviewService = null)
+        IToastService toastService)
     {
-        _dataService = data;
-        _categoryService = categories;
+        _aiInsightScheduler = aiInsightScheduler;
         _appConfig = appConfig;
         _navigationService = navigationService;
         _stateService = stateService;
         _appEventService = appEventService;
         _toastService = toastService;
-        _aiReviewService = aiReviewService;
 
         PreviousDayCommand = AsyncRelayCommand.CreateFromTask<object>(_ => ShiftDayAsync(-1)).DisposeWith(Disposables);
         NextDayCommand = AsyncRelayCommand.CreateFromTask<object>(_ => ShiftDayAsync(1)).DisposeWith(Disposables);
         TodayCommand = AsyncRelayCommand.CreateFromTask<object>(_ => JumpToDateAsync(DateTime.Today)).DisposeWith(Disposables);
-        RefreshCommand = AsyncRelayCommand.CreateFromTask<object>(_ => LoadAllAsync()).DisposeWith(Disposables);
-        ToggleExpandAllCommand = AsyncRelayCommand.Create<object>(_ => ToggleExpandAll()).DisposeWith(Disposables);
+        RefreshCommand = AsyncRelayCommand.CreateFromTask<object>(_ => LoadAllAsync(forceRefreshAi: false)).DisposeWith(Disposables);
+        ForceRefreshAiCommand = AsyncRelayCommand.CreateFromTask<object>(_ => LoadAllAsync(forceRefreshAi: true)).DisposeWith(Disposables);
+        RefreshWeeklyCommand = AsyncRelayCommand.CreateFromTask<object>(_ => RefreshWeeklyAsync()).DisposeWith(Disposables);
+        OpenAiSettingsCommand = AsyncRelayCommand.Create<object>(_ => _navigationService.NavigateTo(nameof(SettingPage), 5)).DisposeWith(Disposables);
         OpenChartPageCommand = AsyncRelayCommand.Create<object>(_ => _navigationService.NavigateTo(nameof(ChartPage))).DisposeWith(Disposables);
+        OpenDetailPageCommand = AsyncRelayCommand.Create<object>(_ => _navigationService.NavigateTo(nameof(DataPage))).DisposeWith(Disposables);
+        ToggleRecommendationsCommand = AsyncRelayCommand.Create<object>(_ => IsRecommendationsExpanded = !IsRecommendationsExpanded).DisposeWith(Disposables);
 
-        OpenEditModalCommand = AsyncRelayCommand.Create<object>(OnOpenEditModal).DisposeWith(Disposables);
-        SwitchEditTabCommand = AsyncRelayCommand.Create<object>(OnSwitchEditTab).DisposeWith(Disposables);
-        ConfirmEditModalCommand = AsyncRelayCommand.CreateFromTask<object>(_ => ConfirmEditModalAsync()).DisposeWith(Disposables);
-        RestoreGroupCommand = AsyncRelayCommand.CreateFromTask<object>(_ => RestoreEditingGroupAsync()).DisposeWith(Disposables);
-        CloseEditModalCommand = AsyncRelayCommand.Create<object>(_ => IsEditModalOpen = false).DisposeWith(Disposables);
-
-        UndoActivityEditCommand = AsyncRelayCommand.CreateFromTask<object>(_ => UndoActivityEditAsync()).DisposeWith(Disposables);
-        OpenResetConfirmCommand = AsyncRelayCommand.Create<object>(OnOpenResetConfirm).DisposeWith(Disposables);
-        CloseResetConfirmCommand = AsyncRelayCommand.Create<object>(_ => IsResetConfirmOpen = false).DisposeWith(Disposables);
-        ConfirmResetDayCommand = AsyncRelayCommand.CreateFromTask<object>(_ => ConfirmResetDayAsync()).DisposeWith(Disposables);
-        ResetActivityEditsCommand = AsyncRelayCommand.CreateFromTask<object>(_ => ResetActivityEditsAsync()).DisposeWith(Disposables);
-
-        OpenProofModalCommand = AsyncRelayCommand.Create<object>(OnOpenProofModal).DisposeWith(Disposables);
-        CloseProofModalCommand = AsyncRelayCommand.Create<object>(_ => IsProofModalOpen = false).DisposeWith(Disposables);
-        JumpToEvidenceDateCommand = AsyncRelayCommand.CreateFromTask<object>(OnJumpToEvidenceDateAsync).DisposeWith(Disposables);
-
-        OpenAiPreviewCommand = AsyncRelayCommand.Create<object>(_ => OnOpenAiPreview()).DisposeWith(Disposables);
-        CloseAiPreviewCommand = AsyncRelayCommand.Create<object>(_ => IsAiPreviewOpen = false).DisposeWith(Disposables);
-        SendAiReviewCommand = AsyncRelayCommand.CreateFromTask<object>(_ => SendAiReviewAsync()).DisposeWith(Disposables);
-        DismissAiSummaryCommand = AsyncRelayCommand.Create<object>(_ => AiSummaryText = string.Empty).DisposeWith(Disposables);
+        _aiInsightScheduler.ReportUpdated += OnSchedulerReportUpdated;
+        _appConfig.ConfigChanged += OnAppConfigChanged;
 
         WhenPropertyChanged(this, x => x.SelectedDate, _ =>
         {
-            if (IsRestoringState || _suppressDateReload) return Task.CompletedTask;
-            AiSummaryText = string.Empty;
+            if (IsRestoringState) return Task.CompletedTask;
             UpdateDateHeaderLabels();
             CancelAndResetLoadToken();
-            return LoadAllAsync();
+            return LoadAllAsync(forceRefreshAi: false);
         });
 
         RefreshOnChange(
             _appEventService.AppChanged,
             _appEventService.WebSiteChanged,
-            LoadAllAsync);
+            () => LoadAllAsync(forceRefreshAi: false));
 
         UpdateDateHeaderLabels();
-        ApplyEmptyPlaceholders();
-    }
-
-    private void ApplyEmptyPlaceholders()
-    {
-        var hero = DailyActivityBuilder.BuildHeroSummary([], SelectedDate, DateTime.Today, DateTime.Now);
-        HeroEyebrow = hero.Eyebrow;
-        HeroHeadline = hero.Headline;
-        HeroNarrative = hero.Narrative;
-        HasHeroData = false;
-        CategorySlices = [];
-        HasActiveNow = false;
-        HasCoverageBanner = false;
-        CoverageBannerText = string.Empty;
-        EmptyTimelineMessage = string.IsNullOrWhiteSpace(ResourceStrings.ActivityReviewNoSessions)
-            ? "这一天没有可追溯的应用会话。小时统计仍可能可用，不能据此推断没有活动。"
-            : ResourceStrings.ActivityReviewNoSessions;
-        if (string.IsNullOrWhiteSpace(ActivityInsightsEmptyText))
-            ActivityInsightsEmptyText = ActivityInsightFormatter.BuildEmptyMessage(null);
+        SyncAiConfigBanner();
     }
 
     public ICommand PreviousDayCommand { get; }
     public ICommand NextDayCommand { get; }
     public ICommand TodayCommand { get; }
     public ICommand RefreshCommand { get; }
-    public ICommand ToggleExpandAllCommand { get; }
+    public ICommand ForceRefreshAiCommand { get; }
+    public ICommand RefreshWeeklyCommand { get; }
+    public ICommand OpenAiSettingsCommand { get; }
     public ICommand OpenChartPageCommand { get; }
-    public ICommand OpenEditModalCommand { get; }
-    public ICommand SwitchEditTabCommand { get; }
-    public ICommand ConfirmEditModalCommand { get; }
-    public ICommand RestoreGroupCommand { get; }
-    public ICommand CloseEditModalCommand { get; }
-    public ICommand UndoActivityEditCommand { get; }
-    public ICommand OpenResetConfirmCommand { get; }
-    public ICommand CloseResetConfirmCommand { get; }
-    public ICommand ConfirmResetDayCommand { get; }
-    public ICommand ResetActivityEditsCommand { get; }
-    public ICommand OpenProofModalCommand { get; }
-    public ICommand CloseProofModalCommand { get; }
-    public ICommand JumpToEvidenceDateCommand { get; }
-    public ICommand OpenAiPreviewCommand { get; }
-    public ICommand CloseAiPreviewCommand { get; }
-    public ICommand SendAiReviewCommand { get; }
-    public ICommand DismissAiSummaryCommand { get; }
+    public ICommand OpenDetailPageCommand { get; }
+    public ICommand ToggleRecommendationsCommand { get; }
 
-    public override Task OnNavigatedToAsync()
+    public override async Task OnNavigatedToAsync()
     {
         TryRestoreState(_navigationService, _stateService);
-        RefreshAiReviewAvailability();
         UpdateDateHeaderLabels();
-        return ExecuteAsync(LoadAllCoreAsync, trackLoading: DailyActivityGroups.Count == 0);
+        SyncAiConfigBanner();
+        CancelAndResetLoadToken();
+        await LoadAllAsync(forceRefreshAi: false);
     }
 
     public override void OnNavigatedFrom()
     {
-        IsEditModalOpen = false;
-        IsProofModalOpen = false;
-        IsResetConfirmOpen = false;
-        IsAiPreviewOpen = false;
         SaveState(_stateService);
         base.OnNavigatedFrom();
     }
 
-    public override Task RefreshAsync() => LoadAllAsync();
+    public override void Dispose()
+    {
+        _aiInsightScheduler.ReportUpdated -= OnSchedulerReportUpdated;
+        _appConfig.ConfigChanged -= OnAppConfigChanged;
+        base.Dispose();
+    }
 
-    private Task LoadAllAsync() => ExecuteAsync(LoadAllCoreAsync, trackLoading: DailyActivityGroups.Count == 0);
+    private void OnAppConfigChanged(object? sender, ConfigChangedEventArgs e)
+    {
+        if (e.HasAnyChange("AiReview.Enabled", "AiReview.PrimaryEngineId", "AiReview.DailyEngineId"))
+        {
+            Dispatcher.UIThread.Post(SyncAiConfigBanner);
+        }
+    }
+
+    private void OnSchedulerReportUpdated(object? sender, AiInsightReportDataModel updated)
+    {
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (string.Equals(updated.ReportKind, "weekly", StringComparison.OrdinalIgnoreCase))
+            {
+                ApplyWeeklyReport(updated);
+                return;
+            }
+
+            if (string.Equals(updated.EndDate, SelectedDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), StringComparison.Ordinal))
+            {
+                ApplyAiReport(updated, null);
+            }
+        });
+    }
+
+    private void SyncAiConfigBanner()
+    {
+        var ai = _appConfig.GetConfig().AiReview ?? new AiReviewModel();
+        IsAiEnabled = ai.Enabled;
+    }
 
     private void UpdateDateHeaderLabels()
     {
         var date = SelectedDate.Date;
-        var today = DateTime.Today;
-        var isToday = date == today;
+        var isToday = date == DateTime.Today;
+        var isYesterday = date == DateTime.Today.AddDays(-1);
+        CanGoNextDay = date < DateTime.Today;
+        IsNotTodaySelected = !isToday;
 
-        IsTodaySelected = isToday;
-        CanGoNextDay = date < today;
-
-        var titleToday = string.IsNullOrWhiteSpace(ResourceStrings.ActivityReviewPageTodayTitle)
-            ? "今日概览"
-            : ResourceStrings.ActivityReviewPageTodayTitle;
-        var titlePast = string.IsNullOrWhiteSpace(ResourceStrings.ActivityReviewPagePastTitle)
-            ? "每日回顾"
-            : ResourceStrings.ActivityReviewPagePastTitle;
-        PageTitle = isToday ? titleToday : titlePast;
-
-        var weekday = CultureInfo.CurrentUICulture.DateTimeFormat.GetAbbreviatedDayName(date.DayOfWeek);
-        var thisDayTag = isToday
-            ? (string.IsNullOrWhiteSpace(ResourceStrings.Today) ? "今天" : ResourceStrings.Today)
-            : (string.IsNullOrWhiteSpace(ResourceStrings.ActivityReviewThisDay) ? "该日回顾" : ResourceStrings.ActivityReviewThisDay);
-        PageDateSubTitle = $"{date:yyyy-MM-dd} {weekday} · {thisDayTag}";
+        PageTitle = isToday ? "今日深度回顾" : isYesterday ? "昨日深度回顾" : "每日深度回顾";
+        var weekday = date.ToString("ddd", CultureInfo.CurrentUICulture);
+        PageDateSubTitle = isToday
+            ? $"{date:yyyy-MM-dd} {weekday} · 今日"
+            : $"{date:yyyy-MM-dd} {weekday}";
     }
 
-    private Task ShiftDayAsync(int delta)
+    private Task ShiftDayAsync(int deltaDays)
     {
-        var target = SelectedDate.Date.AddDays(delta);
-        if (target > DateTime.Today) target = DateTime.Today;
-        if (target == SelectedDate.Date) return Task.CompletedTask;
-        return JumpToDateAsync(target);
+        var next = SelectedDate.Date.AddDays(deltaDays);
+        if (next > DateTime.Today) return Task.CompletedTask;
+        SelectedDate = next;
+        return Task.CompletedTask;
     }
 
-    private Task JumpToDateAsync(DateTime targetDate)
+    private Task JumpToDateAsync(DateTime date)
     {
-        var normalized = targetDate.Date > DateTime.Today ? DateTime.Today : targetDate.Date;
-        if (normalized == SelectedDate.Date)
-        {
-            UpdateDateHeaderLabels();
-            return LoadAllAsync();
-        }
-
-        _suppressDateReload = true;
-        try
-        {
-            SelectedDate = normalized;
-            AiSummaryText = string.Empty;
-            UpdateDateHeaderLabels();
-        }
-        finally
-        {
-            _suppressDateReload = false;
-        }
-
-        CancelAndResetLoadToken();
-        return LoadAllAsync();
+        var target = date.Date > DateTime.Today ? DateTime.Today : date.Date;
+        if (SelectedDate.Date == target)
+            return LoadAllAsync(forceRefreshAi: false);
+        SelectedDate = target;
+        return Task.CompletedTask;
     }
 
-    private async Task LoadAllCoreAsync(CancellationToken cancellationToken)
+    private async Task LoadAllAsync(bool forceRefreshAi)
     {
+        var ct = LoadToken;
+        IsLoading = true;
         HasError = false;
         ErrorText = string.Empty;
-        UpdateDateHeaderLabels();
+        AiErrorText = string.Empty;
 
-        var date = SelectedDate.Date;
-        var dayTask = _dataService.GetActivityDayAsync(date, cancellationToken);
-        var categoriesTask = _categoryService.GetCategoriesAsync(cancellationToken);
-        var insightsTask = _dataService.GetActivityInsightsAsync(date, 7, cancellationToken);
-        var titleEnabled = _appConfig.GetConfig().WindowTitle?.Enabled == true;
-        var titlesTask = titleEnabled
-            ? _dataService.GetActivityTitlesAsync(date, cancellationToken)
-            : Task.FromResult(new List<WindowTitleSegmentDataModel>());
+        SyncAiConfigBanner();
+        if (IsAiEnabled)
+        {
+            IsAiAnalyzing = true;
+            AiAnalyzingText = forceRefreshAi
+                ? "正在调用 AI 深度挖掘今日专注节奏与基线变化…"
+                : "正在获取或增量刷新 AI 行为洞察…";
+        }
 
         try
         {
-            await Task.WhenAll(dayTask, categoriesTask);
+            var dailyTask = _aiInsightScheduler.EnsureDailyReportAsync(SelectedDate, forceRefreshAi, ct);
+            var weeklyTask = LoadLatestWeeklyPreviewAsync(ct);
+
+            var dailyResult = await dailyTask;
+            ct.ThrowIfCancellationRequested();
+
+            ApplyFeatureMetrics(dailyResult.Features);
+
+            if (dailyResult.Report != null)
+            {
+                ApplyAiReport(dailyResult.Report, dailyResult.Features);
+                if (forceRefreshAi && dailyResult.GeneratedFresh)
+                    _toastService.Success("已完成 AI 深度解读更新");
+            }
+            else
+            {
+                ApplyNonAiHeroFallback(dailyResult.Features);
+            }
+
+            if (!string.IsNullOrWhiteSpace(dailyResult.ErrorMessage))
+            {
+                AiErrorText = dailyResult.ErrorMessage;
+                if (forceRefreshAi)
+                    _toastService.Error(dailyResult.ErrorMessage);
+            }
+
+            await weeklyTask;
         }
-        catch (Exception ex) when (ex is HttpRequestException or InvalidOperationException)
+        catch (OperationCanceledException)
         {
+        }
+        catch (Exception ex)
+        {
+            Logger.Warn($"加载深度回顾失败: {ex.Message}");
             HasError = true;
-            ErrorText = string.IsNullOrWhiteSpace(ResourceStrings.ActivityReviewLoadFailed)
-                ? ex.Message
-                : ResourceStrings.ActivityReviewLoadFailed;
-            Logger.Warn($"每日活动数据加载失败：{ex.Message}");
-            if (DailyActivityGroups.Count == 0)
-                ApplyEmptyPlaceholders();
-            return;
-        }
-
-        _categories = await categoriesTask;
-        RebuildCategoryOptions();
-
-        var day = await dayTask;
-        List<WindowTitleSegmentDataModel> titles = [];
-        try
-        {
-            titles = await titlesTask;
-        }
-        catch (Exception ex)
-        {
-            Logger.Warn($"窗口标题片段加载失败：{ex.Message}");
-        }
-
-        _lastDayData = day;
-        _lastTitleSegments = titles;
-        ApplyDayData(day, titles);
-
-        try
-        {
-            var insights = await insightsTask;
-            var cards = ActivityInsightFormatter.BuildCards(insights, maxCount: 2);
-            ActivityInsights = cards;
-            ActivityInsightsEmptyText = cards.Count == 0
-                ? ActivityInsightFormatter.BuildEmptyMessage(insights)
-                : string.Empty;
-        }
-        catch (Exception ex)
-        {
-            Logger.Warn($"近期观察加载失败：{ex.Message}");
-            ActivityInsights = [];
-            ActivityInsightsEmptyText = string.IsNullOrWhiteSpace(ResourceStrings.ActivityInsightsLoadFailed)
-                ? ex.Message
-                : ResourceStrings.ActivityInsightsLoadFailed;
-        }
-    }
-
-    private void RebuildCategoryOptions()
-    {
-        EditCategoryOptions = _categories
-            .Select(c => new SelectItemModel
-            {
-                Id = c.ID,
-                Name = c.Name ?? string.Empty
-            })
-            .ToList();
-    }
-
-    private void ApplyDayData(ActivityDayDataModel day, IReadOnlyList<WindowTitleSegmentDataModel> titleSegments)
-    {
-        var previousExpandedKeys = DailyActivityGroups
-            .Where(g => g.IsExpanded && g.SourceKeys.Count > 0)
-            .Select(g => g.SourceKeys[0])
-            .ToHashSet(StringComparer.Ordinal);
-
-        var categoryColors = _categories
-            .Where(c => c.ID > 0 && !string.IsNullOrWhiteSpace(c.Color))
-            .GroupBy(c => c.ID)
-            .ToDictionary(g => g.Key, g => g.First().Color!);
-
-        var buildResult = DailyActivityBuilder.BuildWithEdits(
-            day.AppSessions,
-            day.Edits,
-            titleSegments,
-            categoryColors,
-            day.WebSegments);
-        var groups = buildResult.Groups;
-        foreach (var group in groups)
-        {
-            if (group.SourceKeys.Count > 0 && previousExpandedKeys.Contains(group.SourceKeys[0]))
-                group.IsExpanded = true;
-        }
-
-        _revision = day.Revision;
-        CanUndoActivityEdit = day.CanUndo;
-        HasActivityEdits = day.Edits.Count > 0 || groups.Any(g => g.IsEdited);
-        ActivityEditStaleHint = buildResult.StaleSourceCount > 0
-            ? ResourceStrings.ActivityEditStaleHint
-            : string.Empty;
-
-        DailyActivityGroups = groups;
-        OnPropertyChanged(nameof(CanShowAiTrigger));
-        IsAllExpanded = groups.Count > 0 && groups.All(g => g.IsExpanded);
-        RefreshAiReviewAvailability();
-        if (_loadedDateForAi != SelectedDate.Date)
-        {
-            _loadedDateForAi = SelectedDate.Date;
-            AiSummaryText = string.Empty;
-        }
-
-        var segmentFormat = string.IsNullOrWhiteSpace(ResourceStrings.ActivityReviewSegmentCount)
-            ? "{0} 段"
-            : ResourceStrings.ActivityReviewSegmentCount;
-        TimelineSegmentCountText = string.Format(segmentFormat, groups.Count);
-
-        var rawTotal = groups.Sum(g => g.SessionCount);
-        var rawFormat = string.IsNullOrWhiteSpace(ResourceStrings.ActivityReviewTotalRawRecords)
-            ? "共 {0} 条原始记录"
-            : ResourceStrings.ActivityReviewTotalRawRecords;
-        TotalRawSessionsText = string.Format(rawFormat, rawTotal);
-
-        var hero = DailyActivityBuilder.BuildHeroSummary(groups, SelectedDate, DateTime.Today, DateTime.Now);
-        HeroEyebrow = hero.Eyebrow;
-        HeroHeadline = hero.Headline;
-        HeroNarrative = hero.Narrative;
-        HasHeroData = hero.HasData;
-        CategorySlices = hero.CategorySlices;
-
-        DailyWebSegments = buildResult.UnmatchedWebSegments;
-        DailyWebHours = DailyActivityBuilder.BuildDailyWebHours(day.UsageHours, day.WebSegments);
-
-        ApplyActiveNowAndCoverage(day, categoryColors);
-    }
-
-    private void ApplyActiveNowAndCoverage(
-        ActivityDayDataModel day,
-        IReadOnlyDictionary<int, string> categoryColors)
-    {
-        if (SelectedDate.Date == DateTime.Today && day.ActiveNow != null)
-        {
-            HasActiveNow = true;
-            ActiveNowAppName = day.ActiveNow.AppName;
-            ActiveNowCategoryName = string.IsNullOrWhiteSpace(day.ActiveNow.CategoryName)
-                ? (string.IsNullOrWhiteSpace(ResourceStrings.ActivityReviewUnknownCategory)
-                    ? "未分类"
-                    : ResourceStrings.ActivityReviewUnknownCategory)
-                : day.ActiveNow.CategoryName;
-
-            if (day.ActiveNow.CategoryId > 0 &&
-                categoryColors.TryGetValue(day.ActiveNow.CategoryId, out var customHex))
-            {
-                ActiveNowColorHex = customHex;
-            }
-            else
-            {
-                ActiveNowColorHex = DailyActivityBuilder.ResolveCategoryColorHex(
-                    day.ActiveNow.CategoryId,
-                    ActiveNowCategoryName);
-            }
-
-            var startedLocal = day.ActiveNow.StartedAt.Kind == DateTimeKind.Utc
-                ? day.ActiveNow.StartedAt.ToLocalTime()
-                : day.ActiveNow.StartedAt;
-            var summaryFormat = string.IsNullOrWhiteSpace(ResourceStrings.ActivityReviewActiveNowSummary)
-                ? "自 {0} 起 · 已持续 {1}（实时状态，尚未结算）"
-                : ResourceStrings.ActivityReviewActiveNowSummary;
-            ActiveNowDetailText = string.Format(
-                CultureInfo.CurrentCulture,
-                summaryFormat,
-                startedLocal.ToString("HH:mm", CultureInfo.InvariantCulture),
-                InsightBuilder.FormatDuration(day.ActiveNow.ElapsedSeconds));
-        }
-        else
-        {
-            HasActiveNow = false;
-            ActiveNowAppName = string.Empty;
-            ActiveNowCategoryName = string.Empty;
-            ActiveNowDetailText = string.Empty;
-        }
-
-        var coverageState = day.Coverage?.State ?? "none";
-        var defaultNoSessions = string.IsNullOrWhiteSpace(ResourceStrings.ActivityReviewNoSessions)
-            ? "这一天没有可追溯的应用会话。小时统计仍可能可用，不能据此推断没有活动。"
-            : ResourceStrings.ActivityReviewNoSessions;
-
-        if (string.Equals(coverageState, "summary_only", StringComparison.OrdinalIgnoreCase))
-        {
-            var summaryOnlyText = string.IsNullOrWhiteSpace(ResourceStrings.ActivityReviewCoverageSummaryOnly)
-                ? "该日仅有小时或日报汇总记录，缺少精确应用会话边界，无法还原分钟级时间线。"
-                : ResourceStrings.ActivityReviewCoverageSummaryOnly;
-            HasCoverageBanner = true;
-            CoverageBannerText = summaryOnlyText;
-            EmptyTimelineMessage = summaryOnlyText;
-        }
-        else if (string.Equals(coverageState, "partial", StringComparison.OrdinalIgnoreCase))
-        {
-            var partialText = string.IsNullOrWhiteSpace(ResourceStrings.ActivityReviewCoveragePartialWeb)
-                ? "应用为精确会话，部分网页浏览仅按小时汇总。"
-                : ResourceStrings.ActivityReviewCoveragePartialWeb;
-            HasCoverageBanner = true;
-            CoverageBannerText = partialText;
-            EmptyTimelineMessage = defaultNoSessions;
-        }
-        else
-        {
-            HasCoverageBanner = false;
-            CoverageBannerText = string.Empty;
-            EmptyTimelineMessage = defaultNoSessions;
-        }
-    }
-
-    private void ToggleExpandAll()
-    {
-        if (DailyActivityGroups.Count == 0) return;
-        var nextState = !IsAllExpanded;
-        foreach (var group in DailyActivityGroups)
-        {
-            group.IsExpanded = nextState;
-            foreach (var app in group.Children)
-                app.IsExpanded = nextState && group.Children.Count <= 2;
-        }
-        IsAllExpanded = nextState;
-    }
-
-    private void OnOpenEditModal(object parameter)
-    {
-        if (parameter is not DailyActivityGroupModel group) return;
-        if (group.GroupIndex < 0 || group.GroupIndex >= DailyActivityGroups.Count) return;
-
-        var titlePrefix = string.IsNullOrWhiteSpace(ResourceStrings.ActivityEditModalTitle)
-            ? "编辑活动"
-            : ResourceStrings.ActivityEditModalTitle;
-        EditModalTitle = $"{titlePrefix} · {group.StartTime:HH:mm} – {group.EndTime:HH:mm}";
-        EditGroupIndex = group.GroupIndex;
-        EditActiveTab = 0;
-
-        EditName = group.Name;
-        EditNote = group.Note;
-        if (EditCategoryOptions.Count == 0 && _categories.Count > 0)
-            RebuildCategoryOptions();
-        EditSelectedCategory = EditCategoryOptions.FirstOrDefault(o => o.Id == group.CategoryId)
-            ?? EditCategoryOptions.FirstOrDefault();
-
-        var splitOptions = new List<SelectItemModel>();
-        for (var i = 1; i < group.Children.Count; i++)
-        {
-            var child = group.Children[i];
-            splitOptions.Add(new SelectItemModel
-            {
-                Id = child.ChildIndex,
-                Name = $"在 {child.StartTime:HH:mm}（{child.Name}）前拆分"
-            });
-        }
-        SplitBoundaryOptions = splitOptions;
-        SelectedSplitBoundary = splitOptions.FirstOrDefault();
-        CanEditSplitTab = splitOptions.Count > 0;
-
-        CanEditMergeTab = group.CanMergeWithNext && group.GroupIndex + 1 < DailyActivityGroups.Count;
-        if (CanEditMergeTab)
-        {
-            var next = DailyActivityGroups[group.GroupIndex + 1];
-            var mergedActive = InsightBuilder.FormatDuration(group.ActiveSeconds + next.ActiveSeconds);
-            var mergedGapSeconds = Math.Max(0,
-                (long)(next.EndTime - group.StartTime).TotalSeconds - (group.ActiveSeconds + next.ActiveSeconds));
-            var mergedGap = InsightBuilder.FormatDuration(mergedGapSeconds);
-            var format = string.IsNullOrWhiteSpace(ResourceStrings.ActivityEditMergeSummary)
-                ? "合并后 {0} – {1}，有效时长 {2}，不计入空档 {3}。"
-                : ResourceStrings.ActivityEditMergeSummary;
-            MergeTargetSummary = string.Format(
-                format,
-                group.StartTime.ToString("HH:mm"),
-                next.EndTime.ToString("HH:mm"),
-                mergedActive,
-                mergedGap);
-        }
-        else
-        {
-            MergeTargetSummary = string.Empty;
-        }
-
-        CanRestoreGroup = (group.OverrideMask & ~DailyActivityBuilder.OverrideMaskStructure) != 0;
-        IsEditModalOpen = true;
-    }
-
-    private void OnSwitchEditTab(object parameter)
-    {
-        var tabIndex = parameter switch
-        {
-            int idx => idx,
-            string s when int.TryParse(s, out var parsed) => parsed,
-            _ => 0
-        };
-
-        if (tabIndex == 1 && !CanEditSplitTab) return;
-        if (tabIndex == 2 && !CanEditMergeTab) return;
-        EditActiveTab = tabIndex;
-    }
-
-    private async Task ConfirmEditModalAsync()
-    {
-        if (EditGroupIndex < 0 || EditGroupIndex >= DailyActivityGroups.Count) return;
-
-        List<ActivityEditGroupDataModel> edits;
-        if (EditActiveTab == 0)
-        {
-            var categoryId = EditSelectedCategory?.Id ?? 0;
-            var categoryName = EditSelectedCategory?.Name ?? string.Empty;
-            edits = DailyActivityBuilder.BuildEditsWithUpdate(
-                DailyActivityGroups,
-                EditGroupIndex,
-                EditName,
-                categoryId,
-                categoryName,
-                EditNote);
-        }
-        else if (EditActiveTab == 1)
-        {
-            if (SelectedSplitBoundary is null || SelectedSplitBoundary.Id <= 0) return;
-            edits = DailyActivityBuilder.BuildEditsWithSplit(
-                DailyActivityGroups,
-                EditGroupIndex,
-                SelectedSplitBoundary.Id);
-        }
-        else
-        {
-            if (!CanEditMergeTab) return;
-            edits = DailyActivityBuilder.BuildEditsWithMergeNext(DailyActivityGroups, EditGroupIndex);
-        }
-
-        var saved = await ExecuteEditMutationAsync(ct =>
-            _dataService.SaveActivityEditsAsync(SelectedDate.Date, _revision, edits, ct));
-        if (saved)
-            IsEditModalOpen = false;
-    }
-
-    private async Task RestoreEditingGroupAsync()
-    {
-        if (EditGroupIndex < 0 || EditGroupIndex >= DailyActivityGroups.Count) return;
-        var edits = DailyActivityBuilder.BuildEditsWithResetGroup(DailyActivityGroups, EditGroupIndex);
-        var saved = await ExecuteEditMutationAsync(ct =>
-            _dataService.SaveActivityEditsAsync(SelectedDate.Date, _revision, edits, ct));
-        if (saved)
-            IsEditModalOpen = false;
-    }
-
-    private Task UndoActivityEditAsync() =>
-        ExecuteEditMutationAsync(ct => _dataService.UndoActivityEditsAsync(SelectedDate.Date, _revision, ct));
-
-    private void OnOpenResetConfirm(object parameter)
-    {
-        var dayLabel = SelectedDate.Date == DateTime.Today
-            ? (string.IsNullOrWhiteSpace(ResourceStrings.Today) ? "今天" : ResourceStrings.Today)
-            : SelectedDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-        var descFormat = string.IsNullOrWhiteSpace(ResourceStrings.ActivityEditResetDayModalDesc)
-            ? "将恢复 {0} 的名称、分类、备注和活动分段，其他日期不受影响。"
-            : ResourceStrings.ActivityEditResetDayModalDesc;
-        ResetConfirmDescription = string.Format(CultureInfo.CurrentCulture, descFormat, dayLabel);
-        IsResetConfirmOpen = true;
-    }
-
-    private async Task ConfirmResetDayAsync()
-    {
-        var ok = await ResetActivityEditsAsync();
-        if (ok)
-            IsResetConfirmOpen = false;
-    }
-
-    private Task<bool> ResetActivityEditsAsync() =>
-        ExecuteEditMutationAsync(ct => _dataService.ResetActivityEditsAsync(SelectedDate.Date, _revision, ct));
-
-    private async Task<bool> ExecuteEditMutationAsync(
-        Func<CancellationToken, Task<ActivityEditsStateDataModel>> operation)
-    {
-        try
-        {
-            var state = await operation(CancellationToken.None);
-            if (_lastDayData != null)
-            {
-                _lastDayData.Revision = state.Revision;
-                _lastDayData.CanUndo = state.CanUndo;
-                _lastDayData.Edits = state.Groups;
-                ApplyDayData(_lastDayData, _lastTitleSegments);
-            }
-            else
-            {
-                await LoadAllAsync();
-            }
-            return true;
-        }
-        catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.Conflict)
-        {
-            _toastService.Error(ResourceStrings.ActivityEditConflictHint);
-            IsEditModalOpen = false;
-            await LoadAllAsync();
-            return false;
-        }
-        catch (Exception ex)
-        {
-            Logger.Error("保存活动段调整失败", ex);
-            _toastService.Error(string.IsNullOrWhiteSpace(ResourceStrings.ActivityEditSaveFailed)
-                ? ex.Message
-                : ResourceStrings.ActivityEditSaveFailed);
-            return false;
-        }
-    }
-
-    private void OnOpenProofModal(object parameter)
-    {
-        if (parameter is not ActivityInsightCardModel card) return;
-        ProofCard = card;
-        IsProofModalOpen = true;
-    }
-
-    private Task OnJumpToEvidenceDateAsync(object parameter)
-    {
-        if (parameter is not ActivityInsightEvidenceDayModel day) return Task.CompletedTask;
-        IsProofModalOpen = false;
-        return JumpToDateAsync(day.Date);
-    }
-
-    private void RefreshAiReviewAvailability()
-    {
-        var ai = _appConfig.GetConfig().AiReview;
-        IsAiReviewEnabled = ai?.Enabled == true && _aiReviewService != null;
-    }
-
-    private void OnOpenAiPreview()
-    {
-        var ai = _appConfig.GetConfig().AiReview;
-        if (ai == null || !ai.Enabled || DailyActivityGroups.Count == 0)
-            return;
-
-        AiPreviewProviderLabel = string.Equals(ai.Provider, "acp", StringComparison.OrdinalIgnoreCase)
-            ? $"{ResourceStrings.AiReviewProviderAcp} · {ai.AcpCommand}"
-            : $"{ResourceStrings.AiReviewProviderOpenAi} · {(string.IsNullOrWhiteSpace(ai.Model) ? "gpt-4o-mini" : ai.Model)}";
-        AiPreviewPayload = AiReviewPayloadBuilder.BuildSanitizedPayload(
-            SelectedDate.Date,
-            DailyActivityGroups,
-            ActivityInsights);
-        IsAiPreviewOpen = true;
-    }
-
-    private async Task SendAiReviewAsync()
-    {
-        if (IsAiGenerating || _aiReviewService == null) return;
-        var ai = _appConfig.GetConfig().AiReview;
-        if (ai == null || !ai.Enabled) return;
-
-        IsAiGenerating = true;
-        try
-        {
-            var summary = await _aiReviewService.GenerateSummaryAsync(ai, AiPreviewPayload);
-            AiSummaryText = summary;
-            _loadedDateForAi = SelectedDate.Date;
-            IsAiPreviewOpen = false;
-        }
-        catch (Exception ex)
-        {
-            Logger.Warn($"AI 整理执行失败：{ex.Message}");
-            _toastService.Error(ex.Message);
+            ErrorText = $"加载数据失败：{ex.Message}";
         }
         finally
         {
-            IsAiGenerating = false;
+            if (!ct.IsCancellationRequested)
+            {
+                IsLoading = false;
+                IsAiAnalyzing = false;
+            }
         }
+    }
+
+    private async Task LoadLatestWeeklyPreviewAsync(CancellationToken ct)
+    {
+        try
+        {
+            var list = await _aiInsightScheduler.ListReportsAsync("weekly", 1, ct);
+            if (list.Count > 0)
+                ApplyWeeklyReport(list[0]);
+            else
+                HasWeeklyPreview = false;
+        }
+        catch
+        {
+            HasWeeklyPreview = false;
+        }
+    }
+
+    private async Task RefreshWeeklyAsync()
+    {
+        if (IsWeeklyRefreshing) return;
+        if (!IsAiEnabled)
+        {
+            _navigationService.NavigateTo(nameof(SettingPage), 5);
+            return;
+        }
+
+        IsWeeklyRefreshing = true;
+        try
+        {
+            var result = await _aiInsightScheduler.EnsureWeeklyReportAsync(DateTime.Today, forceRefresh: true);
+            if (result.Report != null)
+            {
+                ApplyWeeklyReport(result.Report);
+                _toastService.Success("已更新近 7 天周度趋势洞察");
+            }
+            else if (!string.IsNullOrWhiteSpace(result.ErrorMessage))
+            {
+                _toastService.Error(result.ErrorMessage);
+            }
+            else
+            {
+                _toastService.Info("本周有效活动时长暂不足以生成周报。");
+            }
+        }
+        finally
+        {
+            IsWeeklyRefreshing = false;
+        }
+    }
+
+    private void ApplyWeeklyReport(AiInsightReportDataModel report)
+    {
+        var parsed = AiInsightDocumentParser.Parse(report.ContentJson);
+        if (parsed == null)
+        {
+            HasWeeklyPreview = false;
+            return;
+        }
+
+        HasWeeklyPreview = true;
+        WeeklyRangeText = $"{report.StartDate} ~ {report.EndDate}";
+        WeeklyHeadline = string.IsNullOrWhiteSpace(parsed.Headline) ? "周度行为趋势" : parsed.Headline;
+        WeeklySummary = parsed.Summary;
+    }
+
+    private void ApplyAiReport(AiInsightReportDataModel report, AiBehaviorFeaturePackModel? features)
+    {
+        var parsed = AiInsightDocumentParser.Parse(report.ContentJson);
+        if (parsed == null)
+        {
+            HasAiReport = false;
+            if (features != null) ApplyNonAiHeroFallback(features);
+            return;
+        }
+
+        HasAiReport = true;
+        HeroHeadline = string.IsNullOrWhiteSpace(parsed.Headline) ? "今日行为深度洞察" : parsed.Headline;
+        HeroNarrative = parsed.Summary;
+        HeroRhythmTag = parsed.RhythmTag;
+        AiEngineBadgeText = string.IsNullOrWhiteSpace(report.EngineName)
+            ? "AI"
+            : $"{report.EngineName} ({report.EngineKind.ToUpperInvariant()})";
+        AiGeneratedTimeText = FormatGeneratedTime(report.GeneratedAtUtc);
+
+        if (parsed.Highlights.Count > 0)
+            KpiHighlights = new ObservableCollection<AiHighlightMetricItem>(parsed.Highlights);
+
+        AiInsightCards = new ObservableCollection<AiInsightCardItem>(parsed.Insights);
+        AiRecommendations = new ObservableCollection<string>(parsed.Recommendations);
+    }
+
+    private void ApplyNonAiHeroFallback(AiBehaviorFeaturePackModel f)
+    {
+        HasAiReport = false;
+        AiEngineBadgeText = string.Empty;
+        AiGeneratedTimeText = string.Empty;
+        HeroRhythmTag = string.Empty;
+        AiInsightCards = [];
+        AiRecommendations = [];
+
+        if (f.TotalActiveSeconds <= 0)
+        {
+            HeroHeadline = "这一天暂无可用活动记录";
+            HeroNarrative = "开启使用追踪或切换到有记录的历史日期，这里会结合 AI 展现完整专注节奏与对比洞察。";
+            return;
+        }
+
+        if (!IsAiEnabled)
+        {
+            HeroHeadline = $"共记录 {FormatDuration(f.TotalActiveSeconds)} · 专注指数 {f.FocusScore}";
+            HeroNarrative = "以下为本地提炼的客观专注度、24 小时节奏与近 7 日基线对比。在「设置 → AI 与 MCP」启用 AI 引擎后，将自动提炼结论、切换成本分析与周度趋势。";
+        }
+        else if (f.TotalActiveSeconds < 300)
+        {
+            HeroHeadline = $"已记录 {FormatDuration(f.TotalActiveSeconds)}，累积中";
+            HeroNarrative = "有效活动满 5 分钟后将自动触发 AI 深度分析；你也可以随时点击右上角「重新分析」。";
+        }
+        else
+        {
+            HeroHeadline = $"专注指数 {f.FocusScore} · 共 {FormatDuration(f.TotalActiveSeconds)}";
+            HeroNarrative = "下方展示了专注块、切屏频率与近 7 日对比数据；点击「重新分析」可由 AI 生成完整图文结论。";
+        }
+    }
+
+    private void ApplyFeatureMetrics(AiBehaviorFeaturePackModel f)
+    {
+        HasDayActivity = f.TotalActiveSeconds > 0;
+        var dateLabel = SelectedDate.Date == DateTime.Today ? "今日" : SelectedDate.ToString("MM-dd");
+        var timeSpanHint = !string.IsNullOrEmpty(f.FirstActiveLocalTime) && !string.IsNullOrEmpty(f.LastActiveLocalTime)
+            ? $" · {f.FirstActiveLocalTime}–{f.LastActiveLocalTime}"
+            : string.Empty;
+        HeroEyebrow = $"{dateLabel} · {FormatDuration(f.TotalActiveSeconds)}{timeSpanHint}";
+
+        // 默认客观 4 项 KPI（当 AI 结论含 highlights 时会以 AI 提炼版替换或补充）
+        var baseKpis = new ObservableCollection<AiHighlightMetricItem>
+        {
+            new()
+            {
+                Label = "专注指数",
+                Value = f.TotalActiveSeconds > 0 ? $"{f.FocusScore}" : "--",
+                Delta = FormatSignedDelta(f.BaselineComparison.FocusScoreDelta, "分"),
+                IsPositive = f.BaselineComparison.FocusScoreDelta >= 3,
+                IsWarning = f.BaselineComparison.FocusScoreDelta <= -5
+            },
+            new()
+            {
+                Label = "深度专注",
+                Value = FormatDuration(f.DeepFocusSeconds),
+                Delta = f.DeepFocusBlockCount > 0 ? $"{f.DeepFocusBlockCount} 个专注块(≥25m)" : "暂无连续块",
+                IsPositive = f.DeepFocusBlockCount >= 2
+            },
+            new()
+            {
+                Label = "切屏密度",
+                Value = $"{f.SwitchesPerActiveHour:0.#} 次/时",
+                Delta = f.ShortBurstCount > 0 ? $"{f.ShortBurstCount} 次短打断(<1m)" : "切换平稳",
+                IsWarning = f.SwitchesPerActiveHour >= 18
+            },
+            new()
+            {
+                Label = "较近7日均值",
+                Value = f.BaselineComparison.BaselineDays > 0
+                    ? FormatDuration(f.BaselineComparison.BaselineAvgDailySeconds)
+                    : "--",
+                Delta = f.BaselineComparison.BaselineDays > 0
+                    ? $"{(f.BaselineComparison.TotalDeltaPercent >= 0 ? "+" : "")}{f.BaselineComparison.TotalDeltaPercent:0.#}%"
+                    : "基线积累中",
+                IsPositive = f.BaselineComparison.TotalDeltaPercent > 10,
+                IsWarning = f.BaselineComparison.TotalDeltaPercent < -20
+            }
+        };
+        KpiHighlights = baseKpis;
+
+        // 24 小时节奏柱图
+        var hours = f.HourlySeconds.Count == 24 ? f.HourlySeconds : Enumerable.Repeat(0L, 24).ToList();
+        var maxHourSec = hours.DefaultIfEmpty(0L).Max();
+        var hourBars = new ObservableCollection<AiHourlyBarItem>();
+        for (var h = 0; h < 24; h++)
+        {
+            var secs = hours[h];
+            var barH = secs > 0 && maxHourSec > 0 ? Math.Max(6.0, (secs / (double)maxHourSec) * 68.0) : 3.0;
+            hourBars.Add(new AiHourlyBarItem
+            {
+                HourLabel = h.ToString("00", CultureInfo.InvariantCulture),
+                ShowLabel = h % 3 == 0,
+                ActiveSeconds = secs,
+                TooltipText = $"{h:00}:00 · {FormatDuration(secs)}",
+                BarHeight = Math.Round(barH, 1),
+                IsPeak = secs > 0 && secs == maxHourSec
+            });
+        }
+        HourlyBars = hourBars;
+
+        // 四时段摘要
+        var slotOrder = new (string Key, string Label)[]
+        {
+            ("morning", "上午"),
+            ("afternoon", "下午"),
+            ("evening", "晚间"),
+            ("night", "深夜")
+        };
+        var slots = new ObservableCollection<AiSlotSummaryItem>();
+        foreach (var (key, label) in slotOrder)
+        {
+            var found = f.SlotDistribution.FirstOrDefault(s => string.Equals(s.Slot, key, StringComparison.OrdinalIgnoreCase));
+            var secs = found?.ActiveSeconds ?? 0;
+            slots.Add(new AiSlotSummaryItem
+            {
+                SlotLabel = label,
+                DurationText = secs > 0 ? FormatDuration(secs) : "无记录",
+                TopCategory = found?.TopCategory ?? string.Empty,
+                SwitchText = found is { SwitchCount: > 0 } ? $"切换 {found.SwitchCount} 次" : string.Empty,
+                HasData = secs > 0
+            });
+        }
+        SlotSummaries = slots;
+
+        // 分类与近 7 日基线对比
+        var cats = new ObservableCollection<AiCategoryCompareItem>();
+        foreach (var c in f.CategoryComparisons.Take(8))
+        {
+            var hasBase = c.BaselineAvgSeconds > 0;
+            var delta = hasBase
+                ? $"{(c.DeltaPercent >= 0 ? "+" : "")}{c.DeltaPercent:0.#}%"
+                : "新增";
+            cats.Add(new AiCategoryCompareItem
+            {
+                Name = c.Name,
+                DurationText = FormatDuration(c.ActiveSeconds),
+                SharePercent = c.SharePercent,
+                ShareText = $"{c.SharePercent:0.#}%",
+                BarRatio = Math.Clamp(c.SharePercent / 100.0, 0.0, 1.0),
+                DeltaText = delta,
+                HasBaseline = hasBase,
+                IsIncrease = hasBase && c.DeltaPercent >= 10,
+                IsDecrease = hasBase && c.DeltaPercent <= -10
+            });
+        }
+        CategoryComparisons = cats;
+
+        // 核心应用 & 网站 Top 5
+        TopApps = BuildTopEntities(f.TopApps, isApp: true);
+        TopDomains = BuildTopEntities(f.TopDomains, isApp: false);
+    }
+
+    private static ObservableCollection<AiTopEntityItem> BuildTopEntities(List<AiEntityFeatureModel> source, bool isApp)
+    {
+        var items = new ObservableCollection<AiTopEntityItem>();
+        var top = source.Take(5).ToList();
+        var maxSec = top.Count > 0 ? top[0].Seconds : 0;
+        foreach (var e in top)
+        {
+            items.Add(new AiTopEntityItem
+            {
+                Name = e.Name,
+                Category = e.Category,
+                DurationText = FormatDuration(e.Seconds),
+                MetaText = isApp ? $"{e.Category} · {e.Sessions} 段" : $"{e.Category}",
+                BarRatio = maxSec > 0 ? Math.Clamp(e.Seconds / (double)maxSec, 0.04, 1.0) : 0.0
+            });
+        }
+        return items;
+    }
+
+    private static string FormatSignedDelta(int delta, string unit)
+    {
+        if (delta == 0) return "与近7日持平";
+        return delta > 0 ? $"较基线 +{delta}{unit}" : $"较基线 {delta}{unit}";
+    }
+
+    private static string FormatDuration(long seconds)
+    {
+        if (seconds <= 0) return "0m";
+        if (seconds < 60) return $"{seconds}s";
+        var mins = (int)(seconds / 60);
+        var hrs = mins / 60;
+        var remMins = mins % 60;
+        if (hrs == 0) return $"{remMins}m";
+        return remMins == 0 ? $"{hrs}h" : $"{hrs}h {remMins}m";
+    }
+
+    private static string FormatGeneratedTime(string utcIso)
+    {
+        if (DateTimeOffset.TryParse(utcIso, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var dto))
+            return $"更新于 {dto.ToLocalTime():HH:mm}";
+        return string.Empty;
     }
 }

@@ -48,6 +48,7 @@ public class SettingPageViewModel : SettingPageModel
     private readonly ICredentialStore? _credentialStore;
     private readonly IAcpAgentDetector? _acpAgentDetector;
     private readonly IAiReviewService? _aiReviewService;
+    private readonly INavigationDataService? _navigationDataService;
 
     /// <summary>与 <c>BrowserOptions</c> 一一对应的浏览器标识（第一项是空串 = 自动推荐）</summary>
     private readonly List<string> _browserReferences = [];
@@ -83,7 +84,8 @@ public class SettingPageViewModel : SettingPageModel
         IClipboardService? clipboardService = null,
         ICredentialStore? credentialStore = null,
         IAcpAgentDetector? acpAgentDetector = null,
-        IAiReviewService? aiReviewService = null)
+        IAiReviewService? aiReviewService = null,
+        INavigationDataService? navigationDataService = null)
     {
         _appConfig = appConfig;
         _toastService = toastService;
@@ -103,6 +105,7 @@ public class SettingPageViewModel : SettingPageModel
         _credentialStore = credentialStore;
         _acpAgentDetector = acpAgentDetector;
         _aiReviewService = aiReviewService;
+        _navigationDataService = navigationDataService;
         _config = appConfig.GetConfig();
 
         OpenURL = AsyncRelayCommand.Create<object>(OnOpenURL).DisposeWith(Disposables);
@@ -220,6 +223,12 @@ public class SettingPageViewModel : SettingPageModel
     public override async Task OnNavigatedToAsync()
     {
         TryRestoreState(_navigationService, _stateService);
+        if (!_navigationService.IsNavigatingBack &&
+            _navigationDataService?.Data is int targetTab &&
+            targetTab is >= 0 and <= 5)
+        {
+            TabbarSelectedIndex = targetTab;
+        }
         await LoadBrowsersAsync();
         await LoadMergeGroupsAsync();
         await base.OnNavigatedToAsync();

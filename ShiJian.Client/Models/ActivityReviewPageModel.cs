@@ -1,6 +1,5 @@
 using System;
-using System.Collections.Generic;
-using ShiJian.Client.Controls.Select;
+using System.Collections.ObjectModel;
 using ShiJian.Client.PageState;
 
 namespace ShiJian.Client.Models;
@@ -12,65 +11,41 @@ public partial class ActivityReviewPageModel : ModelBase
     private string _pageTitle = string.Empty;
     private string _pageDateSubTitle = string.Empty;
     private bool _canGoNextDay;
-    private bool _isTodaySelected = true;
+    private bool _isNotTodaySelected;
+    private bool _isLoading;
     private bool _hasError;
     private string _errorText = string.Empty;
+
+    private bool _isAiEnabled;
+    private bool _isAiAnalyzing;
+    private string _aiAnalyzingText = string.Empty;
+    private bool _hasAiReport;
+    private string _aiEngineBadgeText = string.Empty;
+    private string _aiGeneratedTimeText = string.Empty;
+    private string _aiErrorText = string.Empty;
 
     private string _heroEyebrow = string.Empty;
     private string _heroHeadline = string.Empty;
     private string _heroNarrative = string.Empty;
-    private bool _hasHeroData;
-    private List<ActivityCategorySliceModel> _categorySlices = [];
+    private string _heroRhythmTag = string.Empty;
+    private bool _hasDayActivity;
 
-    private List<DailyActivityGroupModel> _dailyActivityGroups = [];
-    private string _timelineSegmentCountText = string.Empty;
-    private bool _isAllExpanded;
-    private string _totalRawSessionsText = string.Empty;
-    private bool _canUndoActivityEdit;
-    private bool _hasActivityEdits;
-    private string _activityEditStaleHint = string.Empty;
+    private ObservableCollection<AiHighlightMetricItem> _kpiHighlights = [];
+    private ObservableCollection<AiInsightCardItem> _aiInsightCards = [];
+    private ObservableCollection<string> _aiRecommendations = [];
+    private bool _isRecommendationsExpanded = true;
 
-    private List<DailyWebSegmentModel> _dailyWebSegments = [];
-    private List<DailyWebHourModel> _dailyWebHours = [];
+    private ObservableCollection<AiHourlyBarItem> _hourlyBars = [];
+    private ObservableCollection<AiSlotSummaryItem> _slotSummaries = [];
+    private ObservableCollection<AiCategoryCompareItem> _categoryComparisons = [];
+    private ObservableCollection<AiTopEntityItem> _topApps = [];
+    private ObservableCollection<AiTopEntityItem> _topDomains = [];
 
-    private List<ActivityInsightCardModel> _activityInsights = [];
-    private string _activityInsightsEmptyText = string.Empty;
-
-    private bool _isEditModalOpen;
-    private string _editModalTitle = string.Empty;
-    private int _editGroupIndex = -1;
-    private int _editActiveTab;
-    private string _editName = string.Empty;
-    private List<SelectItemModel> _editCategoryOptions = [];
-    private SelectItemModel? _editSelectedCategory;
-    private string _editNote = string.Empty;
-    private bool _canEditSplitTab;
-    private List<SelectItemModel> _splitBoundaryOptions = [];
-    private SelectItemModel? _selectedSplitBoundary;
-    private bool _canEditMergeTab;
-    private string _mergeTargetSummary = string.Empty;
-    private bool _canRestoreGroup;
-
-    private bool _isProofModalOpen;
-    private ActivityInsightCardModel? _proofCard;
-    private bool _isResetConfirmOpen;
-    private string _resetConfirmDescription = string.Empty;
-
-    private bool _hasActiveNow;
-    private string _activeNowAppName = string.Empty;
-    private string _activeNowCategoryName = string.Empty;
-    private string _activeNowDetailText = string.Empty;
-    private string _activeNowColorHex = "#78A0F0";
-    private bool _hasCoverageBanner;
-    private string _coverageBannerText = string.Empty;
-    private string _emptyTimelineMessage = string.Empty;
-
-    private bool _isAiReviewEnabled;
-    private bool _isAiPreviewOpen;
-    private bool _isAiGenerating;
-    private string _aiPreviewProviderLabel = string.Empty;
-    private string _aiPreviewPayload = string.Empty;
-    private string _aiSummaryText = string.Empty;
+    private bool _hasWeeklyPreview;
+    private string _weeklyHeadline = string.Empty;
+    private string _weeklySummary = string.Empty;
+    private string _weeklyRangeText = string.Empty;
+    private bool _isWeeklyRefreshing;
 
     [PageState]
     public DateTime SelectedDate
@@ -90,6 +65,7 @@ public partial class ActivityReviewPageModel : ModelBase
         get => _pageTitle;
         set
         {
+            if (_pageTitle == value) return;
             _pageTitle = value;
             OnPropertyChanged();
         }
@@ -100,6 +76,7 @@ public partial class ActivityReviewPageModel : ModelBase
         get => _pageDateSubTitle;
         set
         {
+            if (_pageDateSubTitle == value) return;
             _pageDateSubTitle = value;
             OnPropertyChanged();
         }
@@ -110,30 +87,40 @@ public partial class ActivityReviewPageModel : ModelBase
         get => _canGoNextDay;
         set
         {
+            if (_canGoNextDay == value) return;
             _canGoNextDay = value;
             OnPropertyChanged();
         }
     }
 
-    public bool IsTodaySelected
+    public bool IsNotTodaySelected
     {
-        get => _isTodaySelected;
+        get => _isNotTodaySelected;
         set
         {
-            if (_isTodaySelected == value) return;
-            _isTodaySelected = value;
+            if (_isNotTodaySelected == value) return;
+            _isNotTodaySelected = value;
             OnPropertyChanged();
-            OnPropertyChanged(nameof(IsNotTodaySelected));
         }
     }
 
-    public bool IsNotTodaySelected => !IsTodaySelected;
+    public bool IsLoading
+    {
+        get => _isLoading;
+        set
+        {
+            if (_isLoading == value) return;
+            _isLoading = value;
+            OnPropertyChanged();
+        }
+    }
 
     public bool HasError
     {
         get => _hasError;
         set
         {
+            if (_hasError == value) return;
             _hasError = value;
             OnPropertyChanged();
         }
@@ -144,16 +131,104 @@ public partial class ActivityReviewPageModel : ModelBase
         get => _errorText;
         set
         {
+            if (_errorText == value) return;
             _errorText = value;
             OnPropertyChanged();
         }
     }
+
+    public bool IsAiEnabled
+    {
+        get => _isAiEnabled;
+        set
+        {
+            if (_isAiEnabled == value) return;
+            _isAiEnabled = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(ShowAiSetupBanner));
+        }
+    }
+
+    public bool ShowAiSetupBanner => !IsAiEnabled;
+
+    public bool IsAiAnalyzing
+    {
+        get => _isAiAnalyzing;
+        set
+        {
+            if (_isAiAnalyzing == value) return;
+            _isAiAnalyzing = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public string AiAnalyzingText
+    {
+        get => _aiAnalyzingText;
+        set
+        {
+            if (_aiAnalyzingText == value) return;
+            _aiAnalyzingText = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public bool HasAiReport
+    {
+        get => _hasAiReport;
+        set
+        {
+            if (_hasAiReport == value) return;
+            _hasAiReport = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public string AiEngineBadgeText
+    {
+        get => _aiEngineBadgeText;
+        set
+        {
+            if (_aiEngineBadgeText == value) return;
+            _aiEngineBadgeText = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(HasAiEngineBadge));
+        }
+    }
+
+    public bool HasAiEngineBadge => !string.IsNullOrWhiteSpace(_aiEngineBadgeText);
+
+    public string AiGeneratedTimeText
+    {
+        get => _aiGeneratedTimeText;
+        set
+        {
+            if (_aiGeneratedTimeText == value) return;
+            _aiGeneratedTimeText = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public string AiErrorText
+    {
+        get => _aiErrorText;
+        set
+        {
+            if (_aiErrorText == value) return;
+            _aiErrorText = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(HasAiError));
+        }
+    }
+
+    public bool HasAiError => !string.IsNullOrWhiteSpace(_aiErrorText);
 
     public string HeroEyebrow
     {
         get => _heroEyebrow;
         set
         {
+            if (_heroEyebrow == value) return;
             _heroEyebrow = value;
             OnPropertyChanged();
         }
@@ -164,6 +239,7 @@ public partial class ActivityReviewPageModel : ModelBase
         get => _heroHeadline;
         set
         {
+            if (_heroHeadline == value) return;
             _heroHeadline = value;
             OnPropertyChanged();
         }
@@ -174,511 +250,198 @@ public partial class ActivityReviewPageModel : ModelBase
         get => _heroNarrative;
         set
         {
+            if (_heroNarrative == value) return;
             _heroNarrative = value;
             OnPropertyChanged();
         }
     }
 
-    public bool HasHeroData
+    public string HeroRhythmTag
     {
-        get => _hasHeroData;
+        get => _heroRhythmTag;
         set
         {
-            _hasHeroData = value;
+            if (_heroRhythmTag == value) return;
+            _heroRhythmTag = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(HasHeroRhythmTag));
+        }
+    }
+
+    public bool HasHeroRhythmTag => !string.IsNullOrWhiteSpace(_heroRhythmTag);
+
+    public bool HasDayActivity
+    {
+        get => _hasDayActivity;
+        set
+        {
+            if (_hasDayActivity == value) return;
+            _hasDayActivity = value;
             OnPropertyChanged();
         }
     }
 
-    public List<ActivityCategorySliceModel> CategorySlices
+    public ObservableCollection<AiHighlightMetricItem> KpiHighlights
     {
-        get => _categorySlices;
+        get => _kpiHighlights;
         set
         {
-            _categorySlices = value;
+            _kpiHighlights = value;
             OnPropertyChanged();
         }
     }
 
-    public List<DailyActivityGroupModel> DailyActivityGroups
+    public ObservableCollection<AiInsightCardItem> AiInsightCards
     {
-        get => _dailyActivityGroups;
+        get => _aiInsightCards;
         set
         {
-            _dailyActivityGroups = value;
+            _aiInsightCards = value;
             OnPropertyChanged();
-            OnPropertyChanged(nameof(HasActivityGroups));
-            OnPropertyChanged(nameof(IsEmptyActivities));
+            OnPropertyChanged(nameof(HasAiInsightCards));
         }
     }
 
-    public bool HasActivityGroups => DailyActivityGroups.Count > 0;
-    public bool IsEmptyActivities => DailyActivityGroups.Count == 0 && !HasError;
+    public bool HasAiInsightCards => _aiInsightCards.Count > 0;
 
-    public string TimelineSegmentCountText
+    public ObservableCollection<string> AiRecommendations
     {
-        get => _timelineSegmentCountText;
+        get => _aiRecommendations;
         set
         {
-            _timelineSegmentCountText = value;
+            _aiRecommendations = value;
             OnPropertyChanged();
+            OnPropertyChanged(nameof(HasAiRecommendations));
         }
     }
 
-    public bool IsAllExpanded
+    public bool HasAiRecommendations => _aiRecommendations.Count > 0;
+
+    public bool IsRecommendationsExpanded
     {
-        get => _isAllExpanded;
+        get => _isRecommendationsExpanded;
         set
         {
-            if (_isAllExpanded == value) return;
-            _isAllExpanded = value;
-            OnPropertyChanged();
-            OnPropertyChanged(nameof(ExpandAllToggleText));
-        }
-    }
-
-    public string ExpandAllToggleText => IsAllExpanded
-        ? ResourceStrings.ActivityReviewCollapseAll
-        : ResourceStrings.ActivityReviewExpandAll;
-
-    public string TotalRawSessionsText
-    {
-        get => _totalRawSessionsText;
-        set
-        {
-            _totalRawSessionsText = value;
+            if (_isRecommendationsExpanded == value) return;
+            _isRecommendationsExpanded = value;
             OnPropertyChanged();
         }
     }
 
-    public bool CanUndoActivityEdit
+    public ObservableCollection<AiHourlyBarItem> HourlyBars
     {
-        get => _canUndoActivityEdit;
+        get => _hourlyBars;
         set
         {
-            _canUndoActivityEdit = value;
+            _hourlyBars = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(HasHourlyBars));
+        }
+    }
+
+    public bool HasHourlyBars => _hourlyBars.Count > 0 && HasDayActivity;
+
+    public ObservableCollection<AiSlotSummaryItem> SlotSummaries
+    {
+        get => _slotSummaries;
+        set
+        {
+            _slotSummaries = value;
             OnPropertyChanged();
         }
     }
 
-    public bool HasActivityEdits
+    public ObservableCollection<AiCategoryCompareItem> CategoryComparisons
     {
-        get => _hasActivityEdits;
+        get => _categoryComparisons;
         set
         {
-            _hasActivityEdits = value;
+            _categoryComparisons = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(HasCategoryComparisons));
+        }
+    }
+
+    public bool HasCategoryComparisons => _categoryComparisons.Count > 0;
+
+    public ObservableCollection<AiTopEntityItem> TopApps
+    {
+        get => _topApps;
+        set
+        {
+            _topApps = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(HasTopApps));
+        }
+    }
+
+    public bool HasTopApps => _topApps.Count > 0;
+
+    public ObservableCollection<AiTopEntityItem> TopDomains
+    {
+        get => _topDomains;
+        set
+        {
+            _topDomains = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(HasTopDomains));
+        }
+    }
+
+    public bool HasTopDomains => _topDomains.Count > 0;
+
+    public bool HasWeeklyPreview
+    {
+        get => _hasWeeklyPreview;
+        set
+        {
+            if (_hasWeeklyPreview == value) return;
+            _hasWeeklyPreview = value;
             OnPropertyChanged();
         }
     }
 
-    public string ActivityEditStaleHint
+    public string WeeklyHeadline
     {
-        get => _activityEditStaleHint;
+        get => _weeklyHeadline;
         set
         {
-            _activityEditStaleHint = value;
-            OnPropertyChanged();
-            OnPropertyChanged(nameof(HasActivityEditStaleHint));
-        }
-    }
-
-    public bool HasActivityEditStaleHint => !string.IsNullOrWhiteSpace(ActivityEditStaleHint);
-
-    public List<DailyWebSegmentModel> DailyWebSegments
-    {
-        get => _dailyWebSegments;
-        set
-        {
-            _dailyWebSegments = value;
-            OnPropertyChanged();
-            OnPropertyChanged(nameof(HasWebSegments));
-            OnPropertyChanged(nameof(ShowWebHourlyFallback));
-            OnPropertyChanged(nameof(HasWebSection));
-        }
-    }
-
-    public List<DailyWebHourModel> DailyWebHours
-    {
-        get => _dailyWebHours;
-        set
-        {
-            _dailyWebHours = value;
-            OnPropertyChanged();
-            OnPropertyChanged(nameof(HasWebHours));
-            OnPropertyChanged(nameof(ShowWebHourlyFallback));
-            OnPropertyChanged(nameof(HasWebSection));
-        }
-    }
-
-    public bool HasWebSegments => DailyWebSegments.Count > 0;
-    public bool HasWebHours => DailyWebHours.Count > 0;
-    public bool ShowWebHourlyFallback => !HasWebSegments && HasWebHours;
-    public bool HasWebSection => HasWebSegments || HasWebHours;
-
-    public List<ActivityInsightCardModel> ActivityInsights
-    {
-        get => _activityInsights;
-        set
-        {
-            _activityInsights = value;
-            OnPropertyChanged();
-            OnPropertyChanged(nameof(HasActivityInsights));
-            OnPropertyChanged(nameof(IsEmptyInsights));
-        }
-    }
-
-    public bool HasActivityInsights => ActivityInsights.Count > 0;
-    public bool IsEmptyInsights => ActivityInsights.Count == 0;
-
-    public string ActivityInsightsEmptyText
-    {
-        get => _activityInsightsEmptyText;
-        set
-        {
-            _activityInsightsEmptyText = value;
+            if (_weeklyHeadline == value) return;
+            _weeklyHeadline = value;
             OnPropertyChanged();
         }
     }
 
-    public bool IsEditModalOpen
+    public string WeeklySummary
     {
-        get => _isEditModalOpen;
+        get => _weeklySummary;
         set
         {
-            _isEditModalOpen = value;
+            if (_weeklySummary == value) return;
+            _weeklySummary = value;
             OnPropertyChanged();
         }
     }
 
-    public string EditModalTitle
+    public string WeeklyRangeText
     {
-        get => _editModalTitle;
+        get => _weeklyRangeText;
         set
         {
-            _editModalTitle = value;
+            if (_weeklyRangeText == value) return;
+            _weeklyRangeText = value;
             OnPropertyChanged();
         }
     }
 
-    public int EditGroupIndex
+    public bool IsWeeklyRefreshing
     {
-        get => _editGroupIndex;
+        get => _isWeeklyRefreshing;
         set
         {
-            _editGroupIndex = value;
+            if (_isWeeklyRefreshing == value) return;
+            _isWeeklyRefreshing = value;
             OnPropertyChanged();
         }
     }
-
-    public int EditActiveTab
-    {
-        get => _editActiveTab;
-        set
-        {
-            _editActiveTab = value;
-            OnPropertyChanged();
-            OnPropertyChanged(nameof(IsEditTabModify));
-            OnPropertyChanged(nameof(IsEditTabSplit));
-            OnPropertyChanged(nameof(IsEditTabMerge));
-        }
-    }
-
-    public bool IsEditTabModify => EditActiveTab == 0;
-    public bool IsEditTabSplit => EditActiveTab == 1;
-    public bool IsEditTabMerge => EditActiveTab == 2;
-
-    public string EditName
-    {
-        get => _editName;
-        set
-        {
-            _editName = value;
-            OnPropertyChanged();
-        }
-    }
-
-    public List<SelectItemModel> EditCategoryOptions
-    {
-        get => _editCategoryOptions;
-        set
-        {
-            _editCategoryOptions = value;
-            OnPropertyChanged();
-        }
-    }
-
-    public SelectItemModel? EditSelectedCategory
-    {
-        get => _editSelectedCategory;
-        set
-        {
-            _editSelectedCategory = value;
-            OnPropertyChanged();
-        }
-    }
-
-    public string EditNote
-    {
-        get => _editNote;
-        set
-        {
-            _editNote = value;
-            OnPropertyChanged();
-        }
-    }
-
-    public bool CanEditSplitTab
-    {
-        get => _canEditSplitTab;
-        set
-        {
-            _canEditSplitTab = value;
-            OnPropertyChanged();
-        }
-    }
-
-    public List<SelectItemModel> SplitBoundaryOptions
-    {
-        get => _splitBoundaryOptions;
-        set
-        {
-            _splitBoundaryOptions = value;
-            OnPropertyChanged();
-        }
-    }
-
-    public SelectItemModel? SelectedSplitBoundary
-    {
-        get => _selectedSplitBoundary;
-        set
-        {
-            _selectedSplitBoundary = value;
-            OnPropertyChanged();
-        }
-    }
-
-    public bool CanEditMergeTab
-    {
-        get => _canEditMergeTab;
-        set
-        {
-            _canEditMergeTab = value;
-            OnPropertyChanged();
-        }
-    }
-
-    public string MergeTargetSummary
-    {
-        get => _mergeTargetSummary;
-        set
-        {
-            _mergeTargetSummary = value;
-            OnPropertyChanged();
-        }
-    }
-
-    public bool CanRestoreGroup
-    {
-        get => _canRestoreGroup;
-        set
-        {
-            _canRestoreGroup = value;
-            OnPropertyChanged();
-        }
-    }
-
-    public bool IsProofModalOpen
-    {
-        get => _isProofModalOpen;
-        set
-        {
-            _isProofModalOpen = value;
-            OnPropertyChanged();
-        }
-    }
-
-    public ActivityInsightCardModel? ProofCard
-    {
-        get => _proofCard;
-        set
-        {
-            _proofCard = value;
-            OnPropertyChanged();
-        }
-    }
-
-    public bool IsResetConfirmOpen
-    {
-        get => _isResetConfirmOpen;
-        set
-        {
-            _isResetConfirmOpen = value;
-            OnPropertyChanged();
-        }
-    }
-
-    public string ResetConfirmDescription
-    {
-        get => _resetConfirmDescription;
-        set
-        {
-            _resetConfirmDescription = value;
-            OnPropertyChanged();
-        }
-    }
-
-    public bool HasActiveNow
-    {
-        get => _hasActiveNow;
-        set
-        {
-            _hasActiveNow = value;
-            OnPropertyChanged();
-        }
-    }
-
-    public string ActiveNowAppName
-    {
-        get => _activeNowAppName;
-        set
-        {
-            _activeNowAppName = value;
-            OnPropertyChanged();
-        }
-    }
-
-    public string ActiveNowCategoryName
-    {
-        get => _activeNowCategoryName;
-        set
-        {
-            _activeNowCategoryName = value;
-            OnPropertyChanged();
-        }
-    }
-
-    public string ActiveNowDetailText
-    {
-        get => _activeNowDetailText;
-        set
-        {
-            _activeNowDetailText = value;
-            OnPropertyChanged();
-        }
-    }
-
-    public string ActiveNowColorHex
-    {
-        get => _activeNowColorHex;
-        set
-        {
-            _activeNowColorHex = value;
-            OnPropertyChanged();
-        }
-    }
-
-    public bool HasCoverageBanner
-    {
-        get => _hasCoverageBanner;
-        set
-        {
-            _hasCoverageBanner = value;
-            OnPropertyChanged();
-        }
-    }
-
-    public string CoverageBannerText
-    {
-        get => _coverageBannerText;
-        set
-        {
-            _coverageBannerText = value;
-            OnPropertyChanged();
-        }
-    }
-
-    public string EmptyTimelineMessage
-    {
-        get => _emptyTimelineMessage;
-        set
-        {
-            _emptyTimelineMessage = value;
-            OnPropertyChanged();
-        }
-    }
-
-    public bool IsAiReviewEnabled
-    {
-        get => _isAiReviewEnabled;
-        set
-        {
-            if (_isAiReviewEnabled == value) return;
-            _isAiReviewEnabled = value;
-            OnPropertyChanged();
-            OnPropertyChanged(nameof(CanShowAiTrigger));
-        }
-    }
-
-    public bool CanShowAiTrigger => IsAiReviewEnabled && HasActivityGroups;
-
-    public bool IsAiPreviewOpen
-    {
-        get => _isAiPreviewOpen;
-        set
-        {
-            _isAiPreviewOpen = value;
-            OnPropertyChanged();
-        }
-    }
-
-    public bool IsAiGenerating
-    {
-        get => _isAiGenerating;
-        set
-        {
-            if (_isAiGenerating == value) return;
-            _isAiGenerating = value;
-            OnPropertyChanged();
-            OnPropertyChanged(nameof(IsNotAiGenerating));
-            OnPropertyChanged(nameof(AiConfirmButtonText));
-        }
-    }
-
-    public bool IsNotAiGenerating => !IsAiGenerating;
-
-    public string AiConfirmButtonText => IsAiGenerating
-        ? ResourceStrings.AiReviewSending
-        : ResourceStrings.AiReviewConfirmSend;
-
-    public string AiPreviewProviderLabel
-    {
-        get => _aiPreviewProviderLabel;
-        set
-        {
-            _aiPreviewProviderLabel = value;
-            OnPropertyChanged();
-        }
-    }
-
-    public string AiPreviewPayload
-    {
-        get => _aiPreviewPayload;
-        set
-        {
-            _aiPreviewPayload = value;
-            OnPropertyChanged();
-        }
-    }
-
-    public string AiSummaryText
-    {
-        get => _aiSummaryText;
-        set
-        {
-            _aiSummaryText = value;
-            OnPropertyChanged();
-            OnPropertyChanged(nameof(HasAiSummary));
-        }
-    }
-
-    public bool HasAiSummary => !string.IsNullOrWhiteSpace(AiSummaryText);
 }
