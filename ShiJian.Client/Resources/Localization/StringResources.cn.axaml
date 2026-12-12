@@ -48,6 +48,22 @@
     <system:String x:Key="ActivityInsightsExcludedToday">已排除尚未结束的今日，避免截断偏差。</system:String>
     <system:String x:Key="ActivityInsightsJumpHint">查看当日 →</system:String>
     <system:String x:Key="ActivityInsightsSessionCount">{0} 条会话</system:String>
+    <system:String x:Key="ActivityEditButton">编辑</system:String>
+    <system:String x:Key="ActivityEditSave">保存</system:String>
+    <system:String x:Key="ActivityEditCancel">取消</system:String>
+    <system:String x:Key="ActivityEditSplitBefore">从此处拆分</system:String>
+    <system:String x:Key="ActivityEditMergeNext">与下一段合并</system:String>
+    <system:String x:Key="ActivityEditResetGroup">还原此段</system:String>
+    <system:String x:Key="ActivityEditUndo">撤销</system:String>
+    <system:String x:Key="ActivityEditResetDay">恢复自动</system:String>
+    <system:String x:Key="ActivityEditBadge">已修正</system:String>
+    <system:String x:Key="ActivityEditNameLabel">活动名称</system:String>
+    <system:String x:Key="ActivityEditCategoryLabel">活动分类</system:String>
+    <system:String x:Key="ActivityEditNoteLabel">短备注</system:String>
+    <system:String x:Key="ActivityEditNoteWatermark">可选，记录当时在做什么</system:String>
+    <system:String x:Key="ActivityEditStaleHint">有 {0} 条已修正记录对应的原始会话已不在当日记录中，建议复核。</system:String>
+    <system:String x:Key="ActivityEditConflictHint">当日修正已被其他窗口更新，已重新加载最新状态。</system:String>
+    <system:String x:Key="ActivityEditSaveFailed">保存活动修正失败：{0}</system:String>
 
 
     <system:String x:Key="SideOverview">概览</system:String>

@@ -452,6 +452,32 @@ impl DataService {
             .execute(pool)
             .await?;
 
+        sqlx::query("DELETE FROM AppSessions WHERE StartTime >= ? AND StartTime < ?")
+            .bind(utc_start)
+            .bind(utc_end)
+            .execute(pool)
+            .await?;
+
+        let start_str = start.format("%Y-%m-%d").to_string();
+        let end_str = end.format("%Y-%m-%d").to_string();
+        sqlx::query(
+            "DELETE FROM ActivityEditGroups WHERE EditSetID IN (SELECT ID FROM ActivityEditSets WHERE LocalDate >= ? AND LocalDate <= ?)",
+        )
+        .bind(&start_str)
+        .bind(&end_str)
+        .execute(pool)
+        .await?;
+        sqlx::query("DELETE FROM ActivityEditSets WHERE LocalDate >= ? AND LocalDate <= ?")
+            .bind(&start_str)
+            .bind(&end_str)
+            .execute(pool)
+            .await?;
+        sqlx::query("DELETE FROM ActivityEditHistory WHERE LocalDate >= ? AND LocalDate <= ?")
+            .bind(&start_str)
+            .bind(&end_str)
+            .execute(pool)
+            .await?;
+
         // 重算所有 App 的 TotalTime，避免按日期范围清除后总计虚高
         // 使用 JOIN + GROUP BY 替代 correlated subquery，提升大范围清除性能
         let totals: Vec<(i64, i64)> = sqlx::query_as(

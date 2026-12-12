@@ -8,7 +8,7 @@ use sqlx::SqlitePool;
 use std::collections::HashMap;
 use tracing::{info, warn};
 
-pub(crate) const MIGRATION_STEPS: [&str; 27] = [
+pub(crate) const MIGRATION_STEPS: [&str; 28] = [
     "baseline",
     "add_columns",
     "rename_columns",
@@ -36,6 +36,7 @@ pub(crate) const MIGRATION_STEPS: [&str; 27] = [
     "svg_category_icons",
     "preset_categories",
     "builtin_auto_category",
+    "activity_edits",
 ];
 
 const BASELINE_SQL: &str = r#"
@@ -470,6 +471,50 @@ pub(crate) async fn run(pool: &SqlitePool, tz_id: &str) -> anyhow::Result<()> {
             .context("执行内置自动归类回填")?;
         info!(updated = updated, "已为未分类应用与网站套用内置自动归类规则");
         mark_done(&mut tx, "builtin_auto_category").await?;
+    }
+
+    if !is_done(&mut tx, "activity_edits").await? {
+        execute_batch(
+            &mut tx,
+            r#"
+            CREATE TABLE IF NOT EXISTS ActivityEditSets (
+                ID INTEGER PRIMARY KEY AUTOINCREMENT,
+                LocalDate TEXT NOT NULL,
+                TimeZone TEXT NOT NULL,
+                AlgorithmVersion INTEGER NOT NULL DEFAULT 1,
+                Revision INTEGER NOT NULL DEFAULT 0,
+                UpdatedAt TEXT NOT NULL,
+                UNIQUE(LocalDate, TimeZone)
+            );
+            CREATE TABLE IF NOT EXISTS ActivityEditGroups (
+                ID INTEGER PRIMARY KEY AUTOINCREMENT,
+                EditSetID INTEGER NOT NULL,
+                SortOrder INTEGER NOT NULL,
+                DisplayName TEXT,
+                CategoryId INTEGER,
+                CategoryName TEXT,
+                Note TEXT,
+                OverrideMask INTEGER NOT NULL DEFAULT 0,
+                SourceKeysJson TEXT NOT NULL,
+                FOREIGN KEY (EditSetID) REFERENCES ActivityEditSets(ID) ON DELETE CASCADE
+            );
+            CREATE INDEX IF NOT EXISTS idx_activity_edit_groups_set
+                ON ActivityEditGroups(EditSetID, SortOrder);
+            CREATE TABLE IF NOT EXISTS ActivityEditHistory (
+                ID INTEGER PRIMARY KEY AUTOINCREMENT,
+                LocalDate TEXT NOT NULL,
+                TimeZone TEXT NOT NULL,
+                Revision INTEGER NOT NULL,
+                SnapshotJson TEXT NOT NULL,
+                CreatedAt TEXT NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS idx_activity_edit_history_day
+                ON ActivityEditHistory(LocalDate, TimeZone, ID DESC);
+            "#,
+        )
+        .await
+        .context("创建活动用户修正表")?;
+        mark_done(&mut tx, "activity_edits").await?;
     }
 
     tx.commit().await.context("提交迁移事务失败")?;
@@ -1418,7 +1463,7 @@ mod tests {
         let s4 = sqlx::query("INSERT INTO WebSiteModels (Title, Domain, CategoryID, Duration) VALUES ('Orphan', 'orphan.test', 9999, 5)")
             .execute(&mut *tx).await.unwrap().last_insert_rowid();
 
-        for step in &MIGRATION_STEPS[..MIGRATION_STEPS.len() - 4] {
+        for step in MIGRATION_STEPS.iter().take_while(|&&s| s != "unified_categories") {
             mark_done(&mut tx, step).await.unwrap();
         }
         tx.commit().await.unwrap();

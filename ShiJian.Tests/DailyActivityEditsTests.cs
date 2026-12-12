@@ -1,0 +1,132 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using ShiJian.Client.Librarys;
+using ShiJian.Client.Shared.Models;
+using Xunit;
+
+namespace ShiJian.Tests;
+
+public class DailyActivityEditsTests
+{
+    private static readonly DateTime Day = new(2026, 12, 12, 8, 0, 0, DateTimeKind.Utc);
+
+    [Fact]
+    public void ComputeStableSourceKey_IsDeterministicAndCaseInsensitiveOnAppName()
+    {
+        var appA = App(1, "Code", new CategoryModel { ID = 1, Name = "Dev" });
+        var appB = App(99, "CODE", new CategoryModel { ID = 1, Name = "Dev" });
+
+        var s1 = Session(10, appA, 0, 120);
+        var s2 = Session(20, appB, 0, 120);
+
+        Assert.Equal(DailyActivityBuilder.ComputeStableSourceKey(s1), DailyActivityBuilder.ComputeStableSourceKey(s2));
+        Assert.StartsWith("app_session:code|", DailyActivityBuilder.ComputeStableSourceKey(s1), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Edits_SupportUpdateSplitMergeReset_AndConserveActiveSeconds()
+    {
+        var dev = new CategoryModel { ID = 1, Name = "Development" };
+        var design = new CategoryModel { ID = 2, Name = "Design" };
+        var editor = App(1, "Editor", dev);
+        var terminal = App(2, "Terminal", dev);
+        var figma = App(3, "Figma", design);
+
+        var sessions = new[]
+        {
+            Session(1, editor, 0, 300),
+            Session(2, terminal, 360, 240),
+            Session(3, figma, 1800, 420)
+        };
+        var expectedTotalSeconds = sessions.Sum(s => (long)s.Duration);
+
+        // Initial automatic groups: [Development (Editor + Terminal), Design (Figma)]
+        var initial = DailyActivityBuilder.BuildWithEdits(sessions, null);
+        Assert.Equal(2, initial.Groups.Count);
+        Assert.Equal(expectedTotalSeconds, initial.Groups.Sum(g => g.ActiveSeconds));
+        Assert.Equal(2, initial.Groups[0].Children.Count);
+        Assert.False(initial.Groups[0].Children[0].CanSplitBefore);
+        Assert.True(initial.Groups[0].Children[1].CanSplitBefore);
+
+        // 1. Update name, category, note on group 0
+        var updatedEdits = DailyActivityBuilder.BuildEditsWithUpdate(
+            initial.Groups, 0, "Core Architecture", 2, "Design", "Reviewed specs");
+        var afterUpdate = DailyActivityBuilder.BuildWithEdits(sessions, updatedEdits);
+        Assert.Equal("Core Architecture", afterUpdate.Groups[0].Name);
+        Assert.Equal(2, afterUpdate.Groups[0].CategoryId);
+        Assert.Equal("Reviewed specs", afterUpdate.Groups[0].Note);
+        Assert.True(afterUpdate.Groups[0].IsEdited);
+        Assert.Equal(expectedTotalSeconds, afterUpdate.Groups.Sum(g => g.ActiveSeconds));
+
+        // 2. Split group 0 before child 1 (Terminal) -> front keeps custom name/note, back auto-derives
+        var splitEdits = DailyActivityBuilder.BuildEditsWithSplit(afterUpdate.Groups, 0, 1);
+        var afterSplit = DailyActivityBuilder.BuildWithEdits(sessions, splitEdits);
+        Assert.Equal(3, afterSplit.Groups.Count);
+        Assert.Equal("Core Architecture", afterSplit.Groups[0].Name);
+        Assert.Equal("Reviewed specs", afterSplit.Groups[0].Note);
+        Assert.Equal("Development", afterSplit.Groups[1].Name);
+        Assert.False(afterSplit.Groups[1].HasNote);
+        Assert.Equal(expectedTotalSeconds, afterSplit.Groups.Sum(g => g.ActiveSeconds));
+
+        // 3. Merge group 1 and group 2 back together -> total active seconds still conserved
+        var mergedEdits = DailyActivityBuilder.BuildEditsWithMergeNext(afterSplit.Groups, 1);
+        var afterMerge = DailyActivityBuilder.BuildWithEdits(sessions, mergedEdits);
+        Assert.Equal(2, afterMerge.Groups.Count);
+        Assert.Equal(expectedTotalSeconds, afterMerge.Groups.Sum(g => g.ActiveSeconds));
+
+        // 4. Reset group 0 clears name/category/note overrides
+        var resetEdits = DailyActivityBuilder.BuildEditsWithResetGroup(afterMerge.Groups, 0);
+        var afterReset = DailyActivityBuilder.BuildWithEdits(sessions, resetEdits);
+        Assert.Equal("Development", afterReset.Groups[0].Name);
+        Assert.False(afterReset.Groups[0].HasNote);
+        Assert.Equal(expectedTotalSeconds, afterReset.Groups.Sum(g => g.ActiveSeconds));
+    }
+
+    [Fact]
+    public void BuildWithEdits_ReportsStaleSourcesAndIncludesUneditedNewSessions()
+    {
+        var dev = new CategoryModel { ID = 1, Name = "Development" };
+        var editor = App(1, "Editor", dev);
+        var existingSession = Session(1, editor, 0, 300);
+        var newSession = Session(2, editor, 3600, 180);
+
+        var edits = DailyActivityBuilder.BuildEditsWithUpdate(
+            DailyActivityBuilder.Build([existingSession]),
+            0,
+            "Morning Coding",
+            1,
+            "Development",
+            "Note");
+        // Inject a stale source key that does not exist in today's sessions
+        edits[0].SourceKeys.Add("app_session:deleted|1000|1200");
+
+        var result = DailyActivityBuilder.BuildWithEdits([existingSession, newSession], edits);
+
+        Assert.Equal(1, result.StaleSourceCount);
+        Assert.Equal(2, result.Groups.Count);
+        Assert.Equal(480, result.Groups.Sum(g => g.ActiveSeconds));
+    }
+
+    private static AppModel App(int id, string name, CategoryModel? category) => new()
+    {
+        ID = id,
+        Name = name,
+        CategoryID = category?.ID ?? 0,
+        Category = category
+    };
+
+    private static AppSessionModel Session(int id, AppModel app, int offsetSeconds, int durationSeconds)
+    {
+        var start = Day.AddSeconds(offsetSeconds);
+        return new AppSessionModel
+        {
+            ID = id,
+            AppModelID = app.ID,
+            StartTime = start,
+            EndTime = start.AddSeconds(durationSeconds),
+            Duration = durationSeconds,
+            AppModel = app
+        };
+    }
+}

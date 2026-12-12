@@ -159,6 +159,42 @@ public sealed class ActivityDayDataModel
     public string Timezone { get; set; } = string.Empty;
     public List<AppSessionModel> AppSessions { get; set; } = [];
     public EntityHoursModel UsageHours { get; set; } = new();
+    public long Revision { get; set; }
+    public bool CanUndo { get; set; }
+    public List<ActivityEditGroupDataModel> Edits { get; set; } = [];
+}
+
+public sealed class ActivityEditGroupDataModel
+{
+    public int SortOrder { get; set; }
+    public string? DisplayName { get; set; }
+    public long? CategoryId { get; set; }
+    public string? CategoryName { get; set; }
+    public string? Note { get; set; }
+    public int OverrideMask { get; set; }
+    public List<string> SourceKeys { get; set; } = [];
+}
+
+public sealed class ActivityEditsStateDataModel
+{
+    public string Date { get; set; } = string.Empty;
+    public string Timezone { get; set; } = string.Empty;
+    public long Revision { get; set; }
+    public bool CanUndo { get; set; }
+    public List<ActivityEditGroupDataModel> Groups { get; set; } = [];
+}
+
+public sealed class SaveActivityEditsRequest
+{
+    public string Timezone { get; set; } = string.Empty;
+    public long ExpectedRevision { get; set; }
+    public List<ActivityEditGroupDataModel> Groups { get; set; } = [];
+}
+
+public sealed class UndoActivityEditsRequest
+{
+    public string Timezone { get; set; } = string.Empty;
+    public long ExpectedRevision { get; set; }
 }
 
 public sealed class ActivityInsightsDataModel

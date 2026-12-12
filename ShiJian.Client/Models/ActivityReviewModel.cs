@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using ShiJian.Client.Controls.Select;
 using ShiJian.Client.Shared.Models;
 
 namespace ShiJian.Client.Models;
@@ -7,7 +8,12 @@ namespace ShiJian.Client.Models;
 public sealed class DailyActivityGroupModel : UINotifyPropertyChanged
 {
     private bool _isExpanded;
+    private bool _isEditing;
+    private string _editName = string.Empty;
+    private string _editNote = string.Empty;
+    private SelectItemModel? _editCategoryOption;
 
+    public int GroupIndex { get; set; }
     public required string Name { get; init; }
     public required DateTime StartTime { get; init; }
     public required DateTime EndTime { get; init; }
@@ -20,6 +26,14 @@ public sealed class DailyActivityGroupModel : UINotifyPropertyChanged
     public required int SessionCount { get; init; }
     public required string ActivityCountText { get; init; }
     public required int CategoryId { get; init; }
+    public string CategoryName { get; init; } = string.Empty;
+    public string Note { get; init; } = string.Empty;
+    public bool HasNote => !string.IsNullOrWhiteSpace(Note);
+    public int OverrideMask { get; init; }
+    public bool IsEdited => OverrideMask != 0;
+    public bool CanMergeWithNext { get; set; }
+    public List<string> SourceKeys { get; init; } = [];
+    public List<SelectItemModel> CategoryOptions { get; set; } = [];
     public required List<DailyActivityAppModel> Children { get; init; }
 
     public bool IsExpanded
@@ -35,6 +49,50 @@ public sealed class DailyActivityGroupModel : UINotifyPropertyChanged
         }
     }
 
+    public bool IsEditing
+    {
+        get => _isEditing;
+        set
+        {
+            if (_isEditing == value) return;
+            _isEditing = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public string EditName
+    {
+        get => _editName;
+        set
+        {
+            if (_editName == value) return;
+            _editName = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public string EditNote
+    {
+        get => _editNote;
+        set
+        {
+            if (_editNote == value) return;
+            _editNote = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public SelectItemModel? EditCategoryOption
+    {
+        get => _editCategoryOption;
+        set
+        {
+            if (ReferenceEquals(_editCategoryOption, value)) return;
+            _editCategoryOption = value;
+            OnPropertyChanged();
+        }
+    }
+
     public bool IsGapVisible => _isExpanded && HasGap;
     public string ExpandGlyph => _isExpanded ? "⌄" : "›";
 }
@@ -43,6 +101,10 @@ public sealed class DailyActivityAppModel : UINotifyPropertyChanged
 {
     private bool _isExpanded;
 
+    public int GroupIndex { get; set; }
+    public int ChildIndex { get; set; }
+    public bool CanSplitBefore => ChildIndex > 0;
+    public List<string> SourceKeys { get; init; } = [];
     public required string Name { get; init; }
     public required string CategoryName { get; init; }
     public required DateTime StartTime { get; init; }
@@ -69,6 +131,12 @@ public sealed class DailyActivityAppModel : UINotifyPropertyChanged
 
     public bool IsGapVisible => _isExpanded && HasGap;
     public string ExpandGlyph => _isExpanded ? "⌄" : "›";
+}
+
+public sealed class DailyActivityBuildResult
+{
+    public required List<DailyActivityGroupModel> Groups { get; init; }
+    public required int StaleSourceCount { get; init; }
 }
 
 public sealed class DailyActivitySessionModel

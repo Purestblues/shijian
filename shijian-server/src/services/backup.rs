@@ -87,6 +87,8 @@ pub struct BackupCounts {
     pub web_browse_logs: i64,
     pub merge_groups: i64,
     pub plugin_records: i64,
+    #[serde(default)]
+    pub activity_edit_sets: i64,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -654,6 +656,7 @@ async fn query_counts(pool: &SqlitePool) -> Result<BackupCounts, AppError> {
         web_browse_logs: count_table(pool, "WebBrowseLogModels").await,
         merge_groups: count_table(pool, "EntityMergeGroups").await,
         plugin_records: count_table(pool, "PluginRecords").await,
+        activity_edit_sets: count_table(pool, "ActivityEditSets").await,
     })
 }
 
@@ -828,10 +831,34 @@ async fn replace_from_stage(dst: &SqlitePool, src: &SqlitePool) -> Result<(), Ap
     .await
     .unwrap_or_default();
 
+    let activity_edit_sets = sqlx::query(
+        "SELECT ID, LocalDate, TimeZone, AlgorithmVersion, Revision, UpdatedAt FROM ActivityEditSets",
+    )
+    .fetch_all(src)
+    .await
+    .unwrap_or_default();
+
+    let activity_edit_groups = sqlx::query(
+        "SELECT ID, EditSetID, SortOrder, DisplayName, CategoryId, CategoryName, Note, OverrideMask, SourceKeysJson FROM ActivityEditGroups",
+    )
+    .fetch_all(src)
+    .await
+    .unwrap_or_default();
+
+    let activity_edit_history = sqlx::query(
+        "SELECT ID, LocalDate, TimeZone, Revision, SnapshotJson, CreatedAt FROM ActivityEditHistory",
+    )
+    .fetch_all(src)
+    .await
+    .unwrap_or_default();
+
     let mut tx = dst.begin().await?;
     sqlx::query("PRAGMA foreign_keys = OFF").execute(&mut *tx).await?;
 
     for table in [
+        "ActivityEditGroups",
+        "ActivityEditSets",
+        "ActivityEditHistory",
         "EntityMergeMembers",
         "EntityMergeGroups",
         "EntitySuppressions",
@@ -1020,6 +1047,51 @@ async fn replace_from_stage(dst: &SqlitePool, src: &SqlitePool) -> Result<(), Ap
         .await?;
     }
 
+    for row in activity_edit_sets {
+        sqlx::query(
+            "INSERT INTO ActivityEditSets (ID, LocalDate, TimeZone, AlgorithmVersion, Revision, UpdatedAt) VALUES (?, ?, ?, ?, ?, ?)",
+        )
+        .bind(row.get::<i64, _>("ID"))
+        .bind(row.get::<String, _>("LocalDate"))
+        .bind(row.get::<String, _>("TimeZone"))
+        .bind(row.get::<i64, _>("AlgorithmVersion"))
+        .bind(row.get::<i64, _>("Revision"))
+        .bind(row.get::<String, _>("UpdatedAt"))
+        .execute(&mut *tx)
+        .await?;
+    }
+
+    for row in activity_edit_groups {
+        sqlx::query(
+            "INSERT INTO ActivityEditGroups (ID, EditSetID, SortOrder, DisplayName, CategoryId, CategoryName, Note, OverrideMask, SourceKeysJson) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        )
+        .bind(row.get::<i64, _>("ID"))
+        .bind(row.get::<i64, _>("EditSetID"))
+        .bind(row.get::<i64, _>("SortOrder"))
+        .bind(row.get::<Option<String>, _>("DisplayName"))
+        .bind(row.get::<Option<i64>, _>("CategoryId"))
+        .bind(row.get::<Option<String>, _>("CategoryName"))
+        .bind(row.get::<Option<String>, _>("Note"))
+        .bind(row.get::<i64, _>("OverrideMask"))
+        .bind(row.get::<String, _>("SourceKeysJson"))
+        .execute(&mut *tx)
+        .await?;
+    }
+
+    for row in activity_edit_history {
+        sqlx::query(
+            "INSERT INTO ActivityEditHistory (ID, LocalDate, TimeZone, Revision, SnapshotJson, CreatedAt) VALUES (?, ?, ?, ?, ?, ?)",
+        )
+        .bind(row.get::<i64, _>("ID"))
+        .bind(row.get::<String, _>("LocalDate"))
+        .bind(row.get::<String, _>("TimeZone"))
+        .bind(row.get::<i64, _>("Revision"))
+        .bind(row.get::<String, _>("SnapshotJson"))
+        .bind(row.get::<String, _>("CreatedAt"))
+        .execute(&mut *tx)
+        .await?;
+    }
+
     sqlx::query("PRAGMA foreign_keys = ON").execute(&mut *tx).await?;
     tx.commit().await?;
     Ok(())
@@ -1079,6 +1151,18 @@ async fn merge_from_stage(dst: &SqlitePool, src: &SqlitePool) -> Result<(), AppE
         .unwrap_or_default();
     let src_plugins = sqlx::query(
         "SELECT PluginID, RecordKey, Value, UpdatedAt FROM PluginRecords",
+    )
+    .fetch_all(src)
+    .await
+    .unwrap_or_default();
+    let src_edit_sets = sqlx::query(
+        "SELECT ID, LocalDate, TimeZone, AlgorithmVersion, Revision, UpdatedAt FROM ActivityEditSets",
+    )
+    .fetch_all(src)
+    .await
+    .unwrap_or_default();
+    let src_edit_groups = sqlx::query(
+        "SELECT EditSetID, SortOrder, DisplayName, CategoryId, CategoryName, Note, OverrideMask, SourceKeysJson FROM ActivityEditGroups ORDER BY EditSetID, SortOrder",
     )
     .fetch_all(src)
     .await
@@ -1522,6 +1606,89 @@ async fn merge_from_stage(dst: &SqlitePool, src: &SqlitePool) -> Result<(), AppE
         .await?;
     }
 
+    // 6.5 合并 ActivityEditSets / ActivityEditGroups（UpdatedAt 更新者胜出，并重映射 CategoryId）
+    let mut src_groups_by_set: HashMap<i64, Vec<&sqlx::sqlite::SqliteRow>> = HashMap::new();
+    for g in &src_edit_groups {
+        src_groups_by_set
+            .entry(g.get::<i64, _>("EditSetID"))
+            .or_default()
+            .push(g);
+    }
+
+    for r in src_edit_sets {
+        let src_set_id: i64 = r.get("ID");
+        let local_date: String = r.get("LocalDate");
+        let timezone: String = r.get("TimeZone");
+        let algo_version: i64 = r.get("AlgorithmVersion");
+        let revision: i64 = r.get("Revision");
+        let updated_at: String = r.get("UpdatedAt");
+
+        let existing: Option<(i64, String)> = sqlx::query_as(
+            "SELECT ID, UpdatedAt FROM ActivityEditSets WHERE LocalDate = ? AND TimeZone = ?",
+        )
+        .bind(&local_date)
+        .bind(&timezone)
+        .fetch_optional(&mut *tx)
+        .await?;
+
+        let dst_set_id = if let Some((existing_id, existing_updated)) = existing {
+            if updated_at <= existing_updated {
+                continue;
+            }
+            sqlx::query("DELETE FROM ActivityEditGroups WHERE EditSetID = ?")
+                .bind(existing_id)
+                .execute(&mut *tx)
+                .await?;
+            sqlx::query(
+                "UPDATE ActivityEditSets SET AlgorithmVersion = ?, Revision = Revision + 1, UpdatedAt = ? WHERE ID = ?",
+            )
+            .bind(algo_version)
+            .bind(&updated_at)
+            .bind(existing_id)
+            .execute(&mut *tx)
+            .await?;
+            existing_id
+        } else {
+            sqlx::query(
+                "INSERT INTO ActivityEditSets (LocalDate, TimeZone, AlgorithmVersion, Revision, UpdatedAt) VALUES (?, ?, ?, ?, ?)",
+            )
+            .bind(&local_date)
+            .bind(&timezone)
+            .bind(algo_version)
+            .bind(revision)
+            .bind(&updated_at)
+            .execute(&mut *tx)
+            .await?
+            .last_insert_rowid()
+        };
+
+        if let Some(groups) = src_groups_by_set.get(&src_set_id) {
+            for g in groups {
+                let src_cat_id: Option<i64> = g.get("CategoryId");
+                let mapped_cat_id = src_cat_id.map(|cid| {
+                    if cid > 0 {
+                        cat_map.get(&cid).copied().unwrap_or(cid)
+                    } else {
+                        cid
+                    }
+                });
+                sqlx::query(
+                    "INSERT INTO ActivityEditGroups (EditSetID, SortOrder, DisplayName, CategoryId, CategoryName, Note, OverrideMask, SourceKeysJson) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                )
+                .bind(dst_set_id)
+                .bind(g.get::<i64, _>("SortOrder"))
+                .bind(g.get::<Option<String>, _>("DisplayName"))
+                .bind(mapped_cat_id)
+                .bind(g.get::<Option<String>, _>("CategoryName"))
+                .bind(g.get::<Option<String>, _>("Note"))
+                .bind(g.get::<i64, _>("OverrideMask"))
+                .bind(g.get::<String, _>("SourceKeysJson"))
+                .execute(&mut *tx)
+                .await?;
+            }
+        }
+    }
+
     // 7. 重算汇总总时长，保持幂等且一致
     sqlx::query(
         "UPDATE AppModels SET TotalTime = MAX(TotalTime, COALESCE((SELECT SUM(Time) FROM DailyLogModels WHERE DailyLogModels.AppModelID = AppModels.ID), 0))",
@@ -1645,6 +1812,22 @@ mod tests {
         .await
         .unwrap();
 
+        let src_edit_set_id = sqlx::query(
+            "INSERT INTO ActivityEditSets (LocalDate, TimeZone, AlgorithmVersion, Revision, UpdatedAt) VALUES ('2026-11-13', 'UTC', 1, 2, '2026-11-13T12:00:00Z')",
+        )
+        .execute(&src_pool)
+        .await
+        .unwrap()
+        .last_insert_rowid();
+        sqlx::query(
+            "INSERT INTO ActivityEditGroups (EditSetID, SortOrder, DisplayName, CategoryId, CategoryName, Note, OverrideMask, SourceKeysJson) VALUES (?, 0, '核心开发', ?, '开发', '完成备份测试', 7, '[\"app_session:code|1794564000|1794565800\"]')",
+        )
+        .bind(src_edit_set_id)
+        .bind(dev_cat_id)
+        .execute(&src_pool)
+        .await
+        .unwrap();
+
         // 目标库先有一个本地应用及同天较小时间
         let uncat_id: i64 = sqlx::query_scalar("SELECT ID FROM CategoryModels WHERE IsSystem = 1")
             .fetch_one(&dst_pool)
@@ -1676,6 +1859,7 @@ mod tests {
         assert_eq!(manifest.format_version, 1);
         assert_eq!(manifest.counts.apps, 1);
         assert_eq!(manifest.counts.web_sites, 1);
+        assert_eq!(manifest.counts.activity_edit_sets, 1);
 
         let inspected = BackupService::inspect_archive(&archive).await.unwrap();
         assert!(inspected.valid);
@@ -1719,6 +1903,13 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(after_second_merge, 3600);
+        let merged_edit_display: Option<String> = sqlx::query_scalar(
+            "SELECT DisplayName FROM ActivityEditGroups LIMIT 1",
+        )
+        .fetch_optional(&dst_pool)
+        .await
+        .unwrap();
+        assert_eq!(merged_edit_display.as_deref(), Some("核心开发"));
 
         // 3. Replace 导入：恢复成与源库完全一致（不含 LocalOnlyApp）
         BackupService::import_archive(&dst_pool, &dst_paths, &archive, ImportMode::Replace, "UTC")

@@ -114,6 +114,59 @@ public partial class IndexPage : UserControl
             vm.JumpToActivityDateCommand.Execute(day.Date);
     }
 
+    private static void OnBeginEditActivityGroup(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        if (sender is Control { DataContext: DailyActivityGroupModel group })
+        {
+            group.EditName = group.Name;
+            group.EditNote = group.Note;
+            group.EditCategoryOption = group.CategoryOptions.FirstOrDefault(o => o.Id == group.CategoryId)
+                                       ?? group.CategoryOptions.FirstOrDefault();
+            group.IsExpanded = true;
+            group.IsEditing = true;
+        }
+    }
+
+    private static void OnCancelEditActivityGroup(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        if (sender is Control { DataContext: DailyActivityGroupModel group })
+            group.IsEditing = false;
+    }
+
+    private void OnSaveEditActivityGroup(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        if (sender is Control { DataContext: DailyActivityGroupModel group }
+            && DataContext is IndexPageViewModel vm)
+        {
+            group.IsEditing = false;
+            vm.SaveActivityGroupEditCommand.Execute(group);
+        }
+    }
+
+    private void OnResetActivityGroup(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        if (sender is Control { DataContext: DailyActivityGroupModel group }
+            && DataContext is IndexPageViewModel vm)
+        {
+            group.IsEditing = false;
+            vm.ResetActivityGroupCommand.Execute(group);
+        }
+    }
+
+    private void OnMergeNextActivityGroup(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        if (sender is Control { DataContext: DailyActivityGroupModel group }
+            && DataContext is IndexPageViewModel vm)
+            vm.MergeNextActivityGroupCommand.Execute(group);
+    }
+
+    private void OnSplitActivityApp(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        if (sender is Control { DataContext: DailyActivityAppModel app }
+            && DataContext is IndexPageViewModel vm)
+            vm.SplitActivityAppCommand.Execute(app);
+    }
+
     /// <summary>「并入浏览器」时隐藏站点卡片并把总览网格切为 3 列等宽</summary>
     private void SyncStatCardsLayout()
     {

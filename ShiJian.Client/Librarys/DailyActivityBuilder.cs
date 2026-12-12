@@ -3,17 +3,41 @@ using System.Collections.Generic;
 using System.Linq;
 using ShiJian.Client.Models;
 using ShiJian.Client.Shared.Models;
+using ShiJian.Client.Shared.Models.Entity;
 
 namespace ShiJian.Client.Librarys;
 
 public static class DailyActivityBuilder
 {
+    public const int OverrideMaskName = 1;
+    public const int OverrideMaskCategory = 2;
+    public const int OverrideMaskNote = 4;
+    public const int OverrideMaskStructure = 8;
+
     private const int ActivityGapLimitSeconds = 15 * 60;
     private const int SameApplicationGapLimitSeconds = 60;
     private const int ActivityInterruptionLimitSeconds = 10 * 60;
     private const int ActivityInterruptionSpanLimitSeconds = 12 * 60;
 
-    public static List<DailyActivityGroupModel> Build(IReadOnlyList<AppSessionModel> sessions)
+    public static string ComputeStableSourceKey(AppSessionModel session)
+    {
+        var appName = session.AppModel?.Name?.Trim();
+        var identity = string.IsNullOrEmpty(appName)
+            ? $"id:{session.AppModelID}"
+            : appName.ToLowerInvariant();
+        var startUtc = ToUtc(session.StartTime);
+        var endUtc = ToUtc(session.EndTime);
+        var startSec = new DateTimeOffset(startUtc).ToUnixTimeSeconds();
+        var endSec = new DateTimeOffset(endUtc).ToUnixTimeSeconds();
+        return $"app_session:{identity}|{startSec}|{endSec}";
+    }
+
+    public static List<DailyActivityGroupModel> Build(IReadOnlyList<AppSessionModel> sessions) =>
+        BuildWithEdits(sessions, null).Groups;
+
+    public static DailyActivityBuildResult BuildWithEdits(
+        IReadOnlyList<AppSessionModel> sessions,
+        IReadOnlyList<ActivityEditGroupDataModel>? edits)
     {
         var ordered = sessions
             .Where(session => session.Duration > 0 && session.EndTime > session.StartTime)
@@ -21,45 +45,348 @@ public static class DailyActivityBuilder
             .ThenBy(session => session.ID)
             .ToList();
 
+        if (edits == null || edits.Count == 0)
+        {
+            var autoGroups = BuildAutomaticGroups(ordered);
+            FinalizeIndices(autoGroups);
+            return new DailyActivityBuildResult
+            {
+                Groups = autoGroups,
+                StaleSourceCount = 0
+            };
+        }
+
+        var sessionByKey = new Dictionary<string, AppSessionModel>(StringComparer.Ordinal);
+        foreach (var session in ordered)
+        {
+            var key = ComputeStableSourceKey(session);
+            sessionByKey.TryAdd(key, session);
+        }
+
+        var usedKeys = new HashSet<string>(StringComparer.Ordinal);
+        var staleCount = 0;
+        var groups = new List<DailyActivityGroupModel>();
+
+        foreach (var editGroup in edits.OrderBy(g => g.SortOrder))
+        {
+            var matchedSessions = new List<AppSessionModel>();
+            foreach (var rawKey in editGroup.SourceKeys)
+            {
+                var key = rawKey.Trim();
+                if (string.IsNullOrEmpty(key)) continue;
+
+                if (sessionByKey.TryGetValue(key, out var session))
+                {
+                    if (usedKeys.Add(key))
+                        matchedSessions.Add(session);
+                }
+                else
+                {
+                    staleCount++;
+                }
+            }
+
+            if (matchedSessions.Count == 0) continue;
+
+            matchedSessions.Sort((a, b) =>
+            {
+                var cmp = a.StartTime.CompareTo(b.StartTime);
+                return cmp != 0 ? cmp : a.ID.CompareTo(b.ID);
+            });
+
+            groups.Add(CreateGroupFromSessions(matchedSessions, editGroup));
+        }
+
+        var remaining = ordered
+            .Where(session => !usedKeys.Contains(ComputeStableSourceKey(session)))
+            .ToList();
+
+        if (remaining.Count > 0)
+            groups.AddRange(BuildAutomaticGroups(remaining));
+
+        groups.Sort((a, b) => a.StartTime.CompareTo(b.StartTime));
+        FinalizeIndices(groups);
+
+        return new DailyActivityBuildResult
+        {
+            Groups = groups,
+            StaleSourceCount = staleCount
+        };
+    }
+
+    public static List<ActivityEditGroupDataModel> BuildEditsWithUpdate(
+        IReadOnlyList<DailyActivityGroupModel> groups,
+        int groupIndex,
+        string? newName,
+        int? categoryId,
+        string? categoryName,
+        string? note)
+    {
+        var edits = ToEditGroups(groups);
+        if (groupIndex < 0 || groupIndex >= edits.Count) return edits;
+
+        var target = edits[groupIndex];
+        var structureMask = target.OverrideMask & OverrideMaskStructure;
+        var mask = structureMask;
+
+        var trimmedName = newName?.Trim();
+        if (!string.IsNullOrEmpty(trimmedName))
+        {
+            target.DisplayName = trimmedName;
+            mask |= OverrideMaskName;
+        }
+        else
+        {
+            target.DisplayName = null;
+        }
+
+        if (categoryId is > 0)
+        {
+            target.CategoryId = categoryId.Value;
+            target.CategoryName = string.IsNullOrWhiteSpace(categoryName) ? target.CategoryName : categoryName.Trim();
+            mask |= OverrideMaskCategory;
+        }
+        else
+        {
+            target.CategoryId = null;
+            target.CategoryName = null;
+        }
+
+        var trimmedNote = note?.Trim();
+        if (!string.IsNullOrEmpty(trimmedNote))
+        {
+            target.Note = trimmedNote;
+            mask |= OverrideMaskNote;
+        }
+        else
+        {
+            target.Note = null;
+        }
+
+        target.OverrideMask = mask;
+        return ReindexSortOrder(edits);
+    }
+
+    public static List<ActivityEditGroupDataModel> BuildEditsWithSplit(
+        IReadOnlyList<DailyActivityGroupModel> groups,
+        int groupIndex,
+        int splitBeforeChildIndex)
+    {
+        var edits = ToEditGroups(groups);
+        if (groupIndex < 0 || groupIndex >= groups.Count) return edits;
+
+        var group = groups[groupIndex];
+        if (splitBeforeChildIndex <= 0 || splitBeforeChildIndex >= group.Children.Count) return edits;
+
+        var firstKeys = group.Children
+            .Take(splitBeforeChildIndex)
+            .SelectMany(child => child.SourceKeys)
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
+        var secondKeys = group.Children
+            .Skip(splitBeforeChildIndex)
+            .SelectMany(child => child.SourceKeys)
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
+
+        if (firstKeys.Count == 0 || secondKeys.Count == 0) return edits;
+
+        var firstEdit = edits[groupIndex];
+        firstEdit.SourceKeys = firstKeys;
+        firstEdit.OverrideMask |= OverrideMaskStructure;
+
+        var secondEdit = new ActivityEditGroupDataModel
+        {
+            SortOrder = groupIndex + 1,
+            DisplayName = null,
+            CategoryId = null,
+            CategoryName = null,
+            Note = null,
+            OverrideMask = OverrideMaskStructure,
+            SourceKeys = secondKeys
+        };
+
+        edits.Insert(groupIndex + 1, secondEdit);
+        return ReindexSortOrder(edits);
+    }
+
+    public static List<ActivityEditGroupDataModel> BuildEditsWithMergeNext(
+        IReadOnlyList<DailyActivityGroupModel> groups,
+        int firstGroupIndex)
+    {
+        var edits = ToEditGroups(groups);
+        if (firstGroupIndex < 0 || firstGroupIndex >= edits.Count - 1) return edits;
+
+        var first = edits[firstGroupIndex];
+        var second = edits[firstGroupIndex + 1];
+
+        var mergedKeys = first.SourceKeys
+            .Concat(second.SourceKeys)
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
+
+        var mergedNote = MergeNotes(first.Note, second.Note);
+        first.SourceKeys = mergedKeys;
+        first.Note = mergedNote;
+        first.OverrideMask |= OverrideMaskStructure;
+        if (!string.IsNullOrWhiteSpace(mergedNote))
+            first.OverrideMask |= OverrideMaskNote;
+
+        edits.RemoveAt(firstGroupIndex + 1);
+        return ReindexSortOrder(edits);
+    }
+
+    public static List<ActivityEditGroupDataModel> BuildEditsWithResetGroup(
+        IReadOnlyList<DailyActivityGroupModel> groups,
+        int groupIndex)
+    {
+        var edits = ToEditGroups(groups);
+        if (groupIndex < 0 || groupIndex >= edits.Count) return edits;
+
+        var target = edits[groupIndex];
+        target.DisplayName = null;
+        target.CategoryId = null;
+        target.CategoryName = null;
+        target.Note = null;
+        target.OverrideMask &= OverrideMaskStructure;
+        return ReindexSortOrder(edits);
+    }
+
+    private static List<ActivityEditGroupDataModel> ToEditGroups(IReadOnlyList<DailyActivityGroupModel> groups)
+    {
+        var edits = new List<ActivityEditGroupDataModel>(groups.Count);
+        for (var i = 0; i < groups.Count; i++)
+        {
+            var group = groups[i];
+            var keys = group.SourceKeys.Count > 0
+                ? group.SourceKeys.ToList()
+                : group.Children.SelectMany(c => c.SourceKeys).Distinct(StringComparer.Ordinal).ToList();
+
+            edits.Add(new ActivityEditGroupDataModel
+            {
+                SortOrder = i,
+                DisplayName = (group.OverrideMask & OverrideMaskName) != 0 ? group.Name : null,
+                CategoryId = (group.OverrideMask & OverrideMaskCategory) != 0 && group.CategoryId > 0
+                    ? group.CategoryId
+                    : null,
+                CategoryName = (group.OverrideMask & OverrideMaskCategory) != 0 && !string.IsNullOrWhiteSpace(group.CategoryName)
+                    ? group.CategoryName
+                    : null,
+                Note = (group.OverrideMask & OverrideMaskNote) != 0 && !string.IsNullOrWhiteSpace(group.Note)
+                    ? group.Note
+                    : null,
+                OverrideMask = group.OverrideMask,
+                SourceKeys = keys
+            });
+        }
+        return edits;
+    }
+
+    private static List<ActivityEditGroupDataModel> ReindexSortOrder(List<ActivityEditGroupDataModel> edits)
+    {
+        for (var i = 0; i < edits.Count; i++)
+            edits[i].SortOrder = i;
+        return edits;
+    }
+
+    private static string? MergeNotes(string? first, string? second)
+    {
+        var a = first?.Trim();
+        var b = second?.Trim();
+        if (string.IsNullOrEmpty(a)) return string.IsNullOrEmpty(b) ? null : b;
+        if (string.IsNullOrEmpty(b) || string.Equals(a, b, StringComparison.Ordinal)) return a;
+        return $"{a}\n{b}";
+    }
+
+    private static List<DailyActivityGroupModel> BuildAutomaticGroups(IReadOnlyList<AppSessionModel> ordered)
+    {
         var groups = new List<DailyActivityGroupModel>();
         var groupStart = 0;
 
         while (groupStart < ordered.Count)
         {
             var groupEnd = FindActivityEnd(ordered, groupStart);
-
-            var groupSessions = ordered.GetRange(groupStart, groupEnd - groupStart);
-            var children = BuildApplications(groupSessions);
-            var start = groupSessions[0].StartTime;
-            var end = groupSessions[^1].EndTime;
-            var activeSeconds = children.Sum(item => item.ActiveSeconds);
-            var gapSeconds = Math.Max(0, (long)(end - start).TotalSeconds - activeSeconds);
-
-            groups.Add(new DailyActivityGroupModel
-            {
-                Name = groupSessions[0].AppModel?.Category?.Name ?? UnknownCategoryLabel(),
-                StartTime = ToLocal(start),
-                EndTime = ToLocal(end),
-                ActiveSeconds = activeSeconds,
-                GapSeconds = gapSeconds,
-                DurationText = InsightBuilder.FormatDuration(activeSeconds),
-                GapText = string.Format(ResourceStrings.ActivityReviewGap,
-                    InsightBuilder.FormatDuration(gapSeconds)),
-                HasGap = gapSeconds > 0,
-                AppCount = children.Select(child => child.Name).Distinct(StringComparer.Ordinal).Count(),
-                SessionCount = groupSessions.Count,
-                ActivityCountText = string.Format(ResourceStrings.ActivityReviewAppCount,
-                    children.Select(child => child.Name).Distinct(StringComparer.Ordinal).Count())
-                                    + " · "
-                                    + string.Format(ResourceStrings.ActivityReviewSessionCount, groupSessions.Count),
-                CategoryId = groupSessions[0].AppModel?.CategoryID ?? 0,
-                Children = children
-            });
-
+            var groupSessions = ordered.Skip(groupStart).Take(groupEnd - groupStart).ToList();
+            groups.Add(CreateGroupFromSessions(groupSessions, null));
             groupStart = groupEnd;
         }
 
         return groups;
+    }
+
+    private static DailyActivityGroupModel CreateGroupFromSessions(
+        IReadOnlyList<AppSessionModel> groupSessions,
+        ActivityEditGroupDataModel? editGroup)
+    {
+        var children = BuildApplications(groupSessions);
+        var start = groupSessions[0].StartTime;
+        var end = groupSessions[^1].EndTime;
+        var activeSeconds = children.Sum(item => item.ActiveSeconds);
+        var gapSeconds = Math.Max(0, (long)(end - start).TotalSeconds - activeSeconds);
+
+        var defaultCategory = groupSessions[0].AppModel?.Category;
+        var defaultCategoryId = groupSessions[0].AppModel?.CategoryID ?? 0;
+        var defaultCategoryName = defaultCategory?.Name ?? UnknownCategoryLabel();
+
+        var overrideMask = editGroup?.OverrideMask ?? 0;
+        var hasCustomCategory = (overrideMask & OverrideMaskCategory) != 0 && editGroup?.CategoryId is > 0;
+        var categoryId = hasCustomCategory ? (int)editGroup!.CategoryId!.Value : defaultCategoryId;
+        var categoryName = hasCustomCategory && !string.IsNullOrWhiteSpace(editGroup!.CategoryName)
+            ? editGroup.CategoryName!
+            : defaultCategoryName;
+
+        var hasCustomName = (overrideMask & OverrideMaskName) != 0 && !string.IsNullOrWhiteSpace(editGroup?.DisplayName);
+        var name = hasCustomName
+            ? editGroup!.DisplayName!
+            : hasCustomCategory && !string.IsNullOrWhiteSpace(editGroup?.CategoryName)
+                ? editGroup!.CategoryName!
+                : defaultCategoryName;
+
+        var note = (overrideMask & OverrideMaskNote) != 0 && !string.IsNullOrWhiteSpace(editGroup?.Note)
+            ? editGroup!.Note!
+            : string.Empty;
+
+        var appCount = children.Select(child => child.Name).Distinct(StringComparer.Ordinal).Count();
+        var countText = string.Format(Text(ResourceStrings.ActivityReviewAppCount, "{0} apps"), appCount)
+                        + " · "
+                        + string.Format(Text(ResourceStrings.ActivityReviewSessionCount, "{0} sessions"), groupSessions.Count);
+
+        return new DailyActivityGroupModel
+        {
+            Name = name,
+            StartTime = ToLocal(start),
+            EndTime = ToLocal(end),
+            ActiveSeconds = activeSeconds,
+            GapSeconds = gapSeconds,
+            DurationText = InsightBuilder.FormatDuration(activeSeconds),
+            GapText = string.Format(Text(ResourceStrings.ActivityReviewGap, "{0} gap"),
+                InsightBuilder.FormatDuration(gapSeconds)),
+            HasGap = gapSeconds > 0,
+            AppCount = appCount,
+            SessionCount = groupSessions.Count,
+            ActivityCountText = countText,
+            CategoryId = categoryId,
+            CategoryName = categoryName,
+            Note = note,
+            OverrideMask = overrideMask,
+            SourceKeys = groupSessions.Select(ComputeStableSourceKey).ToList(),
+            Children = children
+        };
+    }
+
+    private static void FinalizeIndices(List<DailyActivityGroupModel> groups)
+    {
+        for (var i = 0; i < groups.Count; i++)
+        {
+            var group = groups[i];
+            group.GroupIndex = i;
+            group.CanMergeWithNext = i < groups.Count - 1;
+            for (var c = 0; c < group.Children.Count; c++)
+            {
+                group.Children[c].GroupIndex = i;
+                group.Children[c].ChildIndex = c;
+            }
+        }
     }
 
     private static List<DailyActivityAppModel> BuildApplications(IReadOnlyList<AppSessionModel> sessions)
@@ -70,7 +397,7 @@ public static class DailyActivityBuilder
         while (start < sessions.Count)
         {
             var app = sessions[start].AppModel;
-            var name = app?.GetDisplayName() ?? ResourceStrings.ActivityReviewUnknownApplication;
+            var name = app?.GetDisplayName() ?? Text(ResourceStrings.ActivityReviewUnknownApplication, "Unknown app");
             var end = start + 1;
             while (end < sessions.Count
                    && sessions[end].AppModelID == sessions[end - 1].AppModelID
@@ -87,21 +414,22 @@ public static class DailyActivityBuilder
             children.Add(new DailyActivityAppModel
             {
                 Name = name,
-                CategoryName = app?.Category?.Name ?? ResourceStrings.ActivityReviewUnknownCategory,
+                CategoryName = app?.Category?.Name ?? UnknownCategoryLabel(),
                 StartTime = ToLocal(appStart),
                 EndTime = ToLocal(appEnd),
                 ActiveSeconds = activeSeconds,
                 GapSeconds = gapSeconds,
                 DurationText = InsightBuilder.FormatDuration(activeSeconds),
-                GapText = string.Format(ResourceStrings.ActivityReviewGap,
+                GapText = string.Format(Text(ResourceStrings.ActivityReviewGap, "{0} gap"),
                     InsightBuilder.FormatDuration(gapSeconds)),
                 HasGap = gapSeconds > 0,
+                SourceKeys = appSessions.Select(ComputeStableSourceKey).ToList(),
                 Sessions = appSessions.Select(item => new DailyActivitySessionModel
                 {
                     Interval = FormatInterval(item.StartTime, item.EndTime),
                     Duration = InsightBuilder.FormatDuration(item.Duration),
                     ApplicationName = item.AppModel?.GetDisplayName()
-                                      ?? ResourceStrings.ActivityReviewUnknownApplication
+                                      ?? Text(ResourceStrings.ActivityReviewUnknownApplication, "Unknown app")
                 }).ToList()
             });
 
@@ -109,17 +437,6 @@ public static class DailyActivityBuilder
         }
 
         return children;
-    }
-
-    private static bool CanJoinActivity(AppSessionModel previous, AppSessionModel current)
-    {
-        var previousCategory = previous.AppModel?.CategoryID ?? 0;
-        var currentCategory = current.AppModel?.CategoryID ?? 0;
-        var gapSeconds = (current.StartTime - previous.EndTime).TotalSeconds;
-
-        return previousCategory > 0
-               && previousCategory == currentCategory
-               && gapSeconds is >= 0 and <= ActivityGapLimitSeconds;
     }
 
     private static int FindActivityEnd(IReadOnlyList<AppSessionModel> sessions, int start)
@@ -170,6 +487,13 @@ public static class DailyActivityBuilder
 
     private static int CategoryId(AppSessionModel session) => session.AppModel?.CategoryID ?? 0;
 
+    private static DateTime ToUtc(DateTime time) => time.Kind switch
+    {
+        DateTimeKind.Utc => time,
+        DateTimeKind.Local => time.ToUniversalTime(),
+        _ => DateTime.SpecifyKind(time, DateTimeKind.Utc)
+    };
+
     private static DateTime ToLocal(DateTime time) => time.Kind switch
     {
         DateTimeKind.Utc => time.ToLocalTime(),
@@ -179,10 +503,14 @@ public static class DailyActivityBuilder
 
     private static string FormatInterval(DateTime start, DateTime end)
     {
-        var localStart = start.ToLocalTime();
-        var localEnd = end.ToLocalTime();
+        var localStart = ToLocal(start);
+        var localEnd = ToLocal(end);
         return $"{localStart:HH:mm} – {localEnd:HH:mm}";
     }
 
-    private static string UnknownCategoryLabel() => ResourceStrings.ActivityReviewUnknownCategory;
+    private static string UnknownCategoryLabel() =>
+        Text(ResourceStrings.ActivityReviewUnknownCategory, "Uncategorized");
+
+    private static string Text(string value, string fallback) =>
+        string.IsNullOrEmpty(value) ? fallback : value;
 }

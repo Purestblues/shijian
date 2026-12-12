@@ -48,6 +48,12 @@ public partial class IndexPageModel : ModelBase
     private List<ActivityInsightCardModel> _activityInsights = [];
     private bool _isActivityInsightsLoading;
     private string _activityInsightsEmptyText = string.Empty;
+    private long _activityReviewRevision;
+    private bool _canUndoActivityEdit;
+    private bool _hasActivityEdits;
+    private string _activityReviewStaleHint = string.Empty;
+    private string _activityEditErrorText = string.Empty;
+    private bool _isActivityEditBusy;
 
     /// <summary>
     /// 对比文字的周期描述（比昨日 / 比上周）
@@ -692,6 +698,78 @@ public partial class IndexPageModel : ModelBase
         {
             if (_activityInsightsEmptyText == value) return;
             _activityInsightsEmptyText = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public long ActivityReviewRevision
+    {
+        get => _activityReviewRevision;
+        set
+        {
+            if (_activityReviewRevision == value) return;
+            _activityReviewRevision = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public bool CanUndoActivityEdit
+    {
+        get => _canUndoActivityEdit;
+        set
+        {
+            if (_canUndoActivityEdit == value) return;
+            _canUndoActivityEdit = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public bool HasActivityEdits
+    {
+        get => _hasActivityEdits;
+        set
+        {
+            if (_hasActivityEdits == value) return;
+            _hasActivityEdits = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public string ActivityReviewStaleHint
+    {
+        get => _activityReviewStaleHint;
+        set
+        {
+            if (_activityReviewStaleHint == value) return;
+            _activityReviewStaleHint = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(HasActivityReviewStaleHint));
+        }
+    }
+
+    public bool HasActivityReviewStaleHint => !string.IsNullOrWhiteSpace(_activityReviewStaleHint);
+
+    public string ActivityEditErrorText
+    {
+        get => _activityEditErrorText;
+        set
+        {
+            if (_activityEditErrorText == value) return;
+            _activityEditErrorText = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(HasActivityEditError));
+        }
+    }
+
+    public bool HasActivityEditError => !string.IsNullOrWhiteSpace(_activityEditErrorText);
+
+    public bool IsActivityEditBusy
+    {
+        get => _isActivityEditBusy;
+        set
+        {
+            if (_isActivityEditBusy == value) return;
+            _isActivityEditBusy = value;
             OnPropertyChanged();
         }
     }

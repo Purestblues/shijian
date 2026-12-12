@@ -48,6 +48,22 @@
     <system:String x:Key="ActivityInsightsExcludedToday">Incomplete today was excluded to avoid truncation bias.</system:String>
     <system:String x:Key="ActivityInsightsJumpHint">Open day →</system:String>
     <system:String x:Key="ActivityInsightsSessionCount">{0} sessions</system:String>
+    <system:String x:Key="ActivityEditButton">Edit</system:String>
+    <system:String x:Key="ActivityEditSave">Save</system:String>
+    <system:String x:Key="ActivityEditCancel">Cancel</system:String>
+    <system:String x:Key="ActivityEditSplitBefore">Split here</system:String>
+    <system:String x:Key="ActivityEditMergeNext">Merge with next</system:String>
+    <system:String x:Key="ActivityEditResetGroup">Reset segment</system:String>
+    <system:String x:Key="ActivityEditUndo">Undo</system:String>
+    <system:String x:Key="ActivityEditResetDay">Restore auto</system:String>
+    <system:String x:Key="ActivityEditBadge">Edited</system:String>
+    <system:String x:Key="ActivityEditNameLabel">Activity name</system:String>
+    <system:String x:Key="ActivityEditCategoryLabel">Category</system:String>
+    <system:String x:Key="ActivityEditNoteLabel">Note</system:String>
+    <system:String x:Key="ActivityEditNoteWatermark">Optional short note</system:String>
+    <system:String x:Key="ActivityEditStaleHint">{0} edited source records are no longer present on this date; please review.</system:String>
+    <system:String x:Key="ActivityEditConflictHint">Edits for this day were updated elsewhere. Reloaded the latest state.</system:String>
+    <system:String x:Key="ActivityEditSaveFailed">Failed to save activity edit: {0}</system:String>
 
 
     <system:String x:Key="SideOverview">Overview</system:String>

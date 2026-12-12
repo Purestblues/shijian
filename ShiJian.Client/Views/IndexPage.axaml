@@ -139,6 +139,14 @@
                     <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="12">
                         <TextBlock Text="{DynamicResource ActivityReviewTitle}" FontSize="16" FontWeight="SemiBold" />
                         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="3">
+                            <Button Classes="subtle" Padding="8,2"
+                                    IsVisible="{Binding CanUndoActivityEdit}"
+                                    Command="{Binding UndoActivityEditCommand}"
+                                    Content="{DynamicResource ActivityEditUndo}" />
+                            <Button Classes="subtle" Padding="8,2"
+                                    IsVisible="{Binding HasActivityEdits}"
+                                    Command="{Binding ResetActivityEditsCommand}"
+                                    Content="{DynamicResource ActivityEditResetDay}" />
                             <Button Classes="subtle" Width="30" Height="30" Padding="0"
                                     Command="{Binding PreviousActivityDayCommand}"
                                     ToolTip.Tip="{DynamicResource PreviousPeriod}"
@@ -169,6 +177,13 @@
                                    TextWrapping="Wrap" Margin="0,4,0,0" />
                     </Grid>
 
+                    <TextBlock IsVisible="{Binding HasActivityReviewStaleHint}"
+                               Text="{Binding ActivityReviewStaleHint}" FontSize="11"
+                               Foreground="{DynamicResource ThemeBrush}" TextWrapping="Wrap" />
+                    <TextBlock IsVisible="{Binding HasActivityEditError}"
+                               Text="{Binding ActivityEditErrorText}" FontSize="11"
+                               Foreground="{DynamicResource ThemeBrush}" TextWrapping="Wrap" />
+
                     <TextBlock IsVisible="{Binding IsActivityReviewLoading}"
                                Text="{DynamicResource Loading}" FontSize="12"
                                Foreground="{DynamicResource SubTextBrush}" />
@@ -191,9 +206,20 @@
                                                                Foreground="{DynamicResource SubTextBrush}" />
                                                 </StackPanel>
                                                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
-                                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
+                                                    <StackPanel Orientation="Horizontal" Spacing="6">
+                                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
+                                                        <Border IsVisible="{Binding IsEdited}"
+                                                                Background="{DynamicResource HoverBgBrush}"
+                                                                CornerRadius="4" Padding="5,1" VerticalAlignment="Center">
+                                                            <TextBlock Text="{DynamicResource ActivityEditBadge}" FontSize="10"
+                                                                       Foreground="{DynamicResource ThemeBrush}" />
+                                                        </Border>
+                                                    </StackPanel>
                                                     <TextBlock Text="{Binding ActivityCountText}"
                                                                FontSize="11" Foreground="{DynamicResource SubTextBrush}" />
+                                                    <TextBlock IsVisible="{Binding HasNote}" Text="{Binding Note}"
+                                                               FontSize="11" Foreground="{DynamicResource SubTextBrush}"
+                                                               TextWrapping="Wrap" />
                                                 </StackPanel>
                                                 <TextBlock Grid.Column="2" Text="{Binding DurationText}"
                                                            FontFeatures="tnum" FontWeight="SemiBold"
@@ -204,6 +230,59 @@
                                             </Grid>
                                         </Button>
 
+                                        <StackPanel IsVisible="{Binding IsExpanded}" Orientation="Horizontal"
+                                                    Spacing="6" Margin="72,2,0,4">
+                                            <Button Classes="subtle" Padding="8,2" FontSize="11"
+                                                    Click="OnBeginEditActivityGroup"
+                                                    Content="{DynamicResource ActivityEditButton}" />
+                                            <Button Classes="subtle" Padding="8,2" FontSize="11"
+                                                    IsVisible="{Binding CanMergeWithNext}"
+                                                    Click="OnMergeNextActivityGroup"
+                                                    Content="{DynamicResource ActivityEditMergeNext}" />
+                                        </StackPanel>
+
+                                        <Border IsVisible="{Binding IsEditing}"
+                                                Background="{DynamicResource HoverBgBrush}"
+                                                CornerRadius="6" Padding="10" Margin="72,2,8,6">
+                                            <StackPanel Spacing="8">
+                                                <Grid ColumnDefinitions="72,*" ColumnSpacing="8">
+                                                    <TextBlock Text="{DynamicResource ActivityEditNameLabel}"
+                                                               FontSize="11" VerticalAlignment="Center"
+                                                               Foreground="{DynamicResource SubTextBrush}" />
+                                                    <TextBox Grid.Column="1" Text="{Binding EditName, Mode=TwoWay}"
+                                                             FontSize="12" Padding="8,4" />
+                                                </Grid>
+                                                <Grid ColumnDefinitions="72,*" ColumnSpacing="8">
+                                                    <TextBlock Text="{DynamicResource ActivityEditCategoryLabel}"
+                                                               FontSize="11" VerticalAlignment="Center"
+                                                               Foreground="{DynamicResource SubTextBrush}" />
+                                                    <select:Select Grid.Column="1" Height="30" Padding="8,0"
+                                                                   Options="{Binding CategoryOptions}"
+                                                                   SelectedItem="{Binding EditCategoryOption, Mode=TwoWay}" />
+                                                </Grid>
+                                                <Grid ColumnDefinitions="72,*" ColumnSpacing="8">
+                                                    <TextBlock Text="{DynamicResource ActivityEditNoteLabel}"
+                                                               FontSize="11" VerticalAlignment="Center"
+                                                               Foreground="{DynamicResource SubTextBrush}" />
+                                                    <TextBox Grid.Column="1" Text="{Binding EditNote, Mode=TwoWay}"
+                                                             Watermark="{DynamicResource ActivityEditNoteWatermark}"
+                                                             FontSize="12" Padding="8,4" />
+                                                </Grid>
+                                                <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Right">
+                                                    <Button Classes="subtle" Padding="10,4" FontSize="11"
+                                                            IsVisible="{Binding IsEdited}"
+                                                            Click="OnResetActivityGroup"
+                                                            Content="{DynamicResource ActivityEditResetGroup}" />
+                                                    <Button Classes="subtle" Padding="10,4" FontSize="11"
+                                                            Click="OnCancelEditActivityGroup"
+                                                            Content="{DynamicResource ActivityEditCancel}" />
+                                                    <Button Padding="12,4" FontSize="11"
+                                                            Click="OnSaveEditActivityGroup"
+                                                            Content="{DynamicResource ActivityEditSave}" />
+                                                </StackPanel>
+                                            </StackPanel>
+                                        </Border>
+
                                         <TextBlock IsVisible="{Binding IsGapVisible}"
                                                    Text="{Binding GapText}" FontSize="11" Margin="76,0,0,4"
                                                    Foreground="{DynamicResource SubTextBrush}" />
@@ -211,24 +290,31 @@
                                             <ItemsControl.ItemTemplate>
                                                 <DataTemplate x:DataType="activity:DailyActivityAppModel">
                                                     <StackPanel>
-                                                        <Button Classes="subtle" Padding="8,6" Margin="66,0,0,2"
-                                                                HorizontalContentAlignment="Stretch"
-                                                                Click="OnToggleActivityApp">
-                                                            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="12">
-                                                                <StackPanel Spacing="2">
-                                                                    <TextBlock Text="{Binding Name}" FontSize="13" />
-                                                                    <TextBlock Text="{Binding StartTime, StringFormat='{}{0:HH:mm}'}"
-                                                                               FontSize="11" FontFeatures="tnum"
-                                                                               Foreground="{DynamicResource SubTextBrush}" />
-                                                                </StackPanel>
-                                                                <TextBlock Grid.Column="1" Text="{Binding DurationText}"
-                                                                           VerticalAlignment="Center" FontSize="12"
-                                                                           FontFeatures="tnum" />
-                                                                <TextBlock Grid.Column="2" Text="{Binding ExpandGlyph}" FontSize="16"
-                                                                           Foreground="{DynamicResource SubTextBrush}"
-                                                                           VerticalAlignment="Center" />
-                                                            </Grid>
-                                                        </Button>
+                                                        <Grid ColumnDefinitions="*,Auto" Margin="66,0,0,2">
+                                                            <Button Classes="subtle" Padding="8,6"
+                                                                    HorizontalContentAlignment="Stretch"
+                                                                    Click="OnToggleActivityApp">
+                                                                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="12">
+                                                                    <StackPanel Spacing="2">
+                                                                        <TextBlock Text="{Binding Name}" FontSize="13" />
+                                                                        <TextBlock Text="{Binding StartTime, StringFormat='{}{0:HH:mm}'}"
+                                                                                   FontSize="11" FontFeatures="tnum"
+                                                                                   Foreground="{DynamicResource SubTextBrush}" />
+                                                                    </StackPanel>
+                                                                    <TextBlock Grid.Column="1" Text="{Binding DurationText}"
+                                                                               VerticalAlignment="Center" FontSize="12"
+                                                                               FontFeatures="tnum" />
+                                                                    <TextBlock Grid.Column="2" Text="{Binding ExpandGlyph}" FontSize="16"
+                                                                               Foreground="{DynamicResource SubTextBrush}"
+                                                                               VerticalAlignment="Center" />
+                                                                </Grid>
+                                                            </Button>
+                                                            <Button Grid.Column="1" Classes="subtle" Padding="6,2" Margin="4,0,0,0"
+                                                                    FontSize="10" VerticalAlignment="Center"
+                                                                    IsVisible="{Binding CanSplitBefore}"
+                                                                    Click="OnSplitActivityApp"
+                                                                    Content="{DynamicResource ActivityEditSplitBefore}" />
+                                                        </Grid>
                                                         <TextBlock IsVisible="{Binding IsGapVisible}"
                                                                    Text="{Binding GapText}"
                                                                    Margin="82,0,0,4" FontSize="10"

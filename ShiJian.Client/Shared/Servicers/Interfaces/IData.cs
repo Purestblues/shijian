@@ -107,6 +107,9 @@ public interface IData
     Task<IEnumerable<HoursLogModel>> GetHoursRangeLogListAsync(DateTime start, DateTime end, CancellationToken cancellationToken = default);
     Task<IEnumerable<AppSessionModel>> GetAppSessionsAsync(DateTime start, DateTime end, CancellationToken cancellationToken = default);
     Task<ActivityDayDataModel> GetActivityDayAsync(DateTime date, CancellationToken cancellationToken = default);
+    Task<ActivityEditsStateDataModel> SaveActivityEditsAsync(DateTime date, long expectedRevision, List<ActivityEditGroupDataModel> groups, CancellationToken cancellationToken = default);
+    Task<ActivityEditsStateDataModel> UndoActivityEditsAsync(DateTime date, long expectedRevision, CancellationToken cancellationToken = default);
+    Task<ActivityEditsStateDataModel> ResetActivityEditsAsync(DateTime date, long expectedRevision, CancellationToken cancellationToken = default);
     Task<ActivityInsightsDataModel> GetActivityInsightsAsync(DateTime endDate, int days = 7, CancellationToken cancellationToken = default);
 
     /// <summary>

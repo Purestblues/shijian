@@ -11,6 +11,50 @@ pub struct ActivityDayModel {
     pub timezone: String,
     pub app_sessions: Vec<AppSessionModel>,
     pub usage_hours: EntityHoursModel,
+    pub revision: i64,
+    pub can_undo: bool,
+    pub edits: Vec<ActivityEditGroupModel>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct ActivityEditGroupModel {
+    pub sort_order: i32,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub display_name: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub category_id: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub category_name: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub note: Option<String>,
+    pub override_mask: i32,
+    pub source_keys: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ActivityEditsStateModel {
+    pub date: NaiveDate,
+    pub timezone: String,
+    pub revision: i64,
+    pub can_undo: bool,
+    pub groups: Vec<ActivityEditGroupModel>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SaveActivityEditsRequest {
+    pub timezone: String,
+    pub expected_revision: i64,
+    pub groups: Vec<ActivityEditGroupModel>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UndoActivityEditsRequest {
+    pub timezone: String,
+    pub expected_revision: i64,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

@@ -174,6 +174,25 @@ public class ApiData : IData
     public Task<ActivityDayDataModel> GetActivityDayAsync(DateTime date, CancellationToken cancellationToken = default) =>
         _apiClient.GetActivityDayAsync(date, cancellationToken);
 
+    public Task<ActivityEditsStateDataModel> SaveActivityEditsAsync(
+        DateTime date,
+        long expectedRevision,
+        List<ActivityEditGroupDataModel> groups,
+        CancellationToken cancellationToken = default) =>
+        _apiClient.SaveActivityEditsAsync(date, expectedRevision, groups, cancellationToken);
+
+    public Task<ActivityEditsStateDataModel> UndoActivityEditsAsync(
+        DateTime date,
+        long expectedRevision,
+        CancellationToken cancellationToken = default) =>
+        _apiClient.UndoActivityEditsAsync(date, expectedRevision, cancellationToken);
+
+    public Task<ActivityEditsStateDataModel> ResetActivityEditsAsync(
+        DateTime date,
+        long expectedRevision,
+        CancellationToken cancellationToken = default) =>
+        _apiClient.ResetActivityEditsAsync(date, expectedRevision, cancellationToken);
+
     public Task<ActivityInsightsDataModel> GetActivityInsightsAsync(DateTime endDate, int days = 7, CancellationToken cancellationToken = default) =>
         _apiClient.GetActivityInsightsAsync(endDate, days, cancellationToken);
 

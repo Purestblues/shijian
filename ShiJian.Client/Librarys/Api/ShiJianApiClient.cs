@@ -308,6 +308,63 @@ public class ShiJianApiClient : IShiJianApiClient
         GetAsync<ActivityDayDataModel>(
             TzQuery($"api/activity/day?date={Uri.EscapeDataString(date.ToString("yyyy-MM-dd"))}"), cancellationToken);
 
+    [UnconditionalSuppressMessage("Trimming", "IL2026")]
+    [UnconditionalSuppressMessage("AOT", "IL3050")]
+    public async Task<ActivityEditsStateDataModel> SaveActivityEditsAsync(
+        DateTime date,
+        long expectedRevision,
+        List<ActivityEditGroupDataModel> groups,
+        CancellationToken cancellationToken = default)
+    {
+        var req = new SaveActivityEditsRequest
+        {
+            Timezone = TimeZoneHelper.GetIanaTimeZoneId(),
+            ExpectedRevision = expectedRevision,
+            Groups = groups
+        };
+        var json = JsonSerializer.Serialize(req, JsonOptions);
+        using var content = new StringContent(json, Encoding.UTF8, "application/json");
+        using var response = await _httpClient.PutAsync(
+            $"api/activity/day/{Uri.EscapeDataString(date.ToString("yyyy-MM-dd"))}/edits",
+            content,
+            cancellationToken);
+        return await ReadApiDataOrThrowAsync<ActivityEditsStateDataModel>(response);
+    }
+
+    [UnconditionalSuppressMessage("Trimming", "IL2026")]
+    [UnconditionalSuppressMessage("AOT", "IL3050")]
+    public async Task<ActivityEditsStateDataModel> UndoActivityEditsAsync(
+        DateTime date,
+        long expectedRevision,
+        CancellationToken cancellationToken = default)
+    {
+        var req = new UndoActivityEditsRequest
+        {
+            Timezone = TimeZoneHelper.GetIanaTimeZoneId(),
+            ExpectedRevision = expectedRevision
+        };
+        var json = JsonSerializer.Serialize(req, JsonOptions);
+        using var content = new StringContent(json, Encoding.UTF8, "application/json");
+        using var response = await _httpClient.PostAsync(
+            $"api/activity/day/{Uri.EscapeDataString(date.ToString("yyyy-MM-dd"))}/edits/undo",
+            content,
+            cancellationToken);
+        return await ReadApiDataOrThrowAsync<ActivityEditsStateDataModel>(response);
+    }
+
+    [UnconditionalSuppressMessage("Trimming", "IL2026")]
+    [UnconditionalSuppressMessage("AOT", "IL3050")]
+    public async Task<ActivityEditsStateDataModel> ResetActivityEditsAsync(
+        DateTime date,
+        long expectedRevision,
+        CancellationToken cancellationToken = default)
+    {
+        var url = TzQuery(
+            $"api/activity/day/{Uri.EscapeDataString(date.ToString("yyyy-MM-dd"))}/edits?expectedRevision={expectedRevision}");
+        using var response = await _httpClient.DeleteAsync(url, cancellationToken);
+        return await ReadApiDataOrThrowAsync<ActivityEditsStateDataModel>(response);
+    }
+
     public Task<ActivityInsightsDataModel> GetActivityInsightsAsync(DateTime endDate, int days = 7, CancellationToken cancellationToken = default) =>
         GetAsync<ActivityInsightsDataModel>(
             TzQuery($"api/activity/insights?endDate={Uri.EscapeDataString(endDate.ToString("yyyy-MM-dd"))}&days={days}"), cancellationToken);

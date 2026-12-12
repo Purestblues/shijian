@@ -1,3 +1,4 @@
+pub mod activity_edits;
 pub mod activity_insights;
 pub mod app_data;
 pub mod app_timer;
