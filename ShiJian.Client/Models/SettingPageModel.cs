@@ -62,6 +62,16 @@ public partial class SettingPageModel : ModelBase
     private string _windowTitlePreviewResult = string.Empty;
     private bool _windowTitleBusy;
 
+    private bool _aiReviewEnabled;
+    private List<SelectItemModel> _aiReviewProviderOptions = [];
+    private SelectItemModel? _selectedAiReviewProvider;
+    private string _aiReviewEndpoint = "https://api.openai.com/v1";
+    private string _aiReviewModel = "gpt-4o-mini";
+    private string _aiReviewAcpCommand = string.Empty;
+    private string _aiReviewAcpArgs = string.Empty;
+    private string _aiReviewApiKeyInput = string.Empty;
+    private bool _hasAiReviewSavedKey;
+
     public object? Data
     {
         get => _data;
@@ -641,4 +651,112 @@ public partial class SettingPageModel : ModelBase
             OnPropertyChanged();
         }
     }
+
+    public bool AiReviewEnabled
+    {
+        get => _aiReviewEnabled;
+        set
+        {
+            if (_aiReviewEnabled == value) return;
+            _aiReviewEnabled = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public List<SelectItemModel> AiReviewProviderOptions
+    {
+        get => _aiReviewProviderOptions;
+        set
+        {
+            _aiReviewProviderOptions = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public SelectItemModel? SelectedAiReviewProvider
+    {
+        get => _selectedAiReviewProvider;
+        set
+        {
+            if (ReferenceEquals(_selectedAiReviewProvider, value)) return;
+            _selectedAiReviewProvider = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(IsAiReviewOpenAiSelected));
+            OnPropertyChanged(nameof(IsAiReviewAcpSelected));
+        }
+    }
+
+    public bool IsAiReviewOpenAiSelected => (SelectedAiReviewProvider?.Id ?? 0) == 0;
+    public bool IsAiReviewAcpSelected => (SelectedAiReviewProvider?.Id ?? 0) == 1;
+
+    public string AiReviewEndpoint
+    {
+        get => _aiReviewEndpoint;
+        set
+        {
+            if (_aiReviewEndpoint == value) return;
+            _aiReviewEndpoint = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public string AiReviewModelName
+    {
+        get => _aiReviewModel;
+        set
+        {
+            if (_aiReviewModel == value) return;
+            _aiReviewModel = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public string AiReviewAcpCommand
+    {
+        get => _aiReviewAcpCommand;
+        set
+        {
+            if (_aiReviewAcpCommand == value) return;
+            _aiReviewAcpCommand = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public string AiReviewAcpArgs
+    {
+        get => _aiReviewAcpArgs;
+        set
+        {
+            if (_aiReviewAcpArgs == value) return;
+            _aiReviewAcpArgs = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public string AiReviewApiKeyInput
+    {
+        get => _aiReviewApiKeyInput;
+        set
+        {
+            if (_aiReviewApiKeyInput == value) return;
+            _aiReviewApiKeyInput = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public bool HasAiReviewSavedKey
+    {
+        get => _hasAiReviewSavedKey;
+        set
+        {
+            if (_hasAiReviewSavedKey == value) return;
+            _hasAiReviewSavedKey = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(AiReviewKeyStatusText));
+        }
+    }
+
+    public string AiReviewKeyStatusText => HasAiReviewSavedKey
+        ? ResourceStrings.AiReviewApiKeySavedStatus
+        : ResourceStrings.AiReviewApiKeyEmptyStatus;
 }

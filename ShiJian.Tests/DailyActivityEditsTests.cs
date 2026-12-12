@@ -390,6 +390,49 @@ public class DailyActivityEditsTests
         Assert.Equal("Docs", unmatched.SiteName);
     }
 
+    [Fact]
+    public void AiReviewPayloadBuilder_IncludesMinimalFieldsAndExcludesSecretsAndTitles()
+    {
+        var dev = new CategoryModel { ID = 1, Name = "开发" };
+        var editor = App(1, "VS Code", dev);
+        var sessions = new[] { Session(1, editor, 0, 1200) };
+
+        var titles = new List<WindowTitleSegmentDataModel>
+        {
+            new()
+            {
+                Id = 1,
+                AppModelId = 1,
+                AppName = "VS Code",
+                StartTime = Day,
+                EndTime = Day.AddSeconds(600),
+                Title = "secret-salary-sheet.xlsx"
+            }
+        };
+
+        var built = DailyActivityBuilder.BuildWithEdits(sessions, null, titles);
+        var edits = DailyActivityBuilder.BuildEditsWithUpdate(
+            built.Groups,
+            0,
+            "My Secret Project",
+            1,
+            "开发",
+            "private-phone-13800138000");
+        var updated = DailyActivityBuilder.BuildWithEdits(sessions, edits, titles);
+
+        var payload = AiReviewPayloadBuilder.BuildSanitizedPayload(Day.Date, updated.Groups);
+        Assert.Contains("2026-12-12", payload);
+        Assert.Contains("开发", payload);
+        Assert.Contains("1200", payload);
+        Assert.DoesNotContain("private-phone", payload);
+        Assert.DoesNotContain("secret-salary-sheet", payload);
+        Assert.DoesNotContain("My Secret Project", payload);
+        Assert.DoesNotContain("VS Code", payload);
+
+        var parsed = ShiJian.Client.Servicers.Instances.AiReviewService.ParseArguments("--model \"gpt 4\" '--print'");
+        Assert.Equal(["--model", "gpt 4", "--print"], parsed);
+    }
+
     private static AppModel App(int id, string name, CategoryModel? category) => new()
     {
         ID = id,

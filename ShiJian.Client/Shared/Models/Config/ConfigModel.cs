@@ -15,4 +15,6 @@ public class ConfigModel
     public McpModel Mcp { get; set; } = new();
 
     public WindowTitleModel WindowTitle { get; set; } = new();
+
+    public AiReviewModel AiReview { get; set; } = new();
 }

@@ -69,6 +69,19 @@
 
             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
                 <Button Classes="subtle"
+                        IsVisible="{Binding CanShowAiTrigger}"
+                        Command="{Binding OpenAiPreviewCommand}"
+                        Padding="12,6"
+                        Background="{DynamicResource Surface3Brush}"
+                        BorderBrush="{DynamicResource CardBorderBrush}"
+                        BorderThickness="1"
+                        CornerRadius="{StaticResource RadiusMedium}">
+                    <TextBlock Text="{DynamicResource AiReviewButton}"
+                               FontSize="12"
+                               Foreground="{DynamicResource ThemeBrush}" />
+                </Button>
+
+                <Button Classes="subtle"
                         IsVisible="{Binding IsNotTodaySelected}"
                         Command="{Binding TodayCommand}"
                         Padding="12,6"
@@ -190,6 +203,39 @@
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
                 </StackPanel>
+            </StackPanel>
+        </Border>
+
+        <!-- ═══ AI 每日整理结果卡（仅内存展示，标注 AI 推断） ═══ -->
+        <Border Classes="card"
+                IsVisible="{Binding HasAiSummary}"
+                BorderBrush="{DynamicResource ThemeBrush}"
+                Padding="20,16">
+            <StackPanel Spacing="8">
+                <Grid ColumnDefinitions="*,Auto">
+                    <Border Grid.Column="0"
+                            HorizontalAlignment="Left"
+                            Background="{DynamicResource SelectionPillBrush}"
+                            BorderBrush="{DynamicResource ThemeBrush}"
+                            BorderThickness="1"
+                            CornerRadius="4"
+                            Padding="8,2">
+                        <TextBlock Text="{DynamicResource AiReviewResultBadge}"
+                                   FontSize="11"
+                                   FontWeight="SemiBold"
+                                   Foreground="{DynamicResource ThemeBrush}" />
+                    </Border>
+                    <Btn:IconButton Grid.Column="1"
+                                    Icon="ChromeClose"
+                                    FontSize="11"
+                                    Foreground="{DynamicResource SubTextBrush}"
+                                    Command="{Binding DismissAiSummaryCommand}" />
+                </Grid>
+                <TextBlock Text="{Binding AiSummaryText}"
+                           FontSize="13"
+                           LineHeight="20"
+                           TextWrapping="Wrap"
+                           Foreground="{DynamicResource DefaultTextBrush}" />
             </StackPanel>
         </Border>
 
@@ -1241,6 +1287,80 @@
                                     Command="{Binding ConfirmResetDayCommand}" />
                     </StackPanel>
                 </StackPanel>
+            </Border>
+        </base:PageModal>
+
+        <!-- ═══ AI 整理发送前隐私预览弹窗 ═══ -->
+        <base:PageModal IsOpen="{Binding IsAiPreviewOpen}"
+                        CloseCommand="{Binding CloseAiPreviewCommand}">
+            <Border Width="540"
+                    MaxWidth="580"
+                    MaxHeight="640"
+                    Margin="24"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    Background="{DynamicResource PopupBackgroundBrush}"
+                    BorderBrush="{DynamicResource PopupBorderBrush}"
+                    BorderThickness="1"
+                    CornerRadius="{StaticResource RadiusLarge}"
+                    BoxShadow="{DynamicResource Elevation3}"
+                    Padding="22,20">
+                <Grid RowDefinitions="Auto,Auto,*,Auto" RowSpacing="12">
+                    <Grid Grid.Row="0" ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                        <StackPanel Grid.Column="0" Spacing="3">
+                            <TextBlock Text="{DynamicResource AiReviewModalTitle}"
+                                       FontSize="15"
+                                       FontWeight="SemiBold"
+                                       Foreground="{DynamicResource DefaultTextBrush}" />
+                            <TextBlock Text="{Binding AiPreviewProviderLabel}"
+                                       FontSize="11"
+                                       Foreground="{DynamicResource SubTextBrush}" />
+                        </StackPanel>
+                        <Btn:IconButton Grid.Column="1"
+                                        Icon="ChromeClose"
+                                        FontSize="12"
+                                        Foreground="{DynamicResource SubTextBrush}"
+                                        Command="{Binding CloseAiPreviewCommand}" />
+                    </Grid>
+
+                    <Border Grid.Row="1"
+                            Background="{DynamicResource SelectionPillBrush}"
+                            BorderBrush="{DynamicResource ThemeBrush}"
+                            BorderThickness="1"
+                            CornerRadius="{StaticResource RadiusSmall}"
+                            Padding="10,8">
+                        <TextBlock Text="{DynamicResource AiReviewPrivacyGuarantee}"
+                                   FontSize="12"
+                                   TextWrapping="Wrap"
+                                   Foreground="{DynamicResource DefaultTextBrush}" />
+                    </Border>
+
+                    <TextBox Grid.Row="2"
+                             Text="{Binding AiPreviewPayload, Mode=OneWay}"
+                             IsReadOnly="True"
+                             AcceptsReturn="True"
+                             TextWrapping="Wrap"
+                             MinHeight="200"
+                             MaxHeight="340"
+                             FontSize="12" />
+
+                    <StackPanel Grid.Row="3"
+                                Orientation="Horizontal"
+                                HorizontalAlignment="Right"
+                                Spacing="8"
+                                Margin="0,4,0,0">
+                        <Btn:Button Content="{DynamicResource Cancel}"
+                                    Width="84" Height="32"
+                                    IsEnabled="{Binding IsNotAiGenerating}"
+                                    Command="{Binding CloseAiPreviewCommand}" />
+                        <Btn:Button Classes="primary"
+                                    Content="{Binding AiConfirmButtonText}"
+                                    Height="32"
+                                    Padding="16,0"
+                                    IsEnabled="{Binding IsNotAiGenerating}"
+                                    Command="{Binding SendAiReviewCommand}" />
+                    </StackPanel>
+                </Grid>
             </Border>
         </base:PageModal>
     </StackPanel>

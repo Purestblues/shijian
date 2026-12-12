@@ -44,6 +44,7 @@ public class SettingPageViewModel : SettingPageModel
     private readonly IStateService _stateService;
     private readonly IShiJianApiClient _apiClient;
     private readonly IClipboardService? _clipboardService;
+    private readonly ICredentialStore? _credentialStore;
 
     /// <summary>与 <c>BrowserOptions</c> 一一对应的浏览器标识（第一项是空串 = 自动推荐）</summary>
     private readonly List<string> _browserReferences = [];
@@ -51,8 +52,10 @@ public class SettingPageViewModel : SettingPageModel
     private bool _isLoadingWebDav;
     private bool _isLoadingMcp;
     private bool _isLoadingWindowTitle;
+    private bool _isLoadingAiReview;
     private CancellationTokenSource? _webDavSaveDebounceCts;
     private CancellationTokenSource? _windowTitleSaveDebounceCts;
+    private CancellationTokenSource? _aiReviewSaveDebounceCts;
     private readonly IToastService _toastService;
     private readonly ConfigModel _config;
     private List<MergeCandidateRow> _allMergeCandidates = [];
@@ -73,7 +76,8 @@ public class SettingPageViewModel : SettingPageModel
         INavigationService navigationService,
         IStateService stateService,
         IShiJianApiClient apiClient,
-        IClipboardService? clipboardService = null)
+        IClipboardService? clipboardService = null,
+        ICredentialStore? credentialStore = null)
     {
         _appConfig = appConfig;
         _toastService = toastService;
@@ -90,6 +94,7 @@ public class SettingPageViewModel : SettingPageModel
         _stateService = stateService;
         _apiClient = apiClient;
         _clipboardService = clipboardService;
+        _credentialStore = credentialStore;
         _config = appConfig.GetConfig();
 
         OpenURL = AsyncRelayCommand.Create<object>(OnOpenURL).DisposeWith(Disposables);
@@ -120,6 +125,8 @@ public class SettingPageViewModel : SettingPageModel
         CopyMcpPromptCommand = AsyncRelayCommand.CreateFromTask(_ => CopyMcpPromptAsync()).DisposeWith(Disposables);
         PreviewWindowTitleCommand = AsyncRelayCommand.CreateFromTask(OnPreviewWindowTitleAsync).DisposeWith(Disposables);
         ClearWindowTitlesCommand = AsyncRelayCommand.CreateFromTask(OnClearWindowTitlesAsync).DisposeWith(Disposables);
+        SaveAiReviewApiKeyCommand = AsyncRelayCommand.Create<object>(_ => OnSaveAiReviewApiKey()).DisposeWith(Disposables);
+        ClearAiReviewApiKeyCommand = AsyncRelayCommand.Create<object>(_ => OnClearAiReviewApiKey()).DisposeWith(Disposables);
 
         appConfig.ConfigChanged += OnConfigChanged;
 
@@ -153,6 +160,12 @@ public class SettingPageViewModel : SettingPageModel
         WhenPropertyChanged(this, x => x.WindowTitleAllowedApps, _ => OnWindowTitleDebouncedTextChangedAsync());
         WhenPropertyChanged(this, x => x.WindowTitleSensitiveKeywords, _ => OnWindowTitleDebouncedTextChangedAsync());
         WhenPropertyChanged(this, x => x.WindowTitleRetentionDaysText, _ => OnWindowTitleDebouncedTextChangedAsync());
+        WhenPropertyChanged(this, x => x.AiReviewEnabled, _ => OnAiReviewImmediateChangedAsync());
+        WhenPropertyChanged(this, x => x.SelectedAiReviewProvider, _ => OnAiReviewImmediateChangedAsync());
+        WhenPropertyChanged(this, x => x.AiReviewEndpoint, _ => OnAiReviewDebouncedTextChangedAsync());
+        WhenPropertyChanged(this, x => x.AiReviewModelName, _ => OnAiReviewDebouncedTextChangedAsync());
+        WhenPropertyChanged(this, x => x.AiReviewAcpCommand, _ => OnAiReviewDebouncedTextChangedAsync());
+        WhenPropertyChanged(this, x => x.AiReviewAcpArgs, _ => OnAiReviewDebouncedTextChangedAsync());
     }
 
     public ICommand DissolveMergeGroupCommand { get; }
@@ -171,6 +184,8 @@ public class SettingPageViewModel : SettingPageModel
     public ICommand CopyMcpPromptCommand { get; }
     public ICommand PreviewWindowTitleCommand { get; }
     public ICommand ClearWindowTitlesCommand { get; }
+    public ICommand SaveAiReviewApiKeyCommand { get; }
+    public ICommand ClearAiReviewApiKeyCommand { get; }
 
     /// <summary>进设置页时恢复分页状态并刷新一次（应用表可能在别的页面里改过）</summary>
     public override async Task OnNavigatedToAsync()
@@ -618,6 +633,17 @@ public class SettingPageViewModel : SettingPageModel
         {
             LoadWindowTitleFromConfig();
         }
+
+        if (e.HasAnyChange(
+            "AiReview.Enabled",
+            "AiReview.Provider",
+            "AiReview.Endpoint",
+            "AiReview.Model",
+            "AiReview.AcpCommand",
+            "AiReview.AcpArgs"))
+        {
+            LoadAiReviewFromConfig();
+        }
     }
 
     private void Initialize()
@@ -651,6 +677,8 @@ public class SettingPageViewModel : SettingPageModel
         LoadMcpFromConfig();
         RefreshWindowTitleRedactionOptions();
         LoadWindowTitleFromConfig();
+        RefreshAiReviewProviderOptions();
+        LoadAiReviewFromConfig();
     }
 
     private static readonly string[] WebDavSyncModes = ["manual", "startup", "hourly", "daily"];
@@ -1304,6 +1332,8 @@ public class SettingPageViewModel : SettingPageModel
         _webDavSaveDebounceCts?.Dispose();
         _windowTitleSaveDebounceCts?.Cancel();
         _windowTitleSaveDebounceCts?.Dispose();
+        _aiReviewSaveDebounceCts?.Cancel();
+        _aiReviewSaveDebounceCts?.Dispose();
         _appConfig.ConfigChanged -= OnConfigChanged;
         base.Dispose();
     }
@@ -1477,6 +1507,152 @@ public class SettingPageViewModel : SettingPageModel
         finally
         {
             WindowTitleBusy = false;
+        }
+    }
+
+    private static readonly string[] AiReviewProviders = ["openai", "acp"];
+
+    private void RefreshAiReviewProviderOptions()
+    {
+        var current = ResolveAiReviewProvider();
+        _isLoadingAiReview = true;
+        try
+        {
+            var options = new List<SelectItemModel>
+            {
+                new() { Id = 0, Name = ResourceStrings.AiReviewProviderOpenAi },
+                new() { Id = 1, Name = ResourceStrings.AiReviewProviderAcp }
+            };
+            AiReviewProviderOptions = options;
+            var idx = Array.FindIndex(AiReviewProviders, p => string.Equals(p, current, StringComparison.OrdinalIgnoreCase));
+            SelectedAiReviewProvider = options[idx < 0 ? 0 : idx];
+        }
+        finally
+        {
+            _isLoadingAiReview = false;
+        }
+    }
+
+    private string ResolveAiReviewProvider()
+    {
+        if (SelectedAiReviewProvider != null &&
+            SelectedAiReviewProvider.Id >= 0 &&
+            SelectedAiReviewProvider.Id < AiReviewProviders.Length)
+        {
+            return AiReviewProviders[SelectedAiReviewProvider.Id];
+        }
+        return string.Equals(_config.AiReview?.Provider, "acp", StringComparison.OrdinalIgnoreCase) ? "acp" : "openai";
+    }
+
+    private void LoadAiReviewFromConfig()
+    {
+        _isLoadingAiReview = true;
+        try
+        {
+            _config.AiReview ??= new AiReviewModel();
+            AiReviewEnabled = _config.AiReview.Enabled;
+            AiReviewEndpoint = string.IsNullOrWhiteSpace(_config.AiReview.Endpoint)
+                ? "https://api.openai.com/v1"
+                : _config.AiReview.Endpoint;
+            AiReviewModelName = string.IsNullOrWhiteSpace(_config.AiReview.Model)
+                ? "gpt-4o-mini"
+                : _config.AiReview.Model;
+            AiReviewAcpCommand = _config.AiReview.AcpCommand ?? string.Empty;
+            AiReviewAcpArgs = _config.AiReview.AcpArgs ?? string.Empty;
+
+            var idx = string.Equals(_config.AiReview.Provider, "acp", StringComparison.OrdinalIgnoreCase) ? 1 : 0;
+            if (AiReviewProviderOptions.Count > idx)
+                SelectedAiReviewProvider = AiReviewProviderOptions[idx];
+
+            HasAiReviewSavedKey = _credentialStore?.HasSecret(Servicers.Instances.OsCredentialStore.AiReviewApiKeyTarget) ?? false;
+        }
+        finally
+        {
+            _isLoadingAiReview = false;
+        }
+    }
+
+    private void ApplyAiReviewFieldsToConfig()
+    {
+        _config.AiReview ??= new AiReviewModel();
+        _config.AiReview.Enabled = AiReviewEnabled;
+        _config.AiReview.Provider = ResolveAiReviewProvider();
+        _config.AiReview.Endpoint = AiReviewEndpoint?.Trim() ?? string.Empty;
+        _config.AiReview.Model = AiReviewModelName?.Trim() ?? string.Empty;
+        _config.AiReview.AcpCommand = AiReviewAcpCommand?.Trim() ?? string.Empty;
+        _config.AiReview.AcpArgs = AiReviewAcpArgs?.Trim() ?? string.Empty;
+    }
+
+    private async Task OnAiReviewImmediateChangedAsync()
+    {
+        if (_isLoadingAiReview) return;
+        ApplyAiReviewFieldsToConfig();
+        try
+        {
+            await _appConfig.SaveAsync();
+        }
+        catch (Exception ex)
+        {
+            Logger.Warn($"保存 AI 整理配置失败：{ex.Message}");
+        }
+    }
+
+    private async Task OnAiReviewDebouncedTextChangedAsync()
+    {
+        if (_isLoadingAiReview) return;
+        ApplyAiReviewFieldsToConfig();
+
+        _aiReviewSaveDebounceCts?.Cancel();
+        _aiReviewSaveDebounceCts?.Dispose();
+        var cts = new CancellationTokenSource();
+        _aiReviewSaveDebounceCts = cts;
+        try
+        {
+            await Task.Delay(450, cts.Token);
+            ApplyAiReviewFieldsToConfig();
+            await _appConfig.SaveAsync();
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (Exception ex)
+        {
+            Logger.Warn($"保存 AI 整理配置失败：{ex.Message}");
+        }
+    }
+
+    private void OnSaveAiReviewApiKey()
+    {
+        if (_credentialStore == null) return;
+        var key = AiReviewApiKeyInput?.Trim() ?? string.Empty;
+        if (string.IsNullOrEmpty(key)) return;
+
+        try
+        {
+            _credentialStore.WriteSecret(Servicers.Instances.OsCredentialStore.AiReviewApiKeyTarget, key);
+            AiReviewApiKeyInput = string.Empty;
+            HasAiReviewSavedKey = true;
+            _toastService.Success(ResourceStrings.AiReviewKeySavedToast);
+        }
+        catch (Exception ex)
+        {
+            _toastService.Error(ex.Message);
+        }
+    }
+
+    private void OnClearAiReviewApiKey()
+    {
+        if (_credentialStore == null) return;
+        try
+        {
+            _credentialStore.DeleteSecret(Servicers.Instances.OsCredentialStore.AiReviewApiKeyTarget);
+            AiReviewApiKeyInput = string.Empty;
+            HasAiReviewSavedKey = false;
+            _toastService.Info(ResourceStrings.AiReviewKeyClearedToast);
+        }
+        catch (Exception ex)
+        {
+            _toastService.Error(ex.Message);
         }
     }
 }

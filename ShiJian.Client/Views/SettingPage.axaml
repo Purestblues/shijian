@@ -794,6 +794,101 @@
                                      FontSize="12" />
                         </StackPanel>
                     </Border>
+
+                    <!-- AI 每日回顾语义整理（可选，默认关闭） -->
+                    <Border Background="{DynamicResource CardBgBrush}"
+                            CornerRadius="{StaticResource RadiusMedium}"
+                            BorderBrush="{DynamicResource CardBorderBrush}"
+                            BorderThickness="1"
+                            Padding="16,14">
+                        <StackPanel Spacing="12">
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                                <StackPanel Grid.Column="0" Spacing="3">
+                                    <TextBlock Text="{DynamicResource AiReviewSettingTitle}"
+                                               FontSize="14" FontWeight="Medium" />
+                                    <TextBlock Text="{DynamicResource AiReviewSettingDesc}"
+                                               FontSize="12"
+                                               TextWrapping="Wrap"
+                                               Foreground="{DynamicResource SubTextBrush}" />
+                                </StackPanel>
+                                <toggle:Toggle Grid.Column="1"
+                                               IsChecked="{Binding AiReviewEnabled, Mode=TwoWay}"
+                                               VerticalAlignment="Center" />
+                            </Grid>
+
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                                <TextBlock Grid.Column="0"
+                                           Text="{DynamicResource AiReviewProviderLabel}"
+                                           FontSize="12"
+                                           Foreground="{DynamicResource SubTextBrush}"
+                                           VerticalAlignment="Center" />
+                                <select:Select Grid.Column="1"
+                                               IsShowIcon="False"
+                                               Options="{Binding AiReviewProviderOptions}"
+                                               SelectedItem="{Binding SelectedAiReviewProvider, Mode=TwoWay}" />
+                            </Grid>
+
+                            <!-- OpenAI 兼容 API 配置 -->
+                            <StackPanel IsVisible="{Binding IsAiReviewOpenAiSelected}" Spacing="10">
+                                <StackPanel Spacing="4">
+                                    <TextBlock Text="{DynamicResource AiReviewEndpointLabel}" FontSize="12"
+                                               Foreground="{DynamicResource SubTextBrush}" />
+                                    <TextBox Text="{Binding AiReviewEndpoint, Mode=TwoWay}" FontSize="12" />
+                                </StackPanel>
+
+                                <StackPanel Spacing="4">
+                                    <TextBlock Text="{DynamicResource AiReviewModelLabel}" FontSize="12"
+                                               Foreground="{DynamicResource SubTextBrush}" />
+                                    <TextBox Text="{Binding AiReviewModelName, Mode=TwoWay}" FontSize="12" />
+                                </StackPanel>
+
+                                <StackPanel Spacing="4">
+                                    <Grid ColumnDefinitions="*,Auto">
+                                        <TextBlock Grid.Column="0" Text="{DynamicResource AiReviewApiKeyLabel}" FontSize="12"
+                                                   Foreground="{DynamicResource SubTextBrush}" />
+                                        <TextBlock Grid.Column="1" Text="{Binding AiReviewKeyStatusText}" FontSize="11"
+                                                   Foreground="{DynamicResource ThemeBrush}" />
+                                    </Grid>
+                                    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                                        <TextBox Grid.Column="0"
+                                                 Text="{Binding AiReviewApiKeyInput, Mode=TwoWay}"
+                                                 PasswordChar="•"
+                                                 Watermark="{DynamicResource AiReviewApiKeyWatermark}"
+                                                 FontSize="12" />
+                                        <Btn:Button Grid.Column="1"
+                                                    Classes="primary"
+                                                    Content="{DynamicResource AiReviewSaveKeyButton}"
+                                                    Height="32" Padding="12,0" FontSize="12"
+                                                    Command="{Binding SaveAiReviewApiKeyCommand}" />
+                                        <Btn:Button Grid.Column="2"
+                                                    Content="{DynamicResource AiReviewClearKeyButton}"
+                                                    Height="32" Padding="12,0" FontSize="12"
+                                                    IsEnabled="{Binding HasAiReviewSavedKey}"
+                                                    Command="{Binding ClearAiReviewApiKeyCommand}" />
+                                    </Grid>
+                                </StackPanel>
+                            </StackPanel>
+
+                            <!-- 本地 ACP / CLI 桥接配置 -->
+                            <StackPanel IsVisible="{Binding IsAiReviewAcpSelected}" Spacing="10">
+                                <StackPanel Spacing="4">
+                                    <TextBlock Text="{DynamicResource AiReviewAcpCommandLabel}" FontSize="12"
+                                               Foreground="{DynamicResource SubTextBrush}" />
+                                    <TextBox Text="{Binding AiReviewAcpCommand, Mode=TwoWay}"
+                                             Watermark="claude / codex / ollama / acp-bridge"
+                                             FontSize="12" />
+                                </StackPanel>
+
+                                <StackPanel Spacing="4">
+                                    <TextBlock Text="{DynamicResource AiReviewAcpArgsLabel}" FontSize="12"
+                                               Foreground="{DynamicResource SubTextBrush}" />
+                                    <TextBox Text="{Binding AiReviewAcpArgs, Mode=TwoWay}"
+                                             Watermark="--print"
+                                             FontSize="12" />
+                                </StackPanel>
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
                 </StackPanel>
             </StackPanel>
         </ScrollViewer>

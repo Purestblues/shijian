@@ -32,12 +32,14 @@ public sealed class ActivityReviewViewModel : ActivityReviewPageModel
     private readonly IStateService _stateService;
     private readonly IAppEventService _appEventService;
     private readonly IToastService _toastService;
+    private readonly IAiReviewService? _aiReviewService;
 
     private IReadOnlyList<CategoryModel> _categories = [];
     private ActivityDayDataModel? _lastDayData;
     private List<WindowTitleSegmentDataModel> _lastTitleSegments = [];
     private long _revision;
     private bool _suppressDateReload;
+    private DateTime _loadedDateForAi = DateTime.MinValue;
 
     public ActivityReviewViewModel(
         IData data,
@@ -46,7 +48,8 @@ public sealed class ActivityReviewViewModel : ActivityReviewPageModel
         INavigationService navigationService,
         IStateService stateService,
         IAppEventService appEventService,
-        IToastService toastService)
+        IToastService toastService,
+        IAiReviewService? aiReviewService = null)
     {
         _dataService = data;
         _categoryService = categories;
@@ -55,6 +58,7 @@ public sealed class ActivityReviewViewModel : ActivityReviewPageModel
         _stateService = stateService;
         _appEventService = appEventService;
         _toastService = toastService;
+        _aiReviewService = aiReviewService;
 
         PreviousDayCommand = AsyncRelayCommand.CreateFromTask<object>(_ => ShiftDayAsync(-1)).DisposeWith(Disposables);
         NextDayCommand = AsyncRelayCommand.CreateFromTask<object>(_ => ShiftDayAsync(1)).DisposeWith(Disposables);
@@ -79,9 +83,15 @@ public sealed class ActivityReviewViewModel : ActivityReviewPageModel
         CloseProofModalCommand = AsyncRelayCommand.Create<object>(_ => IsProofModalOpen = false).DisposeWith(Disposables);
         JumpToEvidenceDateCommand = AsyncRelayCommand.CreateFromTask<object>(OnJumpToEvidenceDateAsync).DisposeWith(Disposables);
 
+        OpenAiPreviewCommand = AsyncRelayCommand.Create<object>(_ => OnOpenAiPreview()).DisposeWith(Disposables);
+        CloseAiPreviewCommand = AsyncRelayCommand.Create<object>(_ => IsAiPreviewOpen = false).DisposeWith(Disposables);
+        SendAiReviewCommand = AsyncRelayCommand.CreateFromTask<object>(_ => SendAiReviewAsync()).DisposeWith(Disposables);
+        DismissAiSummaryCommand = AsyncRelayCommand.Create<object>(_ => AiSummaryText = string.Empty).DisposeWith(Disposables);
+
         WhenPropertyChanged(this, x => x.SelectedDate, _ =>
         {
             if (IsRestoringState || _suppressDateReload) return Task.CompletedTask;
+            AiSummaryText = string.Empty;
             UpdateDateHeaderLabels();
             CancelAndResetLoadToken();
             return LoadAllAsync();
@@ -133,10 +143,15 @@ public sealed class ActivityReviewViewModel : ActivityReviewPageModel
     public ICommand OpenProofModalCommand { get; }
     public ICommand CloseProofModalCommand { get; }
     public ICommand JumpToEvidenceDateCommand { get; }
+    public ICommand OpenAiPreviewCommand { get; }
+    public ICommand CloseAiPreviewCommand { get; }
+    public ICommand SendAiReviewCommand { get; }
+    public ICommand DismissAiSummaryCommand { get; }
 
     public override Task OnNavigatedToAsync()
     {
         TryRestoreState(_navigationService, _stateService);
+        RefreshAiReviewAvailability();
         UpdateDateHeaderLabels();
         return ExecuteAsync(LoadAllCoreAsync, trackLoading: DailyActivityGroups.Count == 0);
     }
@@ -146,6 +161,7 @@ public sealed class ActivityReviewViewModel : ActivityReviewPageModel
         IsEditModalOpen = false;
         IsProofModalOpen = false;
         IsResetConfirmOpen = false;
+        IsAiPreviewOpen = false;
         SaveState(_stateService);
         base.OnNavigatedFrom();
     }
@@ -199,6 +215,7 @@ public sealed class ActivityReviewViewModel : ActivityReviewPageModel
         try
         {
             SelectedDate = normalized;
+            AiSummaryText = string.Empty;
             UpdateDateHeaderLabels();
         }
         finally
@@ -322,7 +339,14 @@ public sealed class ActivityReviewViewModel : ActivityReviewPageModel
             : string.Empty;
 
         DailyActivityGroups = groups;
+        OnPropertyChanged(nameof(CanShowAiTrigger));
         IsAllExpanded = groups.Count > 0 && groups.All(g => g.IsExpanded);
+        RefreshAiReviewAvailability();
+        if (_loadedDateForAi != SelectedDate.Date)
+        {
+            _loadedDateForAi = SelectedDate.Date;
+            AiSummaryText = string.Empty;
+        }
 
         var segmentFormat = string.IsNullOrWhiteSpace(ResourceStrings.ActivityReviewSegmentCount)
             ? "{0} 段"
@@ -632,5 +656,52 @@ public sealed class ActivityReviewViewModel : ActivityReviewPageModel
         if (parameter is not ActivityInsightEvidenceDayModel day) return Task.CompletedTask;
         IsProofModalOpen = false;
         return JumpToDateAsync(day.Date);
+    }
+
+    private void RefreshAiReviewAvailability()
+    {
+        var ai = _appConfig.GetConfig().AiReview;
+        IsAiReviewEnabled = ai?.Enabled == true && _aiReviewService != null;
+    }
+
+    private void OnOpenAiPreview()
+    {
+        var ai = _appConfig.GetConfig().AiReview;
+        if (ai == null || !ai.Enabled || DailyActivityGroups.Count == 0)
+            return;
+
+        AiPreviewProviderLabel = string.Equals(ai.Provider, "acp", StringComparison.OrdinalIgnoreCase)
+            ? $"{ResourceStrings.AiReviewProviderAcp} · {ai.AcpCommand}"
+            : $"{ResourceStrings.AiReviewProviderOpenAi} · {(string.IsNullOrWhiteSpace(ai.Model) ? "gpt-4o-mini" : ai.Model)}";
+        AiPreviewPayload = AiReviewPayloadBuilder.BuildSanitizedPayload(
+            SelectedDate.Date,
+            DailyActivityGroups,
+            ActivityInsights);
+        IsAiPreviewOpen = true;
+    }
+
+    private async Task SendAiReviewAsync()
+    {
+        if (IsAiGenerating || _aiReviewService == null) return;
+        var ai = _appConfig.GetConfig().AiReview;
+        if (ai == null || !ai.Enabled) return;
+
+        IsAiGenerating = true;
+        try
+        {
+            var summary = await _aiReviewService.GenerateSummaryAsync(ai, AiPreviewPayload);
+            AiSummaryText = summary;
+            _loadedDateForAi = SelectedDate.Date;
+            IsAiPreviewOpen = false;
+        }
+        catch (Exception ex)
+        {
+            Logger.Warn($"AI 整理执行失败：{ex.Message}");
+            _toastService.Error(ex.Message);
+        }
+        finally
+        {
+            IsAiGenerating = false;
+        }
     }
 }

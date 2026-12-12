@@ -16,7 +16,8 @@ use serde::{Deserialize, Serialize};
 /// - v7: 添加 WebDav 云同步配置（N15）
 /// - v8: 添加 Mcp 本地 AI 接入配置（默认关闭 + Bearer Token）
 /// - v9: 添加 WindowTitle 窗口标题采集与脱敏配置（默认关闭）
-pub const CURRENT_CONFIG_VERSION: u32 = 9;
+/// - v10: 添加 AiReview 每日回顾可选 AI / ACP 整理配置（默认关闭，不含密钥）
+pub const CURRENT_CONFIG_VERSION: u32 = 10;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
@@ -35,6 +36,8 @@ pub struct ConfigModel {
     pub mcp: McpModel,
     #[serde(rename = "WindowTitle")]
     pub window_title: WindowTitleModel,
+    #[serde(rename = "AiReview")]
+    pub ai_review: AiReviewModel,
 }
 
 impl Default for ConfigModel {
@@ -47,6 +50,7 @@ impl Default for ConfigModel {
             webdav: WebDavModel::default(),
             mcp: McpModel::default(),
             window_title: WindowTitleModel::default(),
+            ai_review: AiReviewModel::default(),
         }
     }
 }
@@ -96,6 +100,19 @@ impl ConfigModel {
         let mode = self.window_title.redaction_mode.trim();
         if mode != "mask" && mode != "drop" {
             return Err("窗口标题脱敏模式仅支持 mask 或 drop".to_string());
+        }
+
+        let ai_provider = self.ai_review.provider.trim();
+        if ai_provider != "openai" && ai_provider != "acp" {
+            return Err("AI 整理模式仅支持 openai 或 acp".to_string());
+        }
+
+        let ai_endpoint = self.ai_review.endpoint.trim();
+        if !ai_endpoint.is_empty()
+            && !ai_endpoint.starts_with("http://")
+            && !ai_endpoint.starts_with("https://")
+        {
+            return Err("AI 接口地址必须以 http:// 或 https:// 开头".to_string());
         }
 
         Ok(())
@@ -302,6 +319,36 @@ impl Default for WindowTitleModel {
     }
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct AiReviewModel {
+    #[serde(rename = "Enabled")]
+    pub enabled: bool,
+    #[serde(rename = "Provider")]
+    pub provider: String,
+    #[serde(rename = "Endpoint")]
+    pub endpoint: String,
+    #[serde(rename = "Model")]
+    pub model: String,
+    #[serde(rename = "AcpCommand")]
+    pub acp_command: String,
+    #[serde(rename = "AcpArgs")]
+    pub acp_args: String,
+}
+
+impl Default for AiReviewModel {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            provider: "openai".to_string(),
+            endpoint: "https://api.openai.com/v1".to_string(),
+            model: "gpt-4o-mini".to_string(),
+            acp_command: String::new(),
+            acp_args: String::new(),
+        }
+    }
+}
+
 impl ConfigModel {
     /// 启用 MCP 但未设置 Token 时自动生成一个本地高熵 Bearer Token
     pub fn ensure_mcp_token(&mut self) {
@@ -364,6 +411,29 @@ fn fill_os_random(buf: &mut [u8]) -> Result<(), ()> {
     use std::io::Read;
     let mut f = std::fs::File::open("/dev/urandom").map_err(|_| ())?;
     f.read_exact(buf).map_err(|_| ())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn ai_review_config_defaults_disabled_and_validates() {
+        let mut cfg = ConfigModel::default();
+        assert!(!cfg.ai_review.enabled);
+        assert_eq!(cfg.ai_review.provider, "openai");
+        assert!(cfg.validate().is_ok());
+
+        cfg.ai_review.provider = "acp".to_string();
+        assert!(cfg.validate().is_ok());
+
+        cfg.ai_review.provider = "invalid".to_string();
+        assert!(cfg.validate().is_err());
+
+        cfg.ai_review.provider = "openai".to_string();
+        cfg.ai_review.endpoint = "ftp://bad.example".to_string();
+        assert!(cfg.validate().is_err());
+    }
 }
 
 

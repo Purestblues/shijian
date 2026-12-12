@@ -65,6 +65,13 @@ public partial class ActivityReviewPageModel : ModelBase
     private string _coverageBannerText = string.Empty;
     private string _emptyTimelineMessage = string.Empty;
 
+    private bool _isAiReviewEnabled;
+    private bool _isAiPreviewOpen;
+    private bool _isAiGenerating;
+    private string _aiPreviewProviderLabel = string.Empty;
+    private string _aiPreviewPayload = string.Empty;
+    private string _aiSummaryText = string.Empty;
+
     [PageState]
     public DateTime SelectedDate
     {
@@ -598,4 +605,80 @@ public partial class ActivityReviewPageModel : ModelBase
             OnPropertyChanged();
         }
     }
+
+    public bool IsAiReviewEnabled
+    {
+        get => _isAiReviewEnabled;
+        set
+        {
+            if (_isAiReviewEnabled == value) return;
+            _isAiReviewEnabled = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(CanShowAiTrigger));
+        }
+    }
+
+    public bool CanShowAiTrigger => IsAiReviewEnabled && HasActivityGroups;
+
+    public bool IsAiPreviewOpen
+    {
+        get => _isAiPreviewOpen;
+        set
+        {
+            _isAiPreviewOpen = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public bool IsAiGenerating
+    {
+        get => _isAiGenerating;
+        set
+        {
+            if (_isAiGenerating == value) return;
+            _isAiGenerating = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(IsNotAiGenerating));
+            OnPropertyChanged(nameof(AiConfirmButtonText));
+        }
+    }
+
+    public bool IsNotAiGenerating => !IsAiGenerating;
+
+    public string AiConfirmButtonText => IsAiGenerating
+        ? ResourceStrings.AiReviewSending
+        : ResourceStrings.AiReviewConfirmSend;
+
+    public string AiPreviewProviderLabel
+    {
+        get => _aiPreviewProviderLabel;
+        set
+        {
+            _aiPreviewProviderLabel = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public string AiPreviewPayload
+    {
+        get => _aiPreviewPayload;
+        set
+        {
+            _aiPreviewPayload = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public string AiSummaryText
+    {
+        get => _aiSummaryText;
+        set
+        {
+            _aiSummaryText = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(HasAiSummary));
+        }
+    }
+
+    public bool HasAiSummary => !string.IsNullOrWhiteSpace(AiSummaryText);
 }

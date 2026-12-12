@@ -113,6 +113,14 @@ public static class ResourceStrings
     public static string ActivityReviewCoverageSummaryOnly => GetStringValue("ActivityReviewCoverageSummaryOnly");
     public static string ActivityReviewCoveragePartialWeb => GetStringValue("ActivityReviewCoveragePartialWeb");
     public static string ActivityReviewGroupWebSubheader => GetStringValue("ActivityReviewGroupWebSubheader");
+    public static string AiReviewProviderOpenAi => GetStringValue("AiReviewProviderOpenAi");
+    public static string AiReviewProviderAcp => GetStringValue("AiReviewProviderAcp");
+    public static string AiReviewApiKeySavedStatus => GetStringValue("AiReviewApiKeySavedStatus");
+    public static string AiReviewApiKeyEmptyStatus => GetStringValue("AiReviewApiKeyEmptyStatus");
+    public static string AiReviewKeySavedToast => GetStringValue("AiReviewKeySavedToast");
+    public static string AiReviewKeyClearedToast => GetStringValue("AiReviewKeyClearedToast");
+    public static string AiReviewConfirmSend => GetStringValue("AiReviewConfirmSend");
+    public static string AiReviewSending => GetStringValue("AiReviewSending");
     public static string ActivityInsightsSectionTitle => GetStringValue("ActivityInsightsSectionTitle");
     public static string ActivityInsightsViewProof => GetStringValue("ActivityInsightsViewProof");
     public static string ActivityInsightsBadgeChange => GetStringValue("ActivityInsightsBadgeChange");
