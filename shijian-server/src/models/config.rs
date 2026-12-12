@@ -17,7 +17,8 @@ use serde::{Deserialize, Serialize};
 /// - v8: 添加 Mcp 本地 AI 接入配置（默认关闭 + Bearer Token）
 /// - v9: 添加 WindowTitle 窗口标题采集与脱敏配置（默认关闭）
 /// - v10: 添加 AiReview 每日回顾可选 AI / ACP 整理配置（默认关闭，不含密钥）
-pub const CURRENT_CONFIG_VERSION: u32 = 10;
+/// - v11: 升级 AiReview 为多引擎配置（API + 标准 ACP）、任务分工、分层数据授权与主动分析调度（不含密钥）
+pub const CURRENT_CONFIG_VERSION: u32 = 11;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
@@ -113,6 +114,31 @@ impl ConfigModel {
             && !ai_endpoint.starts_with("https://")
         {
             return Err("AI 接口地址必须以 http:// 或 https:// 开头".to_string());
+        }
+
+        if self.ai_review.daily_refresh_min_minutes < 5
+            || self.ai_review.daily_refresh_min_minutes > 720
+        {
+            return Err("AI 每日主动刷新间隔必须在 5 到 720 分钟之间".to_string());
+        }
+
+        for engine in &self.ai_review.engines {
+            if engine.id.trim().is_empty() {
+                return Err("AI 引擎配置缺少有效 ID".to_string());
+            }
+            let kind = engine.kind.trim();
+            if kind != "openai" && kind != "acp" {
+                return Err("AI 引擎类型仅支持 openai 或 acp".to_string());
+            }
+            if kind == "openai" {
+                let endpoint = engine.endpoint.trim();
+                if !endpoint.is_empty()
+                    && !endpoint.starts_with("http://")
+                    && !endpoint.starts_with("https://")
+                {
+                    return Err("AI 引擎接口地址必须以 http:// 或 https:// 开头".to_string());
+                }
+            }
         }
 
         Ok(())
@@ -321,6 +347,45 @@ impl Default for WindowTitleModel {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
+pub struct AiEngineProfileModel {
+    #[serde(rename = "Id")]
+    pub id: String,
+    #[serde(rename = "Name")]
+    pub name: String,
+    #[serde(rename = "Kind")]
+    pub kind: String,
+    #[serde(rename = "Enabled")]
+    pub enabled: bool,
+    #[serde(rename = "Endpoint")]
+    pub endpoint: String,
+    #[serde(rename = "Model")]
+    pub model: String,
+    #[serde(rename = "AcpCommand")]
+    pub acp_command: String,
+    #[serde(rename = "AcpArgs")]
+    pub acp_args: String,
+    #[serde(rename = "IsAutoDetected")]
+    pub is_auto_detected: bool,
+}
+
+impl Default for AiEngineProfileModel {
+    fn default() -> Self {
+        Self {
+            id: String::new(),
+            name: String::new(),
+            kind: "openai".to_string(),
+            enabled: true,
+            endpoint: String::new(),
+            model: String::new(),
+            acp_command: String::new(),
+            acp_args: String::new(),
+            is_auto_detected: false,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
 pub struct AiReviewModel {
     #[serde(rename = "Enabled")]
     pub enabled: bool,
@@ -334,6 +399,28 @@ pub struct AiReviewModel {
     pub acp_command: String,
     #[serde(rename = "AcpArgs")]
     pub acp_args: String,
+    #[serde(rename = "Engines")]
+    pub engines: Vec<AiEngineProfileModel>,
+    #[serde(rename = "PrimaryEngineId")]
+    pub primary_engine_id: String,
+    #[serde(rename = "DailyEngineId")]
+    pub daily_engine_id: String,
+    #[serde(rename = "DeepReportEngineId")]
+    pub deep_report_engine_id: String,
+    #[serde(rename = "EnableFallback")]
+    pub enable_fallback: bool,
+    #[serde(rename = "IncludeWindowTitles")]
+    pub include_window_titles: bool,
+    #[serde(rename = "IncludeWebTitles")]
+    pub include_web_titles: bool,
+    #[serde(rename = "SensitiveKeywords")]
+    pub sensitive_keywords: Vec<String>,
+    #[serde(rename = "AutoAnalyzeDaily")]
+    pub auto_analyze_daily: bool,
+    #[serde(rename = "AutoAnalyzeWeekly")]
+    pub auto_analyze_weekly: bool,
+    #[serde(rename = "DailyRefreshMinMinutes")]
+    pub daily_refresh_min_minutes: i32,
 }
 
 impl Default for AiReviewModel {
@@ -345,6 +432,17 @@ impl Default for AiReviewModel {
             model: "gpt-4o-mini".to_string(),
             acp_command: String::new(),
             acp_args: String::new(),
+            engines: Vec::new(),
+            primary_engine_id: String::new(),
+            daily_engine_id: String::new(),
+            deep_report_engine_id: String::new(),
+            enable_fallback: true,
+            include_window_titles: false,
+            include_web_titles: false,
+            sensitive_keywords: Vec::new(),
+            auto_analyze_daily: true,
+            auto_analyze_weekly: true,
+            daily_refresh_min_minutes: 30,
         }
     }
 }
@@ -420,8 +518,16 @@ mod tests {
     #[test]
     fn ai_review_config_defaults_disabled_and_validates() {
         let mut cfg = ConfigModel::default();
+        assert_eq!(cfg.version, 11);
         assert!(!cfg.ai_review.enabled);
         assert_eq!(cfg.ai_review.provider, "openai");
+        assert!(cfg.ai_review.engines.is_empty());
+        assert!(cfg.ai_review.enable_fallback);
+        assert!(!cfg.ai_review.include_window_titles);
+        assert!(!cfg.ai_review.include_web_titles);
+        assert!(cfg.ai_review.auto_analyze_daily);
+        assert!(cfg.ai_review.auto_analyze_weekly);
+        assert_eq!(cfg.ai_review.daily_refresh_min_minutes, 30);
         assert!(cfg.validate().is_ok());
 
         cfg.ai_review.provider = "acp".to_string();
@@ -432,6 +538,46 @@ mod tests {
 
         cfg.ai_review.provider = "openai".to_string();
         cfg.ai_review.endpoint = "ftp://bad.example".to_string();
+        assert!(cfg.validate().is_err());
+    }
+
+    #[test]
+    fn ai_review_v11_multi_engine_config_validates() {
+        let mut cfg = ConfigModel::default();
+        cfg.ai_review.engines.push(AiEngineProfileModel {
+            id: "openai-1".to_string(),
+            name: "DeepSeek".to_string(),
+            kind: "openai".to_string(),
+            enabled: true,
+            endpoint: "https://api.deepseek.com/v1".to_string(),
+            model: "deepseek-chat".to_string(),
+            ..Default::default()
+        });
+        cfg.ai_review.engines.push(AiEngineProfileModel {
+            id: "acp-opencode".to_string(),
+            name: "OpenCode ACP".to_string(),
+            kind: "acp".to_string(),
+            enabled: true,
+            acp_command: "opencode".to_string(),
+            acp_args: "acp".to_string(),
+            is_auto_detected: true,
+            ..Default::default()
+        });
+        assert!(cfg.validate().is_ok());
+
+        cfg.ai_review.daily_refresh_min_minutes = 2;
+        assert!(cfg.validate().is_err());
+        cfg.ai_review.daily_refresh_min_minutes = 30;
+
+        cfg.ai_review.engines[0].kind = "unknown".to_string();
+        assert!(cfg.validate().is_err());
+
+        cfg.ai_review.engines[0].kind = "openai".to_string();
+        cfg.ai_review.engines[0].endpoint = "ws://bad.example".to_string();
+        assert!(cfg.validate().is_err());
+
+        cfg.ai_review.engines[0].endpoint = "https://api.deepseek.com/v1".to_string();
+        cfg.ai_review.engines[0].id = "   ".to_string();
         assert!(cfg.validate().is_err());
     }
 }

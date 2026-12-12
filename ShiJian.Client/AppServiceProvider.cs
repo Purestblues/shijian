@@ -46,6 +46,7 @@ namespace ShiJian.Client;
 [Singleton(typeof(INavigationDataService), Factory = nameof(CreateNavigationDataService))]
 [Singleton(typeof(IToastService), Factory = nameof(CreateToastService))]
 [Singleton(typeof(ICredentialStore), typeof(OsCredentialStore))]
+[Singleton(typeof(IAcpAgentDetector), typeof(AcpAgentDetector))]
 [Singleton(typeof(IAiReviewService), typeof(AiReviewService))]
 [Transient(typeof(UpdateCheckerService))]
 [Transient(typeof(IndexPage))]

@@ -193,6 +193,9 @@ public class ApiAppConfig : IAppConfig
         NormalizeShortcut(config);
         config.WebDav ??= new WebDavModel();
         config.Mcp ??= new McpModel();
+        config.WindowTitle ??= new WindowTitleModel();
+        config.AiReview ??= new AiReviewModel();
+        config.AiReview.EnsureMigrated();
 
         var previousConfig = _config;
         _config = config;
@@ -207,7 +210,9 @@ public class ApiAppConfig : IAppConfig
                 Behavior = new BehaviorModel(),
                 Shortcut = new ShortcutModel(),
                 WebDav = new WebDavModel(),
-                Mcp = new McpModel()
+                Mcp = new McpModel(),
+                WindowTitle = new WindowTitleModel(),
+                AiReview = new AiReviewModel()
             };
             var changes = DetectChanges(emptyConfig, config);
             args = new ConfigChangedEventArgs(emptyConfig, config, changes);
@@ -243,7 +248,9 @@ public class ApiAppConfig : IAppConfig
                 Behavior = new BehaviorModel(),
                 Shortcut = new ShortcutModel(),
                 WebDav = new WebDavModel(),
-                Mcp = new McpModel()
+                Mcp = new McpModel(),
+                WindowTitle = new WindowTitleModel(),
+                AiReview = new AiReviewModel()
             };
         }
 
@@ -372,6 +379,21 @@ public class ApiAppConfig : IAppConfig
             changes.Add("Mcp.Enabled");
         if (oldMcp.Token != nextMcp.Token)
             changes.Add("Mcp.Token");
+
+        var oldAi = old.AiReview ?? new AiReviewModel();
+        var nextAi = next.AiReview ?? new AiReviewModel();
+        if (oldAi.Enabled != nextAi.Enabled)
+            changes.Add("AiReview.Enabled");
+        if (oldAi.PrimaryEngineId != nextAi.PrimaryEngineId)
+            changes.Add("AiReview.PrimaryEngineId");
+        if (oldAi.DailyEngineId != nextAi.DailyEngineId)
+            changes.Add("AiReview.DailyEngineId");
+        if (oldAi.DeepReportEngineId != nextAi.DeepReportEngineId)
+            changes.Add("AiReview.DeepReportEngineId");
+        if (oldAi.AutoAnalyzeDaily != nextAi.AutoAnalyzeDaily)
+            changes.Add("AiReview.AutoAnalyzeDaily");
+        if (oldAi.AutoAnalyzeWeekly != nextAi.AutoAnalyzeWeekly)
+            changes.Add("AiReview.AutoAnalyzeWeekly");
 
         return changes;
     }

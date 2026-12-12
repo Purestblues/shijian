@@ -795,13 +795,15 @@
                         </StackPanel>
                     </Border>
 
-                    <!-- AI 每日回顾语义整理（可选，默认关闭） -->
-                    <Border Background="{DynamicResource CardBgBrush}"
+                    <!-- AI 深度分析引擎（可选） -->
+                    <Border x:Name="AiEngineSectionRoot"
+                            Background="{DynamicResource CardBgBrush}"
                             CornerRadius="{StaticResource RadiusMedium}"
                             BorderBrush="{DynamicResource CardBorderBrush}"
                             BorderThickness="1"
                             Padding="16,14">
-                        <StackPanel Spacing="12">
+                        <StackPanel Spacing="14">
+                            <!-- 总开关与快捷操作 -->
                             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
                                 <StackPanel Grid.Column="0" Spacing="3">
                                     <TextBlock Text="{DynamicResource AiReviewSettingTitle}"
@@ -813,79 +815,258 @@
                                 </StackPanel>
                                 <toggle:Toggle Grid.Column="1"
                                                IsChecked="{Binding AiReviewEnabled, Mode=TwoWay}"
+                                               OnText="{DynamicResource ToggleOn}"
+                                               OffText="{DynamicResource ToggleOff}"
                                                VerticalAlignment="Center" />
                             </Grid>
 
-                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
                                 <TextBlock Grid.Column="0"
-                                           Text="{DynamicResource AiReviewProviderLabel}"
+                                           Text="{Binding AiEngineScanSummary}"
+                                           IsVisible="{Binding HasAiEngineScanSummary}"
                                            FontSize="12"
-                                           Foreground="{DynamicResource SubTextBrush}"
-                                           VerticalAlignment="Center" />
-                                <select:Select Grid.Column="1"
-                                               IsShowIcon="False"
-                                               Options="{Binding AiReviewProviderOptions}"
-                                               SelectedItem="{Binding SelectedAiReviewProvider, Mode=TwoWay}" />
+                                           Foreground="{DynamicResource ThemeBrush}"
+                                           VerticalAlignment="Center"
+                                           TextTrimming="CharacterEllipsis" />
+                                <Btn:Button Grid.Column="1"
+                                            Content="{DynamicResource AiReviewScanAcpButton}"
+                                            Height="30" Padding="12,0" FontSize="12"
+                                            IsEnabled="{Binding !AiDetectingAcp}"
+                                            Command="{Binding ScanAcpAgentsCommand}" />
+                                <Btn:Button Grid.Column="2"
+                                            Classes="primary"
+                                            Content="{DynamicResource AiReviewAddApiButton}"
+                                            Height="30" Padding="12,0" FontSize="12"
+                                            Command="{Binding OpenAddAiEngineCommand}" />
                             </Grid>
 
-                            <!-- OpenAI 兼容 API 配置 -->
-                            <StackPanel IsVisible="{Binding IsAiReviewOpenAiSelected}" Spacing="10">
-                                <StackPanel Spacing="4">
-                                    <TextBlock Text="{DynamicResource AiReviewEndpointLabel}" FontSize="12"
-                                               Foreground="{DynamicResource SubTextBrush}" />
-                                    <TextBox Text="{Binding AiReviewEndpoint, Mode=TwoWay}" FontSize="12" />
-                                </StackPanel>
+                            <!-- 引擎列表 -->
+                            <Border Background="{DynamicResource Surface2Brush}"
+                                    BorderBrush="{DynamicResource DividerSubtleBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="8"
+                                    Padding="12"
+                                    IsVisible="{Binding !HasAiEngines}">
+                                <TextBlock Text="{DynamicResource AiReviewEnginesEmpty}"
+                                           FontSize="12"
+                                           TextWrapping="Wrap"
+                                           Foreground="{DynamicResource SubTextBrush}" />
+                            </Border>
 
-                                <StackPanel Spacing="4">
-                                    <TextBlock Text="{DynamicResource AiReviewModelLabel}" FontSize="12"
-                                               Foreground="{DynamicResource SubTextBrush}" />
-                                    <TextBox Text="{Binding AiReviewModelName, Mode=TwoWay}" FontSize="12" />
-                                </StackPanel>
+                            <ItemsControl ItemsSource="{Binding AiEngines}"
+                                          IsVisible="{Binding HasAiEngines}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="models:AiEngineRowModel">
+                                        <Border Background="{DynamicResource Surface2Brush}"
+                                                BorderBrush="{DynamicResource DividerSubtleBrush}"
+                                                BorderThickness="1"
+                                                CornerRadius="8"
+                                                Padding="12,10"
+                                                Margin="0,0,0,8">
+                                            <StackPanel Spacing="6">
+                                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                                                    <StackPanel Grid.Column="0"
+                                                                Orientation="Horizontal"
+                                                                Spacing="6"
+                                                                VerticalAlignment="Center">
+                                                        <TextBlock Text="{Binding Name}"
+                                                                   FontSize="13"
+                                                                   FontWeight="Medium"
+                                                                   VerticalAlignment="Center" />
+                                                        <Border Background="{DynamicResource Surface3Brush}"
+                                                                CornerRadius="4" Padding="6,1"
+                                                                VerticalAlignment="Center">
+                                                            <TextBlock Text="{Binding KindBadge}"
+                                                                       FontSize="10"
+                                                                       Foreground="{DynamicResource SubTextBrush}" />
+                                                        </Border>
+                                                        <Border Background="{DynamicResource ThemeBrush}"
+                                                                CornerRadius="4" Padding="6,1"
+                                                                IsVisible="{Binding IsPrimary}"
+                                                                VerticalAlignment="Center">
+                                                            <TextBlock Text="{Binding PrimaryBadgeText}"
+                                                                       FontSize="10"
+                                                                       Foreground="{DynamicResource OnBrandBrush}" />
+                                                        </Border>
+                                                        <Border Background="{DynamicResource Surface3Brush}"
+                                                                CornerRadius="4" Padding="6,1"
+                                                                IsVisible="{Binding IsAutoDetected}"
+                                                                VerticalAlignment="Center">
+                                                            <TextBlock Text="{Binding AutoDetectedBadgeText}"
+                                                                       FontSize="10"
+                                                                       Foreground="{DynamicResource SubTextBrush}" />
+                                                        </Border>
+                                                    </StackPanel>
 
-                                <StackPanel Spacing="4">
-                                    <Grid ColumnDefinitions="*,Auto">
-                                        <TextBlock Grid.Column="0" Text="{DynamicResource AiReviewApiKeyLabel}" FontSize="12"
+                                                    <StackPanel Grid.Column="1"
+                                                                Orientation="Horizontal"
+                                                                Spacing="6"
+                                                                VerticalAlignment="Center">
+                                                        <toggle:Toggle IsChecked="{Binding Enabled, Mode=TwoWay}"
+                                                                       OnText="{DynamicResource ToggleOn}"
+                                                                       OffText="{DynamicResource ToggleOff}"
+                                                                       VerticalAlignment="Center" />
+                                                        <Btn:Button Content="{Binding TestButtonText}"
+                                                                    Height="26" Padding="8,0" FontSize="11"
+                                                                    IsEnabled="{Binding !IsTesting}"
+                                                                    Command="{Binding #AiEngineSectionRoot.((model:SettingPageViewModel)DataContext).TestAiEngineRowCommand}"
+                                                                    CommandParameter="{Binding}" />
+                                                        <Btn:Button Content="{DynamicResource AiReviewSetPrimaryButton}"
+                                                                    Height="26" Padding="8,0" FontSize="11"
+                                                                    IsVisible="{Binding !IsPrimary}"
+                                                                    Command="{Binding #AiEngineSectionRoot.((model:SettingPageViewModel)DataContext).SetPrimaryAiEngineCommand}"
+                                                                    CommandParameter="{Binding}" />
+                                                        <Btn:Button Content="{DynamicResource AiReviewEditButton}"
+                                                                    Height="26" Padding="8,0" FontSize="11"
+                                                                    Command="{Binding #AiEngineSectionRoot.((model:SettingPageViewModel)DataContext).OpenEditAiEngineCommand}"
+                                                                    CommandParameter="{Binding}" />
+                                                        <Btn:Button Content="{DynamicResource AiReviewDeleteButton}"
+                                                                    Height="26" Padding="8,0" FontSize="11"
+                                                                    Command="{Binding #AiEngineSectionRoot.((model:SettingPageViewModel)DataContext).DeleteAiEngineCommand}"
+                                                                    CommandParameter="{Binding}" />
+                                                    </StackPanel>
+                                                </Grid>
+
+                                                <TextBlock Text="{Binding Subtitle}"
+                                                           FontSize="11"
+                                                           Foreground="{DynamicResource SubTextBrush}"
+                                                           TextTrimming="CharacterEllipsis" />
+
+                                                <Panel IsVisible="{Binding HasTestStatus}">
+                                                    <TextBlock Text="{Binding TestStatusText}"
+                                                               IsVisible="{Binding !TestStatusIsError}"
+                                                               FontSize="11"
+                                                               Foreground="{DynamicResource ThemeBrush}" />
+                                                    <TextBlock Text="{Binding TestStatusText}"
+                                                               IsVisible="{Binding TestStatusIsError}"
+                                                               FontSize="11"
+                                                               TextWrapping="Wrap"
+                                                               Foreground="{DynamicResource DangerBrush}" />
+                                                </Panel>
+                                            </StackPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+
+                            <Border Height="1" Background="{DynamicResource DividerSubtleBrush}" />
+
+                            <!-- 任务分工与回退 -->
+                            <StackPanel Spacing="10">
+                                <TextBlock Text="{DynamicResource AiReviewRoutingTitle}"
+                                           FontSize="13" FontWeight="Medium" />
+
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                                    <TextBlock Grid.Column="0"
+                                               Text="{DynamicResource AiReviewDailyEngineLabel}"
+                                               FontSize="12"
+                                               Foreground="{DynamicResource SubTextBrush}"
+                                               VerticalAlignment="Center" />
+                                    <select:Select Grid.Column="1"
+                                                   IsShowIcon="False"
+                                                   Options="{Binding AiDailyEngineOptions}"
+                                                   SelectedItem="{Binding SelectedAiDailyEngine, Mode=TwoWay}" />
+                                </Grid>
+
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                                    <TextBlock Grid.Column="0"
+                                               Text="{DynamicResource AiReviewDeepEngineLabel}"
+                                               FontSize="12"
+                                               Foreground="{DynamicResource SubTextBrush}"
+                                               VerticalAlignment="Center" />
+                                    <select:Select Grid.Column="1"
+                                                   IsShowIcon="False"
+                                                   Options="{Binding AiDeepReportEngineOptions}"
+                                                   SelectedItem="{Binding SelectedAiDeepReportEngine, Mode=TwoWay}" />
+                                </Grid>
+
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                                    <TextBlock Grid.Column="0"
+                                               Text="{DynamicResource AiReviewFallbackLabel}"
+                                               FontSize="12"
+                                               Foreground="{DynamicResource SubTextBrush}"
+                                               VerticalAlignment="Center" />
+                                    <toggle:Toggle Grid.Column="1"
+                                                   IsChecked="{Binding AiEnableFallback, Mode=TwoWay}"
+                                                   OnText="{DynamicResource ToggleOn}"
+                                                   OffText="{DynamicResource ToggleOff}" />
+                                </Grid>
+                            </StackPanel>
+
+                            <Border Height="1" Background="{DynamicResource DividerSubtleBrush}" />
+
+                            <!-- 分层数据授权 -->
+                            <StackPanel Spacing="10">
+                                <TextBlock Text="{DynamicResource AiReviewPrivacyTitle}"
+                                           FontSize="13" FontWeight="Medium" />
+
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                                    <StackPanel Grid.Column="0" Spacing="2">
+                                        <TextBlock Text="{DynamicResource AiReviewIncludeWindowTitleLabel}" FontSize="12" />
+                                        <TextBlock Text="{DynamicResource AiReviewIncludeWindowTitleDesc}"
+                                                   FontSize="11" TextWrapping="Wrap"
                                                    Foreground="{DynamicResource SubTextBrush}" />
-                                        <TextBlock Grid.Column="1" Text="{Binding AiReviewKeyStatusText}" FontSize="11"
-                                                   Foreground="{DynamicResource ThemeBrush}" />
-                                    </Grid>
-                                    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
-                                        <TextBox Grid.Column="0"
-                                                 Text="{Binding AiReviewApiKeyInput, Mode=TwoWay}"
-                                                 PasswordChar="•"
-                                                 Watermark="{DynamicResource AiReviewApiKeyWatermark}"
-                                                 FontSize="12" />
-                                        <Btn:Button Grid.Column="1"
-                                                    Classes="primary"
-                                                    Content="{DynamicResource AiReviewSaveKeyButton}"
-                                                    Height="32" Padding="12,0" FontSize="12"
-                                                    Command="{Binding SaveAiReviewApiKeyCommand}" />
-                                        <Btn:Button Grid.Column="2"
-                                                    Content="{DynamicResource AiReviewClearKeyButton}"
-                                                    Height="32" Padding="12,0" FontSize="12"
-                                                    IsEnabled="{Binding HasAiReviewSavedKey}"
-                                                    Command="{Binding ClearAiReviewApiKeyCommand}" />
-                                    </Grid>
+                                    </StackPanel>
+                                    <toggle:Toggle Grid.Column="1"
+                                                   IsChecked="{Binding AiIncludeWindowTitles, Mode=TwoWay}"
+                                                   OnText="{DynamicResource ToggleOn}"
+                                                   OffText="{DynamicResource ToggleOff}"
+                                                   VerticalAlignment="Center" />
+                                </Grid>
+
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                                    <StackPanel Grid.Column="0" Spacing="2">
+                                        <TextBlock Text="{DynamicResource AiReviewIncludeWebTitleLabel}" FontSize="12" />
+                                        <TextBlock Text="{DynamicResource AiReviewIncludeWebTitleDesc}"
+                                                   FontSize="11" TextWrapping="Wrap"
+                                                   Foreground="{DynamicResource SubTextBrush}" />
+                                    </StackPanel>
+                                    <toggle:Toggle Grid.Column="1"
+                                                   IsChecked="{Binding AiIncludeWebTitles, Mode=TwoWay}"
+                                                   OnText="{DynamicResource ToggleOn}"
+                                                   OffText="{DynamicResource ToggleOff}"
+                                                   VerticalAlignment="Center" />
+                                </Grid>
+
+                                <StackPanel Spacing="4">
+                                    <TextBlock Text="{DynamicResource AiReviewSensitiveKeywordsLabel}"
+                                               FontSize="12" Foreground="{DynamicResource SubTextBrush}" />
+                                    <TextBox Text="{Binding AiSensitiveKeywordsText, Mode=TwoWay}"
+                                             Watermark="{DynamicResource AiReviewSensitiveKeywordsWatermark}"
+                                             FontSize="12" />
                                 </StackPanel>
                             </StackPanel>
 
-                            <!-- 本地 ACP / CLI 桥接配置 -->
-                            <StackPanel IsVisible="{Binding IsAiReviewAcpSelected}" Spacing="10">
-                                <StackPanel Spacing="4">
-                                    <TextBlock Text="{DynamicResource AiReviewAcpCommandLabel}" FontSize="12"
-                                               Foreground="{DynamicResource SubTextBrush}" />
-                                    <TextBox Text="{Binding AiReviewAcpCommand, Mode=TwoWay}"
-                                             Watermark="claude / codex / ollama / acp-bridge"
-                                             FontSize="12" />
-                                </StackPanel>
+                            <Border Height="1" Background="{DynamicResource DividerSubtleBrush}" />
 
-                                <StackPanel Spacing="4">
-                                    <TextBlock Text="{DynamicResource AiReviewAcpArgsLabel}" FontSize="12"
-                                               Foreground="{DynamicResource SubTextBrush}" />
-                                    <TextBox Text="{Binding AiReviewAcpArgs, Mode=TwoWay}"
-                                             Watermark="--print"
-                                             FontSize="12" />
-                                </StackPanel>
+                            <!-- 主动分析与刷新 -->
+                            <StackPanel Spacing="10">
+                                <TextBlock Text="{DynamicResource AiReviewScheduleTitle}"
+                                           FontSize="13" FontWeight="Medium" />
+
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                                    <TextBlock Grid.Column="0"
+                                               Text="{DynamicResource AiReviewAutoDailyLabel}"
+                                               FontSize="12"
+                                               Foreground="{DynamicResource SubTextBrush}"
+                                               VerticalAlignment="Center" />
+                                    <toggle:Toggle Grid.Column="1"
+                                                   IsChecked="{Binding AiAutoAnalyzeDaily, Mode=TwoWay}"
+                                                   OnText="{DynamicResource ToggleOn}"
+                                                   OffText="{DynamicResource ToggleOff}" />
+                                </Grid>
+
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                                    <TextBlock Grid.Column="0"
+                                               Text="{DynamicResource AiReviewAutoWeeklyLabel}"
+                                               FontSize="12"
+                                               Foreground="{DynamicResource SubTextBrush}"
+                                               VerticalAlignment="Center" />
+                                    <toggle:Toggle Grid.Column="1"
+                                                   IsChecked="{Binding AiAutoAnalyzeWeekly, Mode=TwoWay}"
+                                                   OnText="{DynamicResource ToggleOn}"
+                                                   OffText="{DynamicResource ToggleOff}" />
+                                </Grid>
                             </StackPanel>
                         </StackPanel>
                     </Border>
@@ -1141,6 +1322,156 @@
                         <Btn:Button Content="{DynamicResource WebDavCloseModal}"
                                     Width="90" Height="32"
                                     Command="{Binding CloseWebDavRemoteModalCommand}" />
+                    </Grid>
+                </Grid>
+            </Border>
+        </base:PageModal>
+
+        <!-- 添加 / 编辑 AI 引擎弹窗 -->
+        <base:PageModal Grid.RowSpan="2"
+                        IsOpen="{Binding AiEngineEditorVisible}"
+                        CloseCommand="{Binding CloseAiEngineEditorCommand}">
+            <Border x:Name="AiEngineEditorModalRoot"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    Margin="24"
+                    Width="540" MaxHeight="600"
+                    Background="{DynamicResource PopupBackgroundBrush}"
+                    BorderBrush="{DynamicResource PopupBorderBrush}"
+                    BorderThickness="1"
+                    CornerRadius="{StaticResource RadiusLarge}"
+                    BoxShadow="{DynamicResource Elevation3}"
+                    Padding="20">
+                <Grid RowDefinitions="Auto,*,Auto">
+                    <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,12">
+                        <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock Text="{DynamicResource AiReviewModalCreateTitle}"
+                                       FontSize="16" FontWeight="SemiBold"
+                                       IsVisible="{Binding IsAiEngineEditorCreate}" />
+                            <TextBlock Text="{DynamicResource AiReviewModalEditTitle}"
+                                       FontSize="16" FontWeight="SemiBold"
+                                       IsVisible="{Binding !IsAiEngineEditorCreate}" />
+                        </StackPanel>
+                        <Button Grid.Column="1" Background="Transparent" BorderThickness="0" Padding="6"
+                                Command="{Binding CloseAiEngineEditorCommand}">
+                            <base:Icon IconType="ChromeClose" FontSize="12" />
+                        </Button>
+                    </Grid>
+
+                    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                        <StackPanel Spacing="12">
+                            <StackPanel Spacing="4">
+                                <TextBlock Text="{DynamicResource AiReviewEngineNameLabel}"
+                                           FontSize="12" Foreground="{DynamicResource SubTextBrush}" />
+                                <TextBox Text="{Binding AiEngineEditorName, Mode=TwoWay}"
+                                         Watermark="{DynamicResource AiReviewEngineNameWatermark}"
+                                         FontSize="12" />
+                            </StackPanel>
+
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                                <TextBlock Grid.Column="0"
+                                           Text="{DynamicResource AiReviewProviderLabel}"
+                                           FontSize="12"
+                                           Foreground="{DynamicResource SubTextBrush}"
+                                           VerticalAlignment="Center" />
+                                <select:Select Grid.Column="1"
+                                               IsShowIcon="False"
+                                               Options="{Binding AiReviewProviderOptions}"
+                                               SelectedItem="{Binding SelectedAiReviewProvider, Mode=TwoWay}" />
+                            </Grid>
+
+                            <!-- OpenAI 兼容 API 字段 -->
+                            <StackPanel IsVisible="{Binding IsAiReviewOpenAiSelected}" Spacing="10">
+                                <StackPanel Spacing="4">
+                                    <TextBlock Text="{DynamicResource AiReviewEndpointLabel}"
+                                               FontSize="12" Foreground="{DynamicResource SubTextBrush}" />
+                                    <TextBox Text="{Binding AiReviewEndpoint, Mode=TwoWay}" FontSize="12" />
+                                </StackPanel>
+
+                                <StackPanel Spacing="4">
+                                    <TextBlock Text="{DynamicResource AiReviewModelLabel}"
+                                               FontSize="12" Foreground="{DynamicResource SubTextBrush}" />
+                                    <TextBox Text="{Binding AiReviewModelName, Mode=TwoWay}" FontSize="12" />
+                                </StackPanel>
+
+                                <StackPanel Spacing="4">
+                                    <Grid ColumnDefinitions="*,Auto">
+                                        <TextBlock Grid.Column="0"
+                                                   Text="{DynamicResource AiReviewApiKeyLabel}"
+                                                   FontSize="12" Foreground="{DynamicResource SubTextBrush}" />
+                                        <TextBlock Grid.Column="1"
+                                                   Text="{Binding AiReviewKeyStatusText}"
+                                                   FontSize="11" Foreground="{DynamicResource ThemeBrush}" />
+                                    </Grid>
+                                    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                                        <TextBox Grid.Column="0"
+                                                 Text="{Binding AiReviewApiKeyInput, Mode=TwoWay}"
+                                                 PasswordChar="•"
+                                                 Watermark="{DynamicResource AiReviewApiKeyWatermark}"
+                                                 FontSize="12" />
+                                        <Btn:Button Grid.Column="1"
+                                                    Content="{DynamicResource AiReviewSaveKeyButton}"
+                                                    Height="32" Padding="10,0" FontSize="12"
+                                                    IsVisible="{Binding !IsAiEngineEditorCreate}"
+                                                    Command="{Binding SaveAiReviewApiKeyCommand}" />
+                                        <Btn:Button Grid.Column="2"
+                                                    Content="{DynamicResource AiReviewClearKeyButton}"
+                                                    Height="32" Padding="10,0" FontSize="12"
+                                                    IsVisible="{Binding !IsAiEngineEditorCreate}"
+                                                    IsEnabled="{Binding HasAiReviewSavedKey}"
+                                                    Command="{Binding ClearAiReviewApiKeyCommand}" />
+                                    </Grid>
+                                </StackPanel>
+                            </StackPanel>
+
+                            <!-- 标准 ACP 字段 -->
+                            <StackPanel IsVisible="{Binding IsAiReviewAcpSelected}" Spacing="10">
+                                <StackPanel Spacing="4">
+                                    <TextBlock Text="{DynamicResource AiReviewAcpCommandLabel}"
+                                               FontSize="12" Foreground="{DynamicResource SubTextBrush}" />
+                                    <TextBox Text="{Binding AiReviewAcpCommand, Mode=TwoWay}"
+                                             Watermark="opencode / gemini / claude-code-acp"
+                                             FontSize="12" />
+                                </StackPanel>
+
+                                <StackPanel Spacing="4">
+                                    <TextBlock Text="{DynamicResource AiReviewAcpArgsLabel}"
+                                               FontSize="12" Foreground="{DynamicResource SubTextBrush}" />
+                                    <TextBox Text="{Binding AiReviewAcpArgs, Mode=TwoWay}"
+                                             Watermark="acp"
+                                             FontSize="12" />
+                                </StackPanel>
+                            </StackPanel>
+
+                            <TextBlock Text="{Binding AiEngineEditorTestResult}"
+                                       IsVisible="{Binding HasAiEngineEditorTestResult}"
+                                       FontSize="12"
+                                       TextWrapping="Wrap"
+                                       Foreground="{DynamicResource ThemeBrush}" />
+
+                            <TextBlock Text="{Binding AiEngineEditorError}"
+                                       IsVisible="{Binding HasAiEngineEditorError}"
+                                       FontSize="12"
+                                       TextWrapping="Wrap"
+                                       Foreground="{DynamicResource DangerBrush}" />
+                        </StackPanel>
+                    </ScrollViewer>
+
+                    <Grid Grid.Row="2" ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="8" Margin="0,14,0,0">
+                        <Btn:Button Grid.Column="0"
+                                    Content="{DynamicResource AiReviewTestButton}"
+                                    Height="32" Padding="12,0"
+                                    IsEnabled="{Binding !AiEngineEditorTesting}"
+                                    Command="{Binding TestAiEngineEditorCommand}" />
+                        <Btn:Button Grid.Column="2"
+                                    Content="{DynamicResource Cancel}"
+                                    Width="86" Height="32"
+                                    Command="{Binding CloseAiEngineEditorCommand}" />
+                        <Btn:Button Grid.Column="3"
+                                    Classes="primary"
+                                    Content="{DynamicResource Save}"
+                                    Width="86" Height="32"
+                                    Command="{Binding SaveAiEngineEditorCommand}" />
                     </Grid>
                 </Grid>
             </Border>

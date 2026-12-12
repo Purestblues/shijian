@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
 using System.Globalization;
 using System.IO;
 using System.Linq;
@@ -45,6 +46,8 @@ public class SettingPageViewModel : SettingPageModel
     private readonly IShiJianApiClient _apiClient;
     private readonly IClipboardService? _clipboardService;
     private readonly ICredentialStore? _credentialStore;
+    private readonly IAcpAgentDetector? _acpAgentDetector;
+    private readonly IAiReviewService? _aiReviewService;
 
     /// <summary>与 <c>BrowserOptions</c> 一一对应的浏览器标识（第一项是空串 = 自动推荐）</summary>
     private readonly List<string> _browserReferences = [];
@@ -60,6 +63,7 @@ public class SettingPageViewModel : SettingPageModel
     private readonly ConfigModel _config;
     private List<MergeCandidateRow> _allMergeCandidates = [];
     private int _editingGroupId;
+    private string _editingAiEngineId = string.Empty;
 
     public SettingPageViewModel(
         IAppConfig appConfig,
@@ -77,7 +81,9 @@ public class SettingPageViewModel : SettingPageModel
         IStateService stateService,
         IShiJianApiClient apiClient,
         IClipboardService? clipboardService = null,
-        ICredentialStore? credentialStore = null)
+        ICredentialStore? credentialStore = null,
+        IAcpAgentDetector? acpAgentDetector = null,
+        IAiReviewService? aiReviewService = null)
     {
         _appConfig = appConfig;
         _toastService = toastService;
@@ -95,6 +101,8 @@ public class SettingPageViewModel : SettingPageModel
         _apiClient = apiClient;
         _clipboardService = clipboardService;
         _credentialStore = credentialStore;
+        _acpAgentDetector = acpAgentDetector;
+        _aiReviewService = aiReviewService;
         _config = appConfig.GetConfig();
 
         OpenURL = AsyncRelayCommand.Create<object>(OnOpenURL).DisposeWith(Disposables);
@@ -127,6 +135,15 @@ public class SettingPageViewModel : SettingPageModel
         ClearWindowTitlesCommand = AsyncRelayCommand.CreateFromTask(OnClearWindowTitlesAsync).DisposeWith(Disposables);
         SaveAiReviewApiKeyCommand = AsyncRelayCommand.Create<object>(_ => OnSaveAiReviewApiKey()).DisposeWith(Disposables);
         ClearAiReviewApiKeyCommand = AsyncRelayCommand.Create<object>(_ => OnClearAiReviewApiKey()).DisposeWith(Disposables);
+        OpenAddAiEngineCommand = AsyncRelayCommand.Create<object>(_ => OnOpenAddAiEngine()).DisposeWith(Disposables);
+        OpenEditAiEngineCommand = AsyncRelayCommand.Create<object>(OnOpenEditAiEngine).DisposeWith(Disposables);
+        SaveAiEngineEditorCommand = AsyncRelayCommand.CreateFromTask(OnSaveAiEngineEditorAsync).DisposeWith(Disposables);
+        CloseAiEngineEditorCommand = AsyncRelayCommand.Create<object>(_ => { AiEngineEditorVisible = false; }).DisposeWith(Disposables);
+        TestAiEngineEditorCommand = AsyncRelayCommand.CreateFromTask(OnTestAiEngineEditorAsync).DisposeWith(Disposables);
+        ScanAcpAgentsCommand = AsyncRelayCommand.CreateFromTask(OnScanAcpAgentsAsync).DisposeWith(Disposables);
+        TestAiEngineRowCommand = AsyncRelayCommand.CreateFromTask<object>(OnTestAiEngineRowAsync).DisposeWith(Disposables);
+        SetPrimaryAiEngineCommand = AsyncRelayCommand.CreateFromTask<object>(OnSetPrimaryAiEngineAsync).DisposeWith(Disposables);
+        DeleteAiEngineCommand = AsyncRelayCommand.CreateFromTask<object>(OnDeleteAiEngineAsync).DisposeWith(Disposables);
 
         appConfig.ConfigChanged += OnConfigChanged;
 
@@ -161,11 +178,14 @@ public class SettingPageViewModel : SettingPageModel
         WhenPropertyChanged(this, x => x.WindowTitleSensitiveKeywords, _ => OnWindowTitleDebouncedTextChangedAsync());
         WhenPropertyChanged(this, x => x.WindowTitleRetentionDaysText, _ => OnWindowTitleDebouncedTextChangedAsync());
         WhenPropertyChanged(this, x => x.AiReviewEnabled, _ => OnAiReviewImmediateChangedAsync());
-        WhenPropertyChanged(this, x => x.SelectedAiReviewProvider, _ => OnAiReviewImmediateChangedAsync());
-        WhenPropertyChanged(this, x => x.AiReviewEndpoint, _ => OnAiReviewDebouncedTextChangedAsync());
-        WhenPropertyChanged(this, x => x.AiReviewModelName, _ => OnAiReviewDebouncedTextChangedAsync());
-        WhenPropertyChanged(this, x => x.AiReviewAcpCommand, _ => OnAiReviewDebouncedTextChangedAsync());
-        WhenPropertyChanged(this, x => x.AiReviewAcpArgs, _ => OnAiReviewDebouncedTextChangedAsync());
+        WhenPropertyChanged(this, x => x.AiEnableFallback, _ => OnAiReviewImmediateChangedAsync());
+        WhenPropertyChanged(this, x => x.AiIncludeWindowTitles, _ => OnAiReviewImmediateChangedAsync());
+        WhenPropertyChanged(this, x => x.AiIncludeWebTitles, _ => OnAiReviewImmediateChangedAsync());
+        WhenPropertyChanged(this, x => x.AiAutoAnalyzeDaily, _ => OnAiReviewImmediateChangedAsync());
+        WhenPropertyChanged(this, x => x.AiAutoAnalyzeWeekly, _ => OnAiReviewImmediateChangedAsync());
+        WhenPropertyChanged(this, x => x.SelectedAiDailyEngine, _ => OnAiReviewImmediateChangedAsync());
+        WhenPropertyChanged(this, x => x.SelectedAiDeepReportEngine, _ => OnAiReviewImmediateChangedAsync());
+        WhenPropertyChanged(this, x => x.AiSensitiveKeywordsText, _ => OnAiReviewDebouncedTextChangedAsync());
     }
 
     public ICommand DissolveMergeGroupCommand { get; }
@@ -186,6 +206,15 @@ public class SettingPageViewModel : SettingPageModel
     public ICommand ClearWindowTitlesCommand { get; }
     public ICommand SaveAiReviewApiKeyCommand { get; }
     public ICommand ClearAiReviewApiKeyCommand { get; }
+    public ICommand OpenAddAiEngineCommand { get; }
+    public ICommand OpenEditAiEngineCommand { get; }
+    public ICommand SaveAiEngineEditorCommand { get; }
+    public ICommand CloseAiEngineEditorCommand { get; }
+    public ICommand TestAiEngineEditorCommand { get; }
+    public ICommand ScanAcpAgentsCommand { get; }
+    public ICommand TestAiEngineRowCommand { get; }
+    public ICommand SetPrimaryAiEngineCommand { get; }
+    public ICommand DeleteAiEngineCommand { get; }
 
     /// <summary>进设置页时恢复分页状态并刷新一次（应用表可能在别的页面里改过）</summary>
     public override async Task OnNavigatedToAsync()
@@ -636,11 +665,11 @@ public class SettingPageViewModel : SettingPageModel
 
         if (e.HasAnyChange(
             "AiReview.Enabled",
-            "AiReview.Provider",
-            "AiReview.Endpoint",
-            "AiReview.Model",
-            "AiReview.AcpCommand",
-            "AiReview.AcpArgs"))
+            "AiReview.PrimaryEngineId",
+            "AiReview.DailyEngineId",
+            "AiReview.DeepReportEngineId",
+            "AiReview.AutoAnalyzeDaily",
+            "AiReview.AutoAnalyzeWeekly"))
         {
             LoadAiReviewFromConfig();
         }
@@ -1515,22 +1544,14 @@ public class SettingPageViewModel : SettingPageModel
     private void RefreshAiReviewProviderOptions()
     {
         var current = ResolveAiReviewProvider();
-        _isLoadingAiReview = true;
-        try
+        var options = new List<SelectItemModel>
         {
-            var options = new List<SelectItemModel>
-            {
-                new() { Id = 0, Name = ResourceStrings.AiReviewProviderOpenAi },
-                new() { Id = 1, Name = ResourceStrings.AiReviewProviderAcp }
-            };
-            AiReviewProviderOptions = options;
-            var idx = Array.FindIndex(AiReviewProviders, p => string.Equals(p, current, StringComparison.OrdinalIgnoreCase));
-            SelectedAiReviewProvider = options[idx < 0 ? 0 : idx];
-        }
-        finally
-        {
-            _isLoadingAiReview = false;
-        }
+            new() { Id = 0, Name = ResourceStrings.AiReviewProviderOpenAi },
+            new() { Id = 1, Name = ResourceStrings.AiReviewProviderAcp }
+        };
+        AiReviewProviderOptions = options;
+        var idx = Array.FindIndex(AiReviewProviders, p => string.Equals(p, current, StringComparison.OrdinalIgnoreCase));
+        SelectedAiReviewProvider = options[idx < 0 ? 0 : idx];
     }
 
     private string ResolveAiReviewProvider()
@@ -1541,7 +1562,7 @@ public class SettingPageViewModel : SettingPageModel
         {
             return AiReviewProviders[SelectedAiReviewProvider.Id];
         }
-        return string.Equals(_config.AiReview?.Provider, "acp", StringComparison.OrdinalIgnoreCase) ? "acp" : "openai";
+        return "openai";
     }
 
     private void LoadAiReviewFromConfig()
@@ -1550,21 +1571,19 @@ public class SettingPageViewModel : SettingPageModel
         try
         {
             _config.AiReview ??= new AiReviewModel();
+            _config.AiReview.EnsureMigrated();
+
             AiReviewEnabled = _config.AiReview.Enabled;
-            AiReviewEndpoint = string.IsNullOrWhiteSpace(_config.AiReview.Endpoint)
-                ? "https://api.openai.com/v1"
-                : _config.AiReview.Endpoint;
-            AiReviewModelName = string.IsNullOrWhiteSpace(_config.AiReview.Model)
-                ? "gpt-4o-mini"
-                : _config.AiReview.Model;
-            AiReviewAcpCommand = _config.AiReview.AcpCommand ?? string.Empty;
-            AiReviewAcpArgs = _config.AiReview.AcpArgs ?? string.Empty;
+            AiEnableFallback = _config.AiReview.EnableFallback;
+            AiIncludeWindowTitles = _config.AiReview.IncludeWindowTitles;
+            AiIncludeWebTitles = _config.AiReview.IncludeWebTitles;
+            AiSensitiveKeywordsText = _config.AiReview.SensitiveKeywords is { Count: > 0 }
+                ? string.Join(", ", _config.AiReview.SensitiveKeywords)
+                : string.Empty;
+            AiAutoAnalyzeDaily = _config.AiReview.AutoAnalyzeDaily;
+            AiAutoAnalyzeWeekly = _config.AiReview.AutoAnalyzeWeekly;
 
-            var idx = string.Equals(_config.AiReview.Provider, "acp", StringComparison.OrdinalIgnoreCase) ? 1 : 0;
-            if (AiReviewProviderOptions.Count > idx)
-                SelectedAiReviewProvider = AiReviewProviderOptions[idx];
-
-            HasAiReviewSavedKey = _credentialStore?.HasSecret(Servicers.Instances.OsCredentialStore.AiReviewApiKeyTarget) ?? false;
+            RebuildAiEngineRowsAndRoutingOptions();
         }
         finally
         {
@@ -1572,15 +1591,108 @@ public class SettingPageViewModel : SettingPageModel
         }
     }
 
+    private void RebuildAiEngineRowsAndRoutingOptions()
+    {
+        var ai = _config.AiReview ??= new AiReviewModel();
+        var existingStatuses = new Dictionary<string, (string Text, bool IsError)>(StringComparer.OrdinalIgnoreCase);
+        foreach (var existing in AiEngines)
+        {
+            if (!string.IsNullOrWhiteSpace(existing.TestStatusText))
+                existingStatuses[existing.Id] = (existing.TestStatusText, existing.TestStatusIsError);
+        }
+
+        var rows = new ObservableCollection<AiEngineRowModel>();
+        var dailyOptions = new List<SelectItemModel>
+        {
+            new() { Id = 0, Name = ResourceStrings.AiReviewFollowPrimary, Data = string.Empty }
+        };
+        var deepOptions = new List<SelectItemModel>
+        {
+            new() { Id = 0, Name = ResourceStrings.AiReviewFollowPrimary, Data = string.Empty }
+        };
+
+        for (var i = 0; i < ai.Engines.Count; i++)
+        {
+            var eng = ai.Engines[i];
+            var isPrimary = string.Equals(ai.PrimaryEngineId, eng.Id, StringComparison.OrdinalIgnoreCase) ||
+                            (string.IsNullOrWhiteSpace(ai.PrimaryEngineId) && i == 0);
+            var isAcp = string.Equals(eng.Kind, "acp", StringComparison.OrdinalIgnoreCase);
+            var subtitle = isAcp
+                ? $"{eng.AcpCommand} {eng.AcpArgs}".Trim()
+                : $"{(string.IsNullOrWhiteSpace(eng.Model) ? "gpt-4o-mini" : eng.Model)} · {eng.Endpoint}".Trim();
+
+            var row = new AiEngineRowModel
+            {
+                Id = eng.Id,
+                Name = string.IsNullOrWhiteSpace(eng.Name) ? eng.Id : eng.Name,
+                Kind = isAcp ? "acp" : "openai",
+                Subtitle = subtitle,
+                Enabled = eng.Enabled,
+                IsPrimary = isPrimary,
+                IsAutoDetected = eng.IsAutoDetected
+            };
+            if (existingStatuses.TryGetValue(eng.Id, out var status))
+            {
+                row.TestStatusText = status.Text;
+                row.TestStatusIsError = status.IsError;
+            }
+
+            row.PropertyChanged += (_, args) =>
+            {
+                if (args.PropertyName == nameof(AiEngineRowModel.Enabled) && !_isLoadingAiReview)
+                {
+                    _ = OnToggleAiEngineRowEnabledAsync(row);
+                }
+            };
+            rows.Add(row);
+
+            var label = $"{row.Name} ({row.KindBadge})";
+            dailyOptions.Add(new SelectItemModel { Id = i + 1, Name = label, Data = eng.Id });
+            deepOptions.Add(new SelectItemModel { Id = i + 1, Name = label, Data = eng.Id });
+        }
+
+        AiEngines = rows;
+        AiDailyEngineOptions = dailyOptions;
+        AiDeepReportEngineOptions = deepOptions;
+
+        SelectedAiDailyEngine = FindOptionByData(dailyOptions, ai.DailyEngineId) ?? dailyOptions[0];
+        SelectedAiDeepReportEngine = FindOptionByData(deepOptions, ai.DeepReportEngineId) ?? deepOptions[0];
+    }
+
+    private static SelectItemModel? FindOptionByData(List<SelectItemModel> options, string? engineId)
+    {
+        if (string.IsNullOrWhiteSpace(engineId)) return options.Count > 0 ? options[0] : null;
+        return options.Find(o => string.Equals(o.Data as string, engineId.Trim(), StringComparison.OrdinalIgnoreCase));
+    }
+
     private void ApplyAiReviewFieldsToConfig()
     {
-        _config.AiReview ??= new AiReviewModel();
-        _config.AiReview.Enabled = AiReviewEnabled;
-        _config.AiReview.Provider = ResolveAiReviewProvider();
-        _config.AiReview.Endpoint = AiReviewEndpoint?.Trim() ?? string.Empty;
-        _config.AiReview.Model = AiReviewModelName?.Trim() ?? string.Empty;
-        _config.AiReview.AcpCommand = AiReviewAcpCommand?.Trim() ?? string.Empty;
-        _config.AiReview.AcpArgs = AiReviewAcpArgs?.Trim() ?? string.Empty;
+        var ai = _config.AiReview ??= new AiReviewModel();
+        ai.Enabled = AiReviewEnabled;
+        ai.EnableFallback = AiEnableFallback;
+        ai.IncludeWindowTitles = AiIncludeWindowTitles;
+        ai.IncludeWebTitles = AiIncludeWebTitles;
+        ai.SensitiveKeywords = ParseCsvTokens(AiSensitiveKeywordsText);
+        ai.AutoAnalyzeDaily = AiAutoAnalyzeDaily;
+        ai.AutoAnalyzeWeekly = AiAutoAnalyzeWeekly;
+        ai.DailyEngineId = (SelectedAiDailyEngine?.Data as string) ?? string.Empty;
+        ai.DeepReportEngineId = (SelectedAiDeepReportEngine?.Data as string) ?? string.Empty;
+    }
+
+    private async Task OnToggleAiEngineRowEnabledAsync(AiEngineRowModel row)
+    {
+        var ai = _config.AiReview ??= new AiReviewModel();
+        var target = ai.Engines.Find(e => string.Equals(e.Id, row.Id, StringComparison.OrdinalIgnoreCase));
+        if (target == null) return;
+        target.Enabled = row.Enabled;
+        try
+        {
+            await _appConfig.SaveAsync();
+        }
+        catch (Exception ex)
+        {
+            Logger.Warn($"保存 AI 引擎启用状态失败：{ex.Message}");
+        }
     }
 
     private async Task OnAiReviewImmediateChangedAsync()
@@ -1621,15 +1733,334 @@ public class SettingPageViewModel : SettingPageModel
         }
     }
 
+    private void OnOpenAddAiEngine()
+    {
+        _editingAiEngineId = string.Empty;
+        IsAiEngineEditorCreate = true;
+        AiEngineEditorName = string.Empty;
+        AiEngineEditorError = string.Empty;
+        AiEngineEditorTestResult = string.Empty;
+        AiReviewEndpoint = "https://api.openai.com/v1";
+        AiReviewModelName = "gpt-4o-mini";
+        AiReviewAcpCommand = string.Empty;
+        AiReviewAcpArgs = string.Empty;
+        AiReviewApiKeyInput = string.Empty;
+        HasAiReviewSavedKey = false;
+        if (AiReviewProviderOptions.Count > 0)
+            SelectedAiReviewProvider = AiReviewProviderOptions[0];
+        AiEngineEditorVisible = true;
+    }
+
+    private void OnOpenEditAiEngine(object? param)
+    {
+        if (param is not AiEngineRowModel row) return;
+        var ai = _config.AiReview ??= new AiReviewModel();
+        var engine = ai.Engines.Find(e => string.Equals(e.Id, row.Id, StringComparison.OrdinalIgnoreCase));
+        if (engine == null) return;
+
+        _editingAiEngineId = engine.Id;
+        IsAiEngineEditorCreate = false;
+        AiEngineEditorName = engine.Name;
+        AiEngineEditorError = string.Empty;
+        AiEngineEditorTestResult = string.Empty;
+        AiReviewEndpoint = string.IsNullOrWhiteSpace(engine.Endpoint) ? "https://api.openai.com/v1" : engine.Endpoint;
+        AiReviewModelName = string.IsNullOrWhiteSpace(engine.Model) ? "gpt-4o-mini" : engine.Model;
+        AiReviewAcpCommand = engine.AcpCommand ?? string.Empty;
+        AiReviewAcpArgs = engine.AcpArgs ?? string.Empty;
+        AiReviewApiKeyInput = string.Empty;
+
+        var isAcp = string.Equals(engine.Kind, "acp", StringComparison.OrdinalIgnoreCase);
+        if (AiReviewProviderOptions.Count > 1)
+            SelectedAiReviewProvider = AiReviewProviderOptions[isAcp ? 1 : 0];
+
+        HasAiReviewSavedKey = !isAcp &&
+                              _credentialStore != null &&
+                              !string.IsNullOrEmpty(Servicers.Instances.OsCredentialStore.ReadEngineSecret(_credentialStore, engine.Id));
+        AiEngineEditorVisible = true;
+    }
+
+    private async Task OnSaveAiEngineEditorAsync()
+    {
+        AiEngineEditorError = string.Empty;
+        var kind = ResolveAiReviewProvider();
+        var name = AiEngineEditorName?.Trim() ?? string.Empty;
+        var endpoint = AiReviewEndpoint?.Trim() ?? string.Empty;
+        var model = AiReviewModelName?.Trim() ?? string.Empty;
+        var acpCmd = AiReviewAcpCommand?.Trim() ?? string.Empty;
+        var acpArgs = AiReviewAcpArgs?.Trim() ?? string.Empty;
+
+        if (kind == "openai")
+        {
+            if (string.IsNullOrWhiteSpace(endpoint) ||
+                (!endpoint.StartsWith("http://", StringComparison.OrdinalIgnoreCase) &&
+                 !endpoint.StartsWith("https://", StringComparison.OrdinalIgnoreCase)))
+            {
+                AiEngineEditorError = "接口地址必须以 http:// 或 https:// 开头。";
+                return;
+            }
+            if (string.IsNullOrWhiteSpace(model))
+                model = "gpt-4o-mini";
+            if (string.IsNullOrWhiteSpace(name))
+                name = model;
+        }
+        else
+        {
+            if (string.IsNullOrWhiteSpace(acpCmd))
+            {
+                AiEngineEditorError = "请填写标准 ACP 代理的可执行命令或路径。";
+                return;
+            }
+            if (string.IsNullOrWhiteSpace(name))
+                name = $"ACP ({Path.GetFileNameWithoutExtension(acpCmd)})";
+        }
+
+        var ai = _config.AiReview ??= new AiReviewModel();
+        AiEngineProfileModel target;
+        if (string.IsNullOrWhiteSpace(_editingAiEngineId))
+        {
+            var newId = $"{kind}-{Guid.NewGuid():N}"[..(kind.Length + 9)];
+            target = new AiEngineProfileModel
+            {
+                Id = newId,
+                Enabled = true
+            };
+            ai.Engines.Add(target);
+            if (string.IsNullOrWhiteSpace(ai.PrimaryEngineId))
+                ai.PrimaryEngineId = newId;
+        }
+        else
+        {
+            target = ai.Engines.Find(e => string.Equals(e.Id, _editingAiEngineId, StringComparison.OrdinalIgnoreCase))
+                     ?? new AiEngineProfileModel { Id = _editingAiEngineId, Enabled = true };
+            if (!ai.Engines.Contains(target))
+                ai.Engines.Add(target);
+        }
+
+        target.Name = name;
+        target.Kind = kind;
+        target.Endpoint = kind == "openai" ? endpoint : string.Empty;
+        target.Model = kind == "openai" ? model : string.Empty;
+        target.AcpCommand = kind == "acp" ? acpCmd : string.Empty;
+        target.AcpArgs = kind == "acp" ? acpArgs : string.Empty;
+
+        var apiKeyInput = AiReviewApiKeyInput?.Trim() ?? string.Empty;
+        if (kind == "openai" && !string.IsNullOrEmpty(apiKeyInput) && _credentialStore != null)
+        {
+            _credentialStore.WriteSecret(Servicers.Instances.OsCredentialStore.GetEngineApiKeyTarget(target.Id), apiKeyInput);
+            AiReviewApiKeyInput = string.Empty;
+            HasAiReviewSavedKey = true;
+        }
+
+        try
+        {
+            await _appConfig.SaveAsync();
+            _isLoadingAiReview = true;
+            try
+            {
+                RebuildAiEngineRowsAndRoutingOptions();
+            }
+            finally
+            {
+                _isLoadingAiReview = false;
+            }
+            AiEngineEditorVisible = false;
+            _toastService.Success("已保存 AI 引擎配置");
+        }
+        catch (Exception ex)
+        {
+            AiEngineEditorError = ex.Message;
+        }
+    }
+
+    private async Task OnTestAiEngineEditorAsync()
+    {
+        if (_aiReviewService == null) return;
+        AiEngineEditorTesting = true;
+        AiEngineEditorError = string.Empty;
+        AiEngineEditorTestResult = string.Empty;
+        try
+        {
+            var kind = ResolveAiReviewProvider();
+            var temp = new AiEngineProfileModel
+            {
+                Id = string.IsNullOrWhiteSpace(_editingAiEngineId) ? "preview-test" : _editingAiEngineId,
+                Name = AiEngineEditorName?.Trim() ?? string.Empty,
+                Kind = kind,
+                Enabled = true,
+                Endpoint = AiReviewEndpoint?.Trim() ?? string.Empty,
+                Model = AiReviewModelName?.Trim() ?? string.Empty,
+                AcpCommand = AiReviewAcpCommand?.Trim() ?? string.Empty,
+                AcpArgs = AiReviewAcpArgs?.Trim() ?? string.Empty
+            };
+            var overrideKey = string.IsNullOrWhiteSpace(AiReviewApiKeyInput) ? null : AiReviewApiKeyInput.Trim();
+            var result = await _aiReviewService.TestEngineAsync(temp, overrideKey);
+            AiEngineEditorTestResult = result.Success
+                ? $"{result.Message} · {result.LatencyMs}ms"
+                : $"连接失败：{result.Message}";
+        }
+        finally
+        {
+            AiEngineEditorTesting = false;
+        }
+    }
+
+    private async Task OnScanAcpAgentsAsync()
+    {
+        if (_acpAgentDetector == null || AiDetectingAcp) return;
+        AiDetectingAcp = true;
+        try
+        {
+            var detected = await Task.Run(() => _acpAgentDetector.DetectInstalledAgents());
+            var ai = _config.AiReview ??= new AiReviewModel();
+            ai.EnsureMigrated();
+
+            var added = 0;
+            foreach (var agent in detected)
+            {
+                var exists = ai.Engines.Exists(e =>
+                    string.Equals(e.Id, agent.Id, StringComparison.OrdinalIgnoreCase) ||
+                    (string.Equals(e.Kind, "acp", StringComparison.OrdinalIgnoreCase) &&
+                     string.Equals(e.AcpCommand, agent.Command, StringComparison.OrdinalIgnoreCase)));
+                if (exists) continue;
+
+                ai.Engines.Add(new AiEngineProfileModel
+                {
+                    Id = agent.Id,
+                    Name = agent.DisplayName,
+                    Kind = "acp",
+                    Enabled = true,
+                    AcpCommand = agent.Command,
+                    AcpArgs = agent.Args,
+                    IsAutoDetected = true
+                });
+                if (string.IsNullOrWhiteSpace(ai.PrimaryEngineId))
+                    ai.PrimaryEngineId = agent.Id;
+                added++;
+            }
+
+            if (added > 0)
+            {
+                await _appConfig.SaveAsync();
+                _isLoadingAiReview = true;
+                try
+                {
+                    RebuildAiEngineRowsAndRoutingOptions();
+                }
+                finally
+                {
+                    _isLoadingAiReview = false;
+                }
+            }
+
+            AiEngineScanSummary = detected.Count == 0
+                ? "未在本机 PATH 或常见目录发现标准 ACP 代理。"
+                : $"发现 {detected.Count} 个标准 ACP 代理，本次新增 {added} 个。";
+        }
+        catch (Exception ex)
+        {
+            _toastService.Error($"扫描 ACP 失败：{ex.Message}");
+        }
+        finally
+        {
+            AiDetectingAcp = false;
+        }
+    }
+
+    private async Task OnTestAiEngineRowAsync(object? param)
+    {
+        if (param is not AiEngineRowModel row || _aiReviewService == null || row.IsTesting) return;
+        var engine = _config.AiReview?.Engines.Find(e => string.Equals(e.Id, row.Id, StringComparison.OrdinalIgnoreCase));
+        if (engine == null) return;
+
+        row.IsTesting = true;
+        row.TestStatusText = string.Empty;
+        row.TestStatusIsError = false;
+        try
+        {
+            var res = await _aiReviewService.TestEngineAsync(engine);
+            row.TestStatusIsError = !res.Success;
+            row.TestStatusText = res.Success
+                ? $"{res.Message} · {res.LatencyMs}ms"
+                : res.Message;
+        }
+        finally
+        {
+            row.IsTesting = false;
+        }
+    }
+
+    private async Task OnSetPrimaryAiEngineAsync(object? param)
+    {
+        if (param is not AiEngineRowModel row) return;
+        var ai = _config.AiReview ??= new AiReviewModel();
+        ai.PrimaryEngineId = row.Id;
+        try
+        {
+            await _appConfig.SaveAsync();
+            _isLoadingAiReview = true;
+            try
+            {
+                RebuildAiEngineRowsAndRoutingOptions();
+            }
+            finally
+            {
+                _isLoadingAiReview = false;
+            }
+        }
+        catch (Exception ex)
+        {
+            _toastService.Error($"设置默认引擎失败：{ex.Message}");
+        }
+    }
+
+    private async Task OnDeleteAiEngineAsync(object? param)
+    {
+        if (param is not AiEngineRowModel row) return;
+        var ai = _config.AiReview ??= new AiReviewModel();
+        ai.Engines.RemoveAll(e => string.Equals(e.Id, row.Id, StringComparison.OrdinalIgnoreCase));
+
+        if (string.Equals(ai.PrimaryEngineId, row.Id, StringComparison.OrdinalIgnoreCase))
+            ai.PrimaryEngineId = ai.Engines.Count > 0 ? ai.Engines[0].Id : string.Empty;
+        if (string.Equals(ai.DailyEngineId, row.Id, StringComparison.OrdinalIgnoreCase))
+            ai.DailyEngineId = string.Empty;
+        if (string.Equals(ai.DeepReportEngineId, row.Id, StringComparison.OrdinalIgnoreCase))
+            ai.DeepReportEngineId = string.Empty;
+
+        _credentialStore?.DeleteSecret(Servicers.Instances.OsCredentialStore.GetEngineApiKeyTarget(row.Id));
+
+        try
+        {
+            await _appConfig.SaveAsync();
+            _isLoadingAiReview = true;
+            try
+            {
+                RebuildAiEngineRowsAndRoutingOptions();
+            }
+            finally
+            {
+                _isLoadingAiReview = false;
+            }
+        }
+        catch (Exception ex)
+        {
+            _toastService.Error($"删除 AI 引擎失败：{ex.Message}");
+        }
+    }
+
     private void OnSaveAiReviewApiKey()
     {
         if (_credentialStore == null) return;
         var key = AiReviewApiKeyInput?.Trim() ?? string.Empty;
         if (string.IsNullOrEmpty(key)) return;
+        if (string.IsNullOrWhiteSpace(_editingAiEngineId))
+        {
+            _toastService.Info("新建引擎时直接点击下方「保存」即可同时存入密钥。");
+            return;
+        }
 
         try
         {
-            _credentialStore.WriteSecret(Servicers.Instances.OsCredentialStore.AiReviewApiKeyTarget, key);
+            _credentialStore.WriteSecret(Servicers.Instances.OsCredentialStore.GetEngineApiKeyTarget(_editingAiEngineId), key);
             AiReviewApiKeyInput = string.Empty;
             HasAiReviewSavedKey = true;
             _toastService.Success(ResourceStrings.AiReviewKeySavedToast);
@@ -1642,10 +2073,12 @@ public class SettingPageViewModel : SettingPageModel
 
     private void OnClearAiReviewApiKey()
     {
-        if (_credentialStore == null) return;
+        if (_credentialStore == null || string.IsNullOrWhiteSpace(_editingAiEngineId)) return;
         try
         {
-            _credentialStore.DeleteSecret(Servicers.Instances.OsCredentialStore.AiReviewApiKeyTarget);
+            _credentialStore.DeleteSecret(Servicers.Instances.OsCredentialStore.GetEngineApiKeyTarget(_editingAiEngineId));
+            if (string.Equals(_editingAiEngineId, "legacy-openai", StringComparison.OrdinalIgnoreCase))
+                _credentialStore.DeleteSecret(Servicers.Instances.OsCredentialStore.AiReviewApiKeyTarget);
             AiReviewApiKeyInput = string.Empty;
             HasAiReviewSavedKey = false;
             _toastService.Info(ResourceStrings.AiReviewKeyClearedToast);

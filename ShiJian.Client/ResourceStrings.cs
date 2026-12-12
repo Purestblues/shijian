@@ -115,6 +115,11 @@ public static class ResourceStrings
     public static string ActivityReviewGroupWebSubheader => GetStringValue("ActivityReviewGroupWebSubheader");
     public static string AiReviewProviderOpenAi => GetStringValue("AiReviewProviderOpenAi");
     public static string AiReviewProviderAcp => GetStringValue("AiReviewProviderAcp");
+    public static string AiReviewFollowPrimary => GetStringValue("AiReviewFollowPrimary");
+    public static string AiReviewPrimaryBadge => GetStringValue("AiReviewPrimaryBadge");
+    public static string AiReviewAutoDetectedBadge => GetStringValue("AiReviewAutoDetectedBadge");
+    public static string AiReviewTestButton => GetStringValue("AiReviewTestButton");
+    public static string AiReviewTestingButton => GetStringValue("AiReviewTestingButton");
     public static string AiReviewApiKeySavedStatus => GetStringValue("AiReviewApiKeySavedStatus");
     public static string AiReviewApiKeyEmptyStatus => GetStringValue("AiReviewApiKeyEmptyStatus");
     public static string AiReviewKeySavedToast => GetStringValue("AiReviewKeySavedToast");

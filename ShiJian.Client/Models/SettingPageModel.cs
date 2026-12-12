@@ -71,6 +71,25 @@ public partial class SettingPageModel : ModelBase
     private string _aiReviewAcpArgs = string.Empty;
     private string _aiReviewApiKeyInput = string.Empty;
     private bool _hasAiReviewSavedKey;
+    private ObservableCollection<AiEngineRowModel> _aiEngines = [];
+    private bool _aiEnableFallback = true;
+    private List<SelectItemModel> _aiDailyEngineOptions = [];
+    private SelectItemModel? _selectedAiDailyEngine;
+    private List<SelectItemModel> _aiDeepReportEngineOptions = [];
+    private SelectItemModel? _selectedAiDeepReportEngine;
+    private bool _aiIncludeWindowTitles;
+    private bool _aiIncludeWebTitles;
+    private string _aiSensitiveKeywordsText = string.Empty;
+    private bool _aiAutoAnalyzeDaily = true;
+    private bool _aiAutoAnalyzeWeekly = true;
+    private bool _aiDetectingAcp;
+    private string _aiEngineScanSummary = string.Empty;
+    private bool _aiEngineEditorVisible;
+    private bool _isAiEngineEditorCreate = true;
+    private string _aiEngineEditorName = string.Empty;
+    private string _aiEngineEditorError = string.Empty;
+    private bool _aiEngineEditorTesting;
+    private string _aiEngineEditorTestResult = string.Empty;
 
     public object? Data
     {
@@ -759,4 +778,304 @@ public partial class SettingPageModel : ModelBase
     public string AiReviewKeyStatusText => HasAiReviewSavedKey
         ? ResourceStrings.AiReviewApiKeySavedStatus
         : ResourceStrings.AiReviewApiKeyEmptyStatus;
+
+    public ObservableCollection<AiEngineRowModel> AiEngines
+    {
+        get => _aiEngines;
+        set
+        {
+            _aiEngines = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(HasAiEngines));
+        }
+    }
+
+    public bool HasAiEngines => _aiEngines.Count > 0;
+
+    public bool AiEnableFallback
+    {
+        get => _aiEnableFallback;
+        set
+        {
+            if (_aiEnableFallback == value) return;
+            _aiEnableFallback = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public List<SelectItemModel> AiDailyEngineOptions
+    {
+        get => _aiDailyEngineOptions;
+        set
+        {
+            _aiDailyEngineOptions = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public SelectItemModel? SelectedAiDailyEngine
+    {
+        get => _selectedAiDailyEngine;
+        set
+        {
+            if (ReferenceEquals(_selectedAiDailyEngine, value)) return;
+            _selectedAiDailyEngine = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public List<SelectItemModel> AiDeepReportEngineOptions
+    {
+        get => _aiDeepReportEngineOptions;
+        set
+        {
+            _aiDeepReportEngineOptions = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public SelectItemModel? SelectedAiDeepReportEngine
+    {
+        get => _selectedAiDeepReportEngine;
+        set
+        {
+            if (ReferenceEquals(_selectedAiDeepReportEngine, value)) return;
+            _selectedAiDeepReportEngine = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public bool AiIncludeWindowTitles
+    {
+        get => _aiIncludeWindowTitles;
+        set
+        {
+            if (_aiIncludeWindowTitles == value) return;
+            _aiIncludeWindowTitles = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public bool AiIncludeWebTitles
+    {
+        get => _aiIncludeWebTitles;
+        set
+        {
+            if (_aiIncludeWebTitles == value) return;
+            _aiIncludeWebTitles = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public string AiSensitiveKeywordsText
+    {
+        get => _aiSensitiveKeywordsText;
+        set
+        {
+            if (_aiSensitiveKeywordsText == value) return;
+            _aiSensitiveKeywordsText = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public bool AiAutoAnalyzeDaily
+    {
+        get => _aiAutoAnalyzeDaily;
+        set
+        {
+            if (_aiAutoAnalyzeDaily == value) return;
+            _aiAutoAnalyzeDaily = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public bool AiAutoAnalyzeWeekly
+    {
+        get => _aiAutoAnalyzeWeekly;
+        set
+        {
+            if (_aiAutoAnalyzeWeekly == value) return;
+            _aiAutoAnalyzeWeekly = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public bool AiDetectingAcp
+    {
+        get => _aiDetectingAcp;
+        set
+        {
+            if (_aiDetectingAcp == value) return;
+            _aiDetectingAcp = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public string AiEngineScanSummary
+    {
+        get => _aiEngineScanSummary;
+        set
+        {
+            if (_aiEngineScanSummary == value) return;
+            _aiEngineScanSummary = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(HasAiEngineScanSummary));
+        }
+    }
+
+    public bool HasAiEngineScanSummary => !string.IsNullOrWhiteSpace(_aiEngineScanSummary);
+
+    public bool AiEngineEditorVisible
+    {
+        get => _aiEngineEditorVisible;
+        set
+        {
+            if (_aiEngineEditorVisible == value) return;
+            _aiEngineEditorVisible = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public bool IsAiEngineEditorCreate
+    {
+        get => _isAiEngineEditorCreate;
+        set
+        {
+            if (_isAiEngineEditorCreate == value) return;
+            _isAiEngineEditorCreate = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public string AiEngineEditorName
+    {
+        get => _aiEngineEditorName;
+        set
+        {
+            if (_aiEngineEditorName == value) return;
+            _aiEngineEditorName = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public string AiEngineEditorError
+    {
+        get => _aiEngineEditorError;
+        set
+        {
+            if (_aiEngineEditorError == value) return;
+            _aiEngineEditorError = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(HasAiEngineEditorError));
+        }
+    }
+
+    public bool HasAiEngineEditorError => !string.IsNullOrWhiteSpace(_aiEngineEditorError);
+
+    public bool AiEngineEditorTesting
+    {
+        get => _aiEngineEditorTesting;
+        set
+        {
+            if (_aiEngineEditorTesting == value) return;
+            _aiEngineEditorTesting = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public string AiEngineEditorTestResult
+    {
+        get => _aiEngineEditorTestResult;
+        set
+        {
+            if (_aiEngineEditorTestResult == value) return;
+            _aiEngineEditorTestResult = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(HasAiEngineEditorTestResult));
+        }
+    }
+
+    public bool HasAiEngineEditorTestResult => !string.IsNullOrWhiteSpace(_aiEngineEditorTestResult);
+}
+
+public class AiEngineRowModel : ModelBase
+{
+    private bool _enabled;
+    private bool _isPrimary;
+    private bool _isTesting;
+    private string _testStatusText = string.Empty;
+    private bool _testStatusIsError;
+
+    public string Id { get; init; } = string.Empty;
+    public string Name { get; init; } = string.Empty;
+    public string Kind { get; init; } = "openai";
+    public string Subtitle { get; init; } = string.Empty;
+    public bool IsAutoDetected { get; init; }
+
+    public string KindBadge => string.Equals(Kind, "acp", StringComparison.OrdinalIgnoreCase) ? "ACP" : "API";
+    public string PrimaryBadgeText => ResourceStrings.AiReviewPrimaryBadge;
+    public string AutoDetectedBadgeText => ResourceStrings.AiReviewAutoDetectedBadge;
+
+    public bool Enabled
+    {
+        get => _enabled;
+        set
+        {
+            if (_enabled == value) return;
+            _enabled = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public bool IsPrimary
+    {
+        get => _isPrimary;
+        set
+        {
+            if (_isPrimary == value) return;
+            _isPrimary = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public bool IsTesting
+    {
+        get => _isTesting;
+        set
+        {
+            if (_isTesting == value) return;
+            _isTesting = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(TestButtonText));
+        }
+    }
+
+    public string TestButtonText => IsTesting
+        ? ResourceStrings.AiReviewTestingButton
+        : ResourceStrings.AiReviewTestButton;
+
+    public string TestStatusText
+    {
+        get => _testStatusText;
+        set
+        {
+            if (_testStatusText == value) return;
+            _testStatusText = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(HasTestStatus));
+        }
+    }
+
+    public bool HasTestStatus => !string.IsNullOrWhiteSpace(_testStatusText);
+
+    public bool TestStatusIsError
+    {
+        get => _testStatusIsError;
+        set
+        {
+            if (_testStatusIsError == value) return;
+            _testStatusIsError = value;
+            OnPropertyChanged();
+        }
+    }
 }

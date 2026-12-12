@@ -11,6 +11,34 @@ public sealed class OsCredentialStore : ICredentialStore
 {
     public const string AiReviewApiKeyTarget = "ShiJian.AiReview.ApiKey";
 
+    public static string GetEngineApiKeyTarget(string engineId)
+    {
+        var normalized = string.IsNullOrWhiteSpace(engineId) ? "default" : engineId.Trim();
+        return $"ShiJian.AiReview.Engine.{normalized}.ApiKey";
+    }
+
+    public static string? ReadEngineSecret(ICredentialStore store, string? engineId)
+    {
+        if (string.IsNullOrWhiteSpace(engineId))
+        {
+            return store.ReadSecret(AiReviewApiKeyTarget);
+        }
+
+        var secret = store.ReadSecret(GetEngineApiKeyTarget(engineId));
+        if (!string.IsNullOrEmpty(secret))
+        {
+            return secret;
+        }
+
+        // 兼容 v10 单引擎迁移过来的 legacy-openai 凭据
+        if (string.Equals(engineId.Trim(), "legacy-openai", StringComparison.OrdinalIgnoreCase))
+        {
+            return store.ReadSecret(AiReviewApiKeyTarget);
+        }
+
+        return null;
+    }
+
     public string? ReadSecret(string targetName)
     {
         if (string.IsNullOrWhiteSpace(targetName)) return null;
