@@ -17,6 +17,8 @@ private struct LegacyMessage: Codable {
     let i: String?
     let desc: String?
     let sid: String?
+    let title: String?
+    let ts: Int64?
 
     init(adapting event: MonitorEvent) {
         let timestamp = Int64(event.timestamp.timeIntervalSince1970)
@@ -31,6 +33,8 @@ private struct LegacyMessage: Codable {
             self.i = event.app?.iconPath
             self.desc = event.app?.displayName
             self.sid = event.sessionId
+            self.title = nil
+            self.ts = nil
 
         case .sessionTick, .sessionEnded:
             self.t = "app"
@@ -41,6 +45,20 @@ private struct LegacyMessage: Codable {
             self.i = event.app?.iconPath
             self.desc = event.app?.displayName
             self.sid = event.sessionId
+            self.title = nil
+            self.ts = nil
+
+        case .windowTitleChanged:
+            self.t = "title"
+            self.p = event.app?.name
+            self.d = nil
+            self.a = nil
+            self.f = nil
+            self.i = nil
+            self.desc = nil
+            self.sid = nil
+            self.title = event.window?.title
+            self.ts = timestamp
 
         case .idleDetected:
             self.t = "sleep"
@@ -51,6 +69,8 @@ private struct LegacyMessage: Codable {
             self.i = nil
             self.desc = nil
             self.sid = nil
+            self.title = nil
+            self.ts = nil
 
         case .activityResumed:
             self.t = "wake"
@@ -61,6 +81,8 @@ private struct LegacyMessage: Codable {
             self.i = nil
             self.desc = nil
             self.sid = nil
+            self.title = nil
+            self.ts = nil
         }
     }
 }

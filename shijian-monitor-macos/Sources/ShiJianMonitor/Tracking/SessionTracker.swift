@@ -75,6 +75,12 @@ actor SessionTracker {
             await suspendSession()
         case .activityResumed:
             await resumeSession()
+        case .windowTitleChanged:
+            if case .tracking = state,
+               let title = event.window?.title,
+               !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                await transport.send(event)
+            }
         default:
             break
         }
@@ -97,6 +103,18 @@ actor SessionTracker {
             sessionId: sessionId
         )
         await transport.send(event)
+
+        if let title = window?.title, !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            let titleEvent = MonitorEvent(
+                kind: .windowTitleChanged,
+                timestamp: now,
+                app: app,
+                duration: nil,
+                window: window,
+                sessionId: sessionId
+            )
+            await transport.send(titleEvent)
+        }
 
         await eventBus.publish(MonitorEvent(
             kind: .sessionStarted,

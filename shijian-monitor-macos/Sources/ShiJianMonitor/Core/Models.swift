@@ -38,6 +38,7 @@ struct MonitorEvent: Codable, Sendable {
         case sessionEnded
         case idleDetected
         case activityResumed
+        case windowTitleChanged
     }
 }
 

@@ -16,6 +16,8 @@ actor AppObserver {
     private let sleepWatch: Bool
     private var frontmostApp: NSRunningApplication?
     private var observation: Any?
+    private var titlePollTask: Task<Void, Never>?
+    private var titleThrottle = WindowTitleThrottle()
     private var lastEmittedApp: AppInfo?
     private var lastEmittedPID: pid_t?
 
@@ -48,9 +50,19 @@ actor AppObserver {
                 await handle(application: app)
             }
         }
+
+        titlePollTask?.cancel()
+        titlePollTask = Task { [weak self] in
+            while !Task.isCancelled, let self = self {
+                try? await Task.sleep(nanoseconds: 2_000_000_000)
+                await self.pollFrontmostWindowTitle()
+            }
+        }
     }
 
     func stop() {
+        titlePollTask?.cancel()
+        titlePollTask = nil
         if let observation {
             NSWorkspace.shared.notificationCenter.removeObserver(observation)
             self.observation = nil
@@ -66,6 +78,7 @@ actor AppObserver {
             bundleIdentifier: application.bundleIdentifier,
             sleepWatch: sleepWatch
         ) {
+            titleThrottle.reset()
             Logger.debug("App ignored (system): \(application.localizedName ?? "Unknown") [\(application.bundleIdentifier ?? "no-bundle-id")]")
             let idle = MonitorEvent(
                 kind: .idleDetected,
@@ -96,8 +109,9 @@ actor AppObserver {
             displayName: displayName
         )
 
+        let initialTitle = WindowTitleReader.focusedWindowTitle(for: application.processIdentifier) ?? ""
         let windowInfo = WindowInfo(
-            title: "",
+            title: initialTitle,
             windowClass: ""
         )
 
@@ -105,6 +119,9 @@ actor AppObserver {
 
         lastEmittedApp = appInfo
         lastEmittedPID = application.processIdentifier
+        if !initialTitle.isEmpty {
+            _ = titleThrottle.shouldEmit(process: appInfo.name, title: initialTitle, now: Date())
+        }
 
         let event = MonitorEvent(
             kind: .foregroundChanged,
@@ -132,6 +149,37 @@ actor AppObserver {
             iconPath: nil,
             displayName: display
         )
+    }
+
+    private func pollFrontmostWindowTitle() async {
+        guard WindowTitleReader.isAccessibilityTrusted(),
+              let appInfo = lastEmittedApp,
+              let pid = lastEmittedPID,
+              let front = NSWorkspace.shared.frontmostApplication,
+              front.processIdentifier == pid,
+              !isExcluded(front)
+        else {
+            return
+        }
+
+        guard let title = WindowTitleReader.focusedWindowTitle(for: pid) else {
+            return
+        }
+
+        let now = Date()
+        guard titleThrottle.shouldEmit(process: appInfo.name, title: title, now: now) else {
+            return
+        }
+
+        let event = MonitorEvent(
+            kind: .windowTitleChanged,
+            timestamp: now,
+            app: appInfo,
+            duration: nil,
+            window: WindowInfo(title: title, windowClass: ""),
+            sessionId: nil
+        )
+        await eventBus.publish(event)
     }
 
     private func isExcluded(_ application: NSRunningApplication) -> Bool {
