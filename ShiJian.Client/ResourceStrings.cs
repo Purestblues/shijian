@@ -127,6 +127,9 @@ public static class ResourceStrings
     public static string ActivityEditMergeDesc => GetStringValue("ActivityEditMergeDesc");
     public static string ActivityEditConfirmMerge => GetStringValue("ActivityEditConfirmMerge");
     public static string ActivityEditRestoreAuto => GetStringValue("ActivityEditRestoreAuto");
+    public static string ActivityEditResetDayModalTitle => GetStringValue("ActivityEditResetDayModalTitle");
+    public static string ActivityEditResetDayModalDesc => GetStringValue("ActivityEditResetDayModalDesc");
+    public static string ActivityEditResetDayConfirm => GetStringValue("ActivityEditResetDayConfirm");
     public static string Refresh => GetStringValue("Refresh");
     public static string Weekly => GetStringValue("Weekly");
     public static string Monthly => GetStringValue("Monthly");

@@ -53,6 +53,8 @@ public partial class ActivityReviewPageModel : ModelBase
 
     private bool _isProofModalOpen;
     private ActivityInsightCardModel? _proofCard;
+    private bool _isResetConfirmOpen;
+    private string _resetConfirmDescription = string.Empty;
 
     [PageState]
     public DateTime SelectedDate
@@ -484,6 +486,26 @@ public partial class ActivityReviewPageModel : ModelBase
         set
         {
             _proofCard = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public bool IsResetConfirmOpen
+    {
+        get => _isResetConfirmOpen;
+        set
+        {
+            _isResetConfirmOpen = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public string ResetConfirmDescription
+    {
+        get => _resetConfirmDescription;
+        set
+        {
+            _resetConfirmDescription = value;
             OnPropertyChanged();
         }
     }

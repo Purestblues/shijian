@@ -27,7 +27,9 @@ public static class DailyActivityBuilder
         "#B48EAD", // Aurora Violet
         "#D08770", // Aurora Orange
         "#5E81AC", // Frost Slate
-        "#EBCB8B"  // Aurora Sun
+        "#EBCB8B", // Aurora Sun
+        "#A3BE8C", // Aurora Green
+        "#88C0D0"  // Frost Cyan
     ];
 
     public static string ResolveCategoryColorHex(int categoryId, string? categoryName)
@@ -71,7 +73,8 @@ public static class DailyActivityBuilder
     public static DailyActivityBuildResult BuildWithEdits(
         IReadOnlyList<AppSessionModel> sessions,
         IReadOnlyList<ActivityEditGroupDataModel>? edits,
-        IReadOnlyList<WindowTitleSegmentDataModel>? titleSegments = null)
+        IReadOnlyList<WindowTitleSegmentDataModel>? titleSegments = null,
+        IReadOnlyDictionary<int, string>? categoryColorLookup = null)
     {
         var ordered = sessions
             .Where(session => session.Duration > 0 && session.EndTime > session.StartTime)
@@ -79,10 +82,12 @@ public static class DailyActivityBuilder
             .ThenBy(session => session.ID)
             .ToList();
 
+        var effectiveColorLookup = MergeCategoryColorLookups(ordered, categoryColorLookup);
+
         if (edits == null || edits.Count == 0)
         {
             var autoGroups = BuildAutomaticGroups(ordered, titleSegments);
-            FinalizeIndices(autoGroups);
+            FinalizeIndices(autoGroups, effectiveColorLookup);
             return new DailyActivityBuildResult
             {
                 Groups = autoGroups,
@@ -139,7 +144,7 @@ public static class DailyActivityBuilder
             groups.AddRange(BuildAutomaticGroups(remaining, titleSegments));
 
         groups.Sort((a, b) => a.StartTime.CompareTo(b.StartTime));
-        FinalizeIndices(groups);
+        FinalizeIndices(groups, effectiveColorLookup);
 
         return new DailyActivityBuildResult
         {
@@ -192,7 +197,7 @@ public static class DailyActivityBuilder
                     Name = g.Key,
                     Seconds = secs,
                     DurationText = InsightBuilder.FormatDuration(secs),
-                    ColorHex = ResolveCategoryColorHex(first.CategoryId, g.Key)
+                    ColorHex = first.AccentColorHex
                 };
             })
             .OrderByDescending(s => s.Seconds)
@@ -614,8 +619,12 @@ public static class DailyActivityBuilder
         };
     }
 
-    private static void FinalizeIndices(List<DailyActivityGroupModel> groups)
+    private static void FinalizeIndices(
+        List<DailyActivityGroupModel> groups,
+        IReadOnlyDictionary<int, string>? categoryColorLookup = null)
     {
+        AssignDistinctCategoryColors(groups, categoryColorLookup);
+
         for (var i = 0; i < groups.Count; i++)
         {
             var group = groups[i];
@@ -650,6 +659,148 @@ public static class DailyActivityBuilder
                 group.Children[c].ChildIndex = c;
             }
         }
+    }
+
+    private static IReadOnlyDictionary<int, string>? MergeCategoryColorLookups(
+        IReadOnlyList<AppSessionModel> sessions,
+        IReadOnlyDictionary<int, string>? externalLookup)
+    {
+        Dictionary<int, string>? merged = externalLookup != null && externalLookup.Count > 0
+            ? new Dictionary<int, string>(externalLookup)
+            : null;
+
+        foreach (var session in sessions)
+        {
+            var cat = session.AppModel?.Category;
+            if (cat == null || cat.ID <= 0 || string.IsNullOrWhiteSpace(cat.Color))
+                continue;
+            merged ??= new Dictionary<int, string>();
+            merged.TryAdd(cat.ID, cat.Color);
+        }
+
+        return merged;
+    }
+
+    private static void AssignDistinctCategoryColors(
+        List<DailyActivityGroupModel> groups,
+        IReadOnlyDictionary<int, string>? categoryColorLookup)
+    {
+        if (groups.Count == 0) return;
+
+        var categoryTotals = groups
+            .Where(g => g.CategoryId > 0)
+            .GroupBy(g => g.CategoryId)
+            .Select(g => new
+            {
+                CategoryId = g.Key,
+                Name = g.First().CategoryName,
+                Seconds = g.Sum(x => x.ActiveSeconds)
+            })
+            .OrderByDescending(x => x.Seconds)
+            .ThenBy(x => x.CategoryId)
+            .ToList();
+
+        var assigned = new Dictionary<int, string>();
+        var usedColors = new List<string>();
+
+        foreach (var entry in categoryTotals)
+        {
+            string? picked = null;
+
+            if (categoryColorLookup != null &&
+                categoryColorLookup.TryGetValue(entry.CategoryId, out var customRaw) &&
+                TryNormalizeHexColor(customRaw, out var customHex) &&
+                IsColorDistinctFrom(customHex, usedColors))
+            {
+                picked = customHex;
+            }
+
+            if (picked == null)
+            {
+                var preferred = ResolveCategoryColorHex(entry.CategoryId, entry.Name);
+                if (IsColorDistinctFrom(preferred, usedColors))
+                {
+                    picked = preferred;
+                }
+                else
+                {
+                    foreach (var candidate in NordCategoryPalette)
+                    {
+                        if (IsColorDistinctFrom(candidate, usedColors))
+                        {
+                            picked = candidate;
+                            break;
+                        }
+                    }
+
+                    picked ??= NordCategoryPalette.FirstOrDefault(c =>
+                        !usedColors.Contains(c, StringComparer.OrdinalIgnoreCase)) ?? preferred;
+                }
+            }
+
+            usedColors.Add(picked);
+            assigned[entry.CategoryId] = picked;
+        }
+
+        foreach (var group in groups)
+        {
+            if (group.CategoryId <= 0)
+                group.AccentColorHex = "#8C97AB";
+            else if (assigned.TryGetValue(group.CategoryId, out var hex))
+                group.AccentColorHex = hex;
+        }
+    }
+
+    private static bool IsColorDistinctFrom(string candidateHex, IReadOnlyCollection<string> usedColors)
+    {
+        if (usedColors.Count == 0) return true;
+        if (!TryParseRgb(candidateHex, out var c)) return true;
+
+        const int minSquaredDistance = 5500;
+        foreach (var existing in usedColors)
+        {
+            if (string.Equals(candidateHex, existing, StringComparison.OrdinalIgnoreCase))
+                return false;
+            if (!TryParseRgb(existing, out var u)) continue;
+
+            var dr = c.R - u.R;
+            var dg = c.G - u.G;
+            var db = c.B - u.B;
+            if (dr * dr + dg * dg + db * db < minSquaredDistance)
+                return false;
+        }
+
+        return true;
+    }
+
+    private static bool TryParseRgb(string hex, out (int R, int G, int B) rgb)
+    {
+        rgb = default;
+        if (!TryNormalizeHexColor(hex, out var norm)) return false;
+        var offset = norm.Length == 9 ? 3 : 1;
+        rgb = (
+            Convert.ToInt32(norm.Substring(offset, 2), 16),
+            Convert.ToInt32(norm.Substring(offset + 2, 2), 16),
+            Convert.ToInt32(norm.Substring(offset + 4, 2), 16));
+        return true;
+    }
+
+    private static bool TryNormalizeHexColor(string? raw, out string normalized)
+    {
+        normalized = string.Empty;
+        if (string.IsNullOrWhiteSpace(raw)) return false;
+        var s = raw.Trim();
+        if (!s.StartsWith('#')) s = "#" + s;
+        if (s.Length is 7 or 9)
+        {
+            for (var i = 1; i < s.Length; i++)
+            {
+                if (!Uri.IsHexDigit(s[i])) return false;
+            }
+            normalized = s.ToUpperInvariant();
+            return true;
+        }
+        return false;
     }
 
     private static List<DailyActivityAppModel> BuildApplications(

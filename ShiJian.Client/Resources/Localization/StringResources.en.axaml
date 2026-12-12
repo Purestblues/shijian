@@ -125,6 +125,9 @@
     <system:String x:Key="ActivityEditMergeDesc">Keeps the first segment's name, category, and merges both notes. Undoable anytime.</system:String>
     <system:String x:Key="ActivityEditConfirmMerge">Confirm merge</system:String>
     <system:String x:Key="ActivityEditRestoreAuto">Restore auto</system:String>
+    <system:String x:Key="ActivityEditResetDayModalTitle">Reset full day to automatic?</system:String>
+    <system:String x:Key="ActivityEditResetDayModalDesc">Resets names, categories, notes, and segment boundaries for {0}. Other days are not affected.</system:String>
+    <system:String x:Key="ActivityEditResetDayConfirm">Reset day</system:String>
 
 
     <system:String x:Key="SideOverview">Overview</system:String>

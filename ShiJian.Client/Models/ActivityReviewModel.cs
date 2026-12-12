@@ -44,7 +44,7 @@ public sealed class DailyActivityGroupModel : UINotifyPropertyChanged
     public required int SessionCount { get; init; }
     public required string ActivityCountText { get; init; }
     public required string TopToolsText { get; init; }
-    public required string AccentColorHex { get; init; }
+    public required string AccentColorHex { get; set; }
     public string GapBeforeText { get; set; } = string.Empty;
     public bool HasGapBefore => !string.IsNullOrWhiteSpace(GapBeforeText);
     public bool IsFirstGroup { get; set; }
@@ -184,7 +184,7 @@ public sealed class ActivityInsightCardModel : UINotifyPropertyChanged
     public required string Id { get; init; }
     public required string Kind { get; init; }
     public required string BadgeLabel { get; init; }
-    public required string AccentColorHex { get; init; }
+    public required string AccentColorHex { get; set; }
     public required string Title { get; init; }
     public required string Summary { get; init; }
     public required string DetailText { get; init; }
@@ -222,5 +222,5 @@ public sealed class ActivityInsightEvidenceDayModel
     public required string SessionCountLabel { get; init; }
     public required string JumpHint { get; init; }
     public required double MeterRatio { get; init; }
-    public required string AccentColorHex { get; init; }
+    public required string AccentColorHex { get; set; }
 }

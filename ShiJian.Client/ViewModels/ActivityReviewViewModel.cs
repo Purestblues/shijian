@@ -70,6 +70,9 @@ public sealed class ActivityReviewViewModel : ActivityReviewPageModel
         CloseEditModalCommand = AsyncRelayCommand.Create<object>(_ => IsEditModalOpen = false).DisposeWith(Disposables);
 
         UndoActivityEditCommand = AsyncRelayCommand.CreateFromTask<object>(_ => UndoActivityEditAsync()).DisposeWith(Disposables);
+        OpenResetConfirmCommand = AsyncRelayCommand.Create<object>(OnOpenResetConfirm).DisposeWith(Disposables);
+        CloseResetConfirmCommand = AsyncRelayCommand.Create<object>(_ => IsResetConfirmOpen = false).DisposeWith(Disposables);
+        ConfirmResetDayCommand = AsyncRelayCommand.CreateFromTask<object>(_ => ConfirmResetDayAsync()).DisposeWith(Disposables);
         ResetActivityEditsCommand = AsyncRelayCommand.CreateFromTask<object>(_ => ResetActivityEditsAsync()).DisposeWith(Disposables);
 
         OpenProofModalCommand = AsyncRelayCommand.Create<object>(OnOpenProofModal).DisposeWith(Disposables);
@@ -117,6 +120,9 @@ public sealed class ActivityReviewViewModel : ActivityReviewPageModel
     public ICommand RestoreGroupCommand { get; }
     public ICommand CloseEditModalCommand { get; }
     public ICommand UndoActivityEditCommand { get; }
+    public ICommand OpenResetConfirmCommand { get; }
+    public ICommand CloseResetConfirmCommand { get; }
+    public ICommand ConfirmResetDayCommand { get; }
     public ICommand ResetActivityEditsCommand { get; }
     public ICommand OpenProofModalCommand { get; }
     public ICommand CloseProofModalCommand { get; }
@@ -133,6 +139,7 @@ public sealed class ActivityReviewViewModel : ActivityReviewPageModel
     {
         IsEditModalOpen = false;
         IsProofModalOpen = false;
+        IsResetConfirmOpen = false;
         SaveState(_stateService);
         base.OnNavigatedFrom();
     }
@@ -283,7 +290,16 @@ public sealed class ActivityReviewViewModel : ActivityReviewPageModel
             .Select(g => g.SourceKeys[0])
             .ToHashSet(StringComparer.Ordinal);
 
-        var buildResult = DailyActivityBuilder.BuildWithEdits(day.AppSessions, day.Edits, titleSegments);
+        var categoryColors = _categories
+            .Where(c => c.ID > 0 && !string.IsNullOrWhiteSpace(c.Color))
+            .GroupBy(c => c.ID)
+            .ToDictionary(g => g.Key, g => g.First().Color!);
+
+        var buildResult = DailyActivityBuilder.BuildWithEdits(
+            day.AppSessions,
+            day.Edits,
+            titleSegments,
+            categoryColors);
         var groups = buildResult.Groups;
         foreach (var group in groups)
         {
@@ -460,7 +476,26 @@ public sealed class ActivityReviewViewModel : ActivityReviewPageModel
     private Task UndoActivityEditAsync() =>
         ExecuteEditMutationAsync(ct => _dataService.UndoActivityEditsAsync(SelectedDate.Date, _revision, ct));
 
-    private Task ResetActivityEditsAsync() =>
+    private void OnOpenResetConfirm(object parameter)
+    {
+        var dayLabel = SelectedDate.Date == DateTime.Today
+            ? (string.IsNullOrWhiteSpace(ResourceStrings.Today) ? "今天" : ResourceStrings.Today)
+            : SelectedDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        var descFormat = string.IsNullOrWhiteSpace(ResourceStrings.ActivityEditResetDayModalDesc)
+            ? "将恢复 {0} 的名称、分类、备注和活动分段，其他日期不受影响。"
+            : ResourceStrings.ActivityEditResetDayModalDesc;
+        ResetConfirmDescription = string.Format(CultureInfo.CurrentCulture, descFormat, dayLabel);
+        IsResetConfirmOpen = true;
+    }
+
+    private async Task ConfirmResetDayAsync()
+    {
+        var ok = await ResetActivityEditsAsync();
+        if (ok)
+            IsResetConfirmOpen = false;
+    }
+
+    private Task<bool> ResetActivityEditsAsync() =>
         ExecuteEditMutationAsync(ct => _dataService.ResetActivityEditsAsync(SelectedDate.Date, _revision, ct));
 
     private async Task<bool> ExecuteEditMutationAsync(

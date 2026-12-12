@@ -130,7 +130,8 @@
                     </StackPanel>
 
                     <!-- Nord 极简山峦风景插画 -->
-                    <Border Grid.Column="1"
+                    <Border x:Name="HeroIllustrationBorder"
+                            Grid.Column="1"
                             Width="280" Height="118"
                             CornerRadius="10"
                             Background="{DynamicResource Surface3Brush}"
@@ -192,11 +193,11 @@
             </StackPanel>
         </Border>
 
-        <!-- ═══ 主体双栏：左时间线 + 网页 / 右近期观察 ═══ -->
-        <Grid ColumnDefinitions="*,20,330">
+        <!-- ═══ 主体双栏（宽屏左右两栏 / 窄屏上下折叠）：时间线 + 网页 / 近期观察 ═══ -->
+        <Grid x:Name="MainColumnsGrid" ColumnDefinitions="*,20,330" RowDefinitions="Auto,Auto">
 
             <!-- ═══ 左栏：活动时间线 + 网页浏览 ═══ -->
-            <StackPanel Grid.Column="0" Spacing="16">
+            <StackPanel x:Name="TimelineColumnPanel" Grid.Column="0" Grid.Row="0" Spacing="16">
 
                 <!-- 活动时间线卡片 -->
                 <Border Classes="card" Padding="20,18">
@@ -241,7 +242,7 @@
                                 <Button Classes="subtle"
                                         Padding="8,4"
                                         IsVisible="{Binding HasActivityEdits}"
-                                        Command="{Binding ResetActivityEditsCommand}">
+                                        Command="{Binding OpenResetConfirmCommand}">
                                     <TextBlock Text="{DynamicResource ActivityEditResetDay}"
                                                FontSize="12"
                                                Foreground="{DynamicResource SubTextBrush}" />
@@ -655,7 +656,7 @@
             </StackPanel>
 
             <!-- ═══ 右栏：近期观察与证据迷你图 ═══ -->
-            <StackPanel Grid.Column="2" Spacing="16">
+            <StackPanel x:Name="InsightsColumnPanel" Grid.Column="2" Grid.Row="0" Spacing="16">
                 <Border Classes="card" Padding="20,18">
                     <StackPanel Spacing="14">
                         <TextBlock Classes="cardTitle" Text="{DynamicResource ActivityInsightsSectionTitle}" />
@@ -1078,6 +1079,55 @@
                                FontSize="11"
                                Foreground="{DynamicResource SubTextBrush}" />
                 </Grid>
+            </Border>
+        </base:PageModal>
+
+        <!-- ═══ 恢复全天自动识别确认弹窗 ═══ -->
+        <base:PageModal IsOpen="{Binding IsResetConfirmOpen}"
+                        CloseCommand="{Binding CloseResetConfirmCommand}">
+            <Border Width="420"
+                    MaxWidth="460"
+                    Margin="24"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    Background="{DynamicResource PopupBackgroundBrush}"
+                    BorderBrush="{DynamicResource PopupBorderBrush}"
+                    BorderThickness="1"
+                    CornerRadius="{StaticResource RadiusLarge}"
+                    BoxShadow="{DynamicResource Elevation3}"
+                    Padding="22,20">
+                <StackPanel Spacing="14">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <TextBlock Grid.Column="0"
+                                   Text="{DynamicResource ActivityEditResetDayModalTitle}"
+                                   FontSize="15"
+                                   FontWeight="SemiBold"
+                                   Foreground="{DynamicResource DefaultTextBrush}"
+                                   VerticalAlignment="Center" />
+                        <Btn:IconButton Grid.Column="1"
+                                        Icon="ChromeClose"
+                                        FontSize="12"
+                                        Foreground="{DynamicResource SubTextBrush}"
+                                        Command="{Binding CloseResetConfirmCommand}" />
+                    </Grid>
+                    <TextBlock Text="{Binding ResetConfirmDescription}"
+                               FontSize="13"
+                               LineHeight="20"
+                               TextWrapping="Wrap"
+                               Foreground="{DynamicResource SubTextBrush}" />
+                    <StackPanel Orientation="Horizontal"
+                                HorizontalAlignment="Right"
+                                Spacing="8"
+                                Margin="0,6,0,0">
+                        <Btn:Button Content="{DynamicResource Cancel}"
+                                    Width="84" Height="32"
+                                    Command="{Binding CloseResetConfirmCommand}" />
+                        <Btn:Button Classes="primary"
+                                    Content="{DynamicResource ActivityEditResetDayConfirm}"
+                                    Width="96" Height="32"
+                                    Command="{Binding ConfirmResetDayCommand}" />
+                    </StackPanel>
+                </StackPanel>
             </Border>
         </base:PageModal>
     </StackPanel>

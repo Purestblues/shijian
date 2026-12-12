@@ -251,6 +251,43 @@ public class DailyActivityEditsTests
         Assert.Equal(3600, activeHero.CategorySlices[0].Seconds);
     }
 
+    [Fact]
+    public void AssignDistinctCategoryColors_PreventsCollisionsAndRespectsCustomColors()
+    {
+        var ai = new CategoryModel { ID = 3, Name = "AI" };
+        var video = new CategoryModel { ID = 4, Name = "影音" };
+        var tools = new CategoryModel { ID = 5, Name = "工具", Color = "#88c0d0" };
+
+        var aiApp = App(1, "Codex", ai);
+        var videoApp = App(2, "Player", video);
+        var toolApp = App(3, "Terminal", tools);
+
+        var result = DailyActivityBuilder.BuildWithEdits(
+            [
+                Session(1, aiApp, 0, 3600),
+                Session(2, videoApp, 3700, 1800),
+                Session(3, toolApp, 5600, 900)
+            ],
+            null,
+            null,
+            new Dictionary<int, string>
+            {
+                [3] = "#F96300",
+                [4] = "#EA580C", // perceptually too close to #F96300 -> should fall back to distinct Nord color
+                [5] = "#88c0d0"
+            });
+
+        Assert.Equal(3, result.Groups.Count);
+        Assert.Equal("#F96300", result.Groups[0].AccentColorHex);
+        Assert.NotEqual("#EA580C", result.Groups[1].AccentColorHex);
+        Assert.Equal("#88C0D0", result.Groups[2].AccentColorHex);
+        var distinctColors = result.Groups.Select(g => g.AccentColorHex).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        Assert.Equal(3, distinctColors.Count);
+
+        var hero = DailyActivityBuilder.BuildHeroSummary(result.Groups, Day.Date, Day.Date, Day.AddHours(12));
+        Assert.Equal(3, hero.CategorySlices.Select(s => s.ColorHex).Distinct(StringComparer.OrdinalIgnoreCase).Count());
+    }
+
     private static AppModel App(int id, string name, CategoryModel? category) => new()
     {
         ID = id,

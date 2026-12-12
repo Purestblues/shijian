@@ -125,6 +125,9 @@
     <system:String x:Key="ActivityEditMergeDesc">保留前段名称、分类和两段备注，可随时撤销。</system:String>
     <system:String x:Key="ActivityEditConfirmMerge">确认合并</system:String>
     <system:String x:Key="ActivityEditRestoreAuto">恢复自动识别</system:String>
+    <system:String x:Key="ActivityEditResetDayModalTitle">恢复全天自动识别？</system:String>
+    <system:String x:Key="ActivityEditResetDayModalDesc">将恢复 {0} 的名称、分类、备注和活动分段，其他日期不受影响。</system:String>
+    <system:String x:Key="ActivityEditResetDayConfirm">恢复全天</system:String>
 
 
     <system:String x:Key="SideOverview">概览</system:String>

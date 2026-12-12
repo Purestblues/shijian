@@ -13,17 +13,58 @@ namespace ShiJian.Client.Views;
 
 public partial class ActivityReviewPage : UserControl
 {
+    private const double NarrowColumnBreakpoint = 780;
+    private const double CompactHeroBreakpoint = 680;
     private INotifyPropertyChanged? _observedVm;
+    private bool _isNarrowLayout;
 
     public ActivityReviewPage()
     {
         InitializeComponent();
         DataContextChanged += OnDataContextChanged;
-        Loaded += (_, _) => RebuildHeroBand();
+        Loaded += (_, _) =>
+        {
+            RebuildHeroBand();
+            ApplyResponsiveLayout(Bounds.Width);
+        };
+        SizeChanged += (_, e) => ApplyResponsiveLayout(e.NewSize.Width);
         Unloaded += (_, _) => DetachObserver();
         if (!Design.IsDesignMode)
         {
             DataContext = ServiceLocator.GetRequiredService<ActivityReviewViewModel>();
+        }
+    }
+
+    private void ApplyResponsiveLayout(double width)
+    {
+        if (width <= 0 || MainColumnsGrid is null || TimelineColumnPanel is null || InsightsColumnPanel is null)
+            return;
+
+        if (HeroIllustrationBorder != null)
+            HeroIllustrationBorder.IsVisible = width >= CompactHeroBreakpoint;
+
+        var isNarrow = width < NarrowColumnBreakpoint;
+        if (isNarrow == _isNarrowLayout && MainColumnsGrid.ColumnDefinitions.Count > 0)
+            return;
+        _isNarrowLayout = isNarrow;
+
+        if (isNarrow)
+        {
+            MainColumnsGrid.ColumnDefinitions = ColumnDefinitions.Parse("*");
+            Grid.SetColumn(TimelineColumnPanel, 0);
+            Grid.SetRow(TimelineColumnPanel, 0);
+            Grid.SetColumn(InsightsColumnPanel, 0);
+            Grid.SetRow(InsightsColumnPanel, 1);
+            InsightsColumnPanel.Margin = new Thickness(0, 16, 0, 0);
+        }
+        else
+        {
+            MainColumnsGrid.ColumnDefinitions = ColumnDefinitions.Parse("*,20,330");
+            Grid.SetColumn(TimelineColumnPanel, 0);
+            Grid.SetRow(TimelineColumnPanel, 0);
+            Grid.SetColumn(InsightsColumnPanel, 2);
+            Grid.SetRow(InsightsColumnPanel, 0);
+            InsightsColumnPanel.Margin = new Thickness(0);
         }
     }
 
