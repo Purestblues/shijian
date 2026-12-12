@@ -74,7 +74,8 @@ public static class DailyActivityBuilder
         IReadOnlyList<AppSessionModel> sessions,
         IReadOnlyList<ActivityEditGroupDataModel>? edits,
         IReadOnlyList<WindowTitleSegmentDataModel>? titleSegments = null,
-        IReadOnlyDictionary<int, string>? categoryColorLookup = null)
+        IReadOnlyDictionary<int, string>? categoryColorLookup = null,
+        IReadOnlyList<WebActivitySegmentDataModel>? webSegments = null)
     {
         var ordered = sessions
             .Where(session => session.Duration > 0 && session.EndTime > session.StartTime)
@@ -88,10 +89,12 @@ public static class DailyActivityBuilder
         {
             var autoGroups = BuildAutomaticGroups(ordered, titleSegments);
             FinalizeIndices(autoGroups, effectiveColorLookup);
+            var unmatchedAutoWeb = AttachWebSegmentsToGroups(autoGroups, webSegments);
             return new DailyActivityBuildResult
             {
                 Groups = autoGroups,
-                StaleSourceCount = 0
+                StaleSourceCount = 0,
+                UnmatchedWebSegments = unmatchedAutoWeb
             };
         }
 
@@ -145,11 +148,13 @@ public static class DailyActivityBuilder
 
         groups.Sort((a, b) => a.StartTime.CompareTo(b.StartTime));
         FinalizeIndices(groups, effectiveColorLookup);
+        var unmatchedWeb = AttachWebSegmentsToGroups(groups, webSegments);
 
         return new DailyActivityBuildResult
         {
             Groups = groups,
-            StaleSourceCount = staleCount
+            StaleSourceCount = staleCount,
+            UnmatchedWebSegments = unmatchedWeb
         };
     }
 
@@ -268,21 +273,87 @@ public static class DailyActivityBuilder
             .Where(seg => seg.Duration > 0)
             .OrderBy(seg => seg.StartTime)
             .ThenBy(seg => seg.Id)
-            .Select(seg =>
-            {
-                var localStart = ToLocal(seg.StartTime);
-                var localEnd = ToLocal(seg.EndTime);
-                var siteName = !string.IsNullOrWhiteSpace(seg.SiteName) ? seg.SiteName : seg.Domain;
-                return new DailyWebSegmentModel
-                {
-                    Interval = $"{localStart:HH:mm} – {localEnd:HH:mm}",
-                    SiteName = siteName,
-                    Title = seg.Title?.Trim() ?? string.Empty,
-                    Duration = InsightBuilder.FormatDuration(seg.Duration),
-                    ActiveSeconds = seg.Duration
-                };
-            })
+            .Select(ToDailyWebSegmentModel)
             .ToList();
+    }
+
+    private static DailyWebSegmentModel ToDailyWebSegmentModel(WebActivitySegmentDataModel seg)
+    {
+        var localStart = ToLocal(seg.StartTime);
+        var localEnd = ToLocal(seg.EndTime);
+        var siteName = !string.IsNullOrWhiteSpace(seg.SiteName) ? seg.SiteName : seg.Domain;
+        return new DailyWebSegmentModel
+        {
+            Interval = $"{localStart:HH:mm} – {localEnd:HH:mm}",
+            SiteName = siteName,
+            Title = seg.Title?.Trim() ?? string.Empty,
+            Duration = InsightBuilder.FormatDuration(seg.Duration),
+            ActiveSeconds = seg.Duration
+        };
+    }
+
+    private static List<DailyWebSegmentModel> AttachWebSegmentsToGroups(
+        List<DailyActivityGroupModel> groups,
+        IReadOnlyList<WebActivitySegmentDataModel>? webSegments)
+    {
+        if (webSegments == null || webSegments.Count == 0)
+            return [];
+
+        var orderedSegments = webSegments
+            .Where(seg => seg.Duration > 0)
+            .OrderBy(seg => seg.StartTime)
+            .ThenBy(seg => seg.Id)
+            .ToList();
+
+        if (groups.Count == 0)
+            return orderedSegments.Select(ToDailyWebSegmentModel).ToList();
+
+        var unmatched = new List<DailyWebSegmentModel>();
+        const double toleranceSeconds = 60.0;
+
+        foreach (var seg in orderedSegments)
+        {
+            var segStart = ToLocal(seg.StartTime);
+            var segEnd = ToLocal(seg.EndTime);
+            if (segEnd < segStart) segEnd = segStart;
+
+            DailyActivityGroupModel? bestGroup = null;
+            var bestOverlap = 0.0;
+            var bestDistance = double.MaxValue;
+
+            foreach (var group in groups)
+            {
+                var overlapStart = segStart > group.StartTime ? segStart : group.StartTime;
+                var overlapEnd = segEnd < group.EndTime ? segEnd : group.EndTime;
+                var overlapSeconds = (overlapEnd - overlapStart).TotalSeconds;
+                if (overlapSeconds > bestOverlap)
+                {
+                    bestOverlap = overlapSeconds;
+                    bestGroup = group;
+                }
+                else if (bestOverlap <= 0)
+                {
+                    var dist = segEnd < group.StartTime
+                        ? (group.StartTime - segEnd).TotalSeconds
+                        : segStart > group.EndTime
+                            ? (segStart - group.EndTime).TotalSeconds
+                            : 0;
+                    if (dist <= toleranceSeconds && dist < bestDistance)
+                    {
+                        bestDistance = dist;
+                        bestGroup = group;
+                    }
+                }
+            }
+
+            var model = ToDailyWebSegmentModel(seg);
+            if (bestGroup != null)
+                bestGroup.WebSegments.Add(model);
+            else
+                unmatched.Add(model);
+        }
+
+        return unmatched;
     }
 
     public static List<DailyWebHourModel> BuildDailyWebHours(

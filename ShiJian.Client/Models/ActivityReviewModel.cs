@@ -60,6 +60,8 @@ public sealed class DailyActivityGroupModel : UINotifyPropertyChanged
     public bool CanMergeWithNext { get; set; }
     public List<string> SourceKeys { get; init; } = [];
     public required List<DailyActivityAppModel> Children { get; init; }
+    public List<DailyWebSegmentModel> WebSegments { get; set; } = [];
+    public bool HasWebSegments => WebSegments.Count > 0;
 
     public bool IsExpanded
     {
@@ -119,6 +121,7 @@ public sealed class DailyActivityBuildResult
 {
     public required List<DailyActivityGroupModel> Groups { get; init; }
     public required int StaleSourceCount { get; init; }
+    public List<DailyWebSegmentModel> UnmatchedWebSegments { get; init; } = [];
 }
 
 public sealed class DailyActivitySessionModel

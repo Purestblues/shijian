@@ -110,6 +110,7 @@
     <system:String x:Key="ActivityReviewActiveNowSummary">自 {0} 起 · 已持续 {1}（实时状态，尚未结算）</system:String>
     <system:String x:Key="ActivityReviewCoverageSummaryOnly">该日仅有小时或日报汇总记录，缺少精确应用会话边界，无法还原分钟级时间线。</system:String>
     <system:String x:Key="ActivityReviewCoveragePartialWeb">应用为精确会话，部分网页浏览仅按小时汇总。</system:String>
+    <system:String x:Key="ActivityReviewGroupWebSubheader">网页浏览子活动</system:String>
     <system:String x:Key="ActivityInsightsSectionTitle">值得关注</system:String>
     <system:String x:Key="ActivityInsightsViewProof">查看依据</system:String>
     <system:String x:Key="ActivityInsightsBadgeChange">近期变化</system:String>

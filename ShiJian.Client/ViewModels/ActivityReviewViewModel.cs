@@ -305,7 +305,8 @@ public sealed class ActivityReviewViewModel : ActivityReviewPageModel
             day.AppSessions,
             day.Edits,
             titleSegments,
-            categoryColors);
+            categoryColors,
+            day.WebSegments);
         var groups = buildResult.Groups;
         foreach (var group in groups)
         {
@@ -341,7 +342,7 @@ public sealed class ActivityReviewViewModel : ActivityReviewPageModel
         HasHeroData = hero.HasData;
         CategorySlices = hero.CategorySlices;
 
-        DailyWebSegments = DailyActivityBuilder.BuildDailyWebSegments(day.WebSegments);
+        DailyWebSegments = buildResult.UnmatchedWebSegments;
         DailyWebHours = DailyActivityBuilder.BuildDailyWebHours(day.UsageHours, day.WebSegments);
 
         ApplyActiveNowAndCoverage(day, categoryColors);

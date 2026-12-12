@@ -335,6 +335,61 @@ public class DailyActivityEditsTests
         Assert.Contains("web_hourly_only", model.Coverage.Reasons);
     }
 
+    [Fact]
+    public void BuildWithEdits_NestsOverlappingWebSegmentsIntoBestMatchingGroup()
+    {
+        var dev = new CategoryModel { ID = 1, Name = "开发" };
+        var design = new CategoryModel { ID = 2, Name = "设计" };
+        var chrome = App(1, "Google Chrome", dev);
+        var figma = App(2, "Figma", design);
+
+        // Group 0: [Day+0 .. Day+1800], Group 1: [Day+3600 .. Day+5400]
+        var sessions = new[]
+        {
+            Session(1, chrome, 0, 1800),
+            Session(2, figma, 3600, 1800)
+        };
+
+        var webSegments = new List<WebActivitySegmentDataModel>
+        {
+            new()
+            {
+                Id = 1,
+                SegmentId = "seg-overlap-dev",
+                SiteId = 10,
+                SiteName = "GitHub",
+                Domain = "github.com",
+                Title = "PR #42",
+                StartTime = Day.AddSeconds(300),
+                EndTime = Day.AddSeconds(900),
+                Duration = 600
+            },
+            new()
+            {
+                Id = 2,
+                SegmentId = "seg-unmatched",
+                SiteId = 11,
+                SiteName = "Docs",
+                Domain = "docs.example.com",
+                Title = "Outside window",
+                StartTime = Day.AddSeconds(9000),
+                EndTime = Day.AddSeconds(9300),
+                Duration = 300
+            }
+        };
+
+        var result = DailyActivityBuilder.BuildWithEdits(sessions, null, null, null, webSegments);
+        Assert.Equal(2, result.Groups.Count);
+        Assert.True(result.Groups[0].HasWebSegments);
+        var attached = Assert.Single(result.Groups[0].WebSegments);
+        Assert.Equal("GitHub", attached.SiteName);
+        Assert.Equal("PR #42", attached.Title);
+
+        Assert.False(result.Groups[1].HasWebSegments);
+        var unmatched = Assert.Single(result.UnmatchedWebSegments);
+        Assert.Equal("Docs", unmatched.SiteName);
+    }
+
     private static AppModel App(int id, string name, CategoryModel? category) => new()
     {
         ID = id,
