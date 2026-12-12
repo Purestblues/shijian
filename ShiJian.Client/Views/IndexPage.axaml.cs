@@ -7,9 +7,7 @@ using Avalonia.Animation;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Styling;
-using Avalonia.VisualTree;
 using ShiJian.Client.Librarys;
-using ShiJian.Client.Models;
 using ShiJian.Client.ViewModels;
 
 namespace ShiJian.Client.Views;
@@ -47,7 +45,6 @@ public partial class IndexPage : UserControl
 
         if (_entered) return;
         _entered = true;
-        this.GetVisualAncestors().OfType<ScrollViewer>().FirstOrDefault()?.ScrollToHome();
 
         // 首帧直接用最终状态，别在页面进场时再叠一层展开动画
         if (CustomRangeHost != null)
@@ -81,90 +78,6 @@ public partial class IndexPage : UserControl
         if (e.InitialPressMouseButton != MouseButton.Left) return;
         if (sender is Control { Tag: string filter } && DataContext is IndexPageViewModel vm)
             vm.OpenRankingCommand.Execute(filter);
-    }
-
-    private static void OnToggleActivityGroup(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
-    {
-        if (sender is Control { DataContext: DailyActivityGroupModel activity })
-            activity.IsExpanded = !activity.IsExpanded;
-    }
-
-    private static void OnToggleActivityApp(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
-    {
-        if (sender is Control { DataContext: DailyActivityAppModel application })
-            application.IsExpanded = !application.IsExpanded;
-    }
-
-    private static void OnToggleWebHour(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
-    {
-        if (sender is Control { DataContext: DailyWebHourModel hour })
-            hour.IsExpanded = !hour.IsExpanded;
-    }
-
-    private static void OnToggleActivityInsight(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
-    {
-        if (sender is Control { DataContext: ActivityInsightCardModel insight })
-            insight.IsExpanded = !insight.IsExpanded;
-    }
-
-    private void OnJumpToActivityEvidenceDate(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
-    {
-        if (sender is Control { DataContext: ActivityInsightEvidenceDayModel day }
-            && DataContext is IndexPageViewModel vm)
-            vm.JumpToActivityDateCommand.Execute(day.Date);
-    }
-
-    private static void OnBeginEditActivityGroup(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
-    {
-        if (sender is Control { DataContext: DailyActivityGroupModel group })
-        {
-            group.EditName = group.Name;
-            group.EditNote = group.Note;
-            group.EditCategoryOption = group.CategoryOptions.FirstOrDefault(o => o.Id == group.CategoryId)
-                                       ?? group.CategoryOptions.FirstOrDefault();
-            group.IsExpanded = true;
-            group.IsEditing = true;
-        }
-    }
-
-    private static void OnCancelEditActivityGroup(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
-    {
-        if (sender is Control { DataContext: DailyActivityGroupModel group })
-            group.IsEditing = false;
-    }
-
-    private void OnSaveEditActivityGroup(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
-    {
-        if (sender is Control { DataContext: DailyActivityGroupModel group }
-            && DataContext is IndexPageViewModel vm)
-        {
-            group.IsEditing = false;
-            vm.SaveActivityGroupEditCommand.Execute(group);
-        }
-    }
-
-    private void OnResetActivityGroup(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
-    {
-        if (sender is Control { DataContext: DailyActivityGroupModel group }
-            && DataContext is IndexPageViewModel vm)
-        {
-            group.IsEditing = false;
-            vm.ResetActivityGroupCommand.Execute(group);
-        }
-    }
-
-    private void OnMergeNextActivityGroup(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
-    {
-        if (sender is Control { DataContext: DailyActivityGroupModel group }
-            && DataContext is IndexPageViewModel vm)
-            vm.MergeNextActivityGroupCommand.Execute(group);
-    }
-
-    private void OnSplitActivityApp(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
-    {
-        if (sender is Control { DataContext: DailyActivityAppModel app }
-            && DataContext is IndexPageViewModel vm)
-            vm.SplitActivityAppCommand.Execute(app);
     }
 
     /// <summary>「并入浏览器」时隐藏站点卡片并把总览网格切为 3 列等宽</summary>

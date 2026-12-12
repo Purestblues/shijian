@@ -43,12 +43,12 @@ public static class ActivityInsightFormatter
 
     private static ActivityInsightCardModel FormatCard(ActivityInsightItemDataModel item)
     {
-        var (title, summary) = item.Kind switch
+        var (title, summary, badge, colorHex) = item.Kind switch
         {
             "first_use_shift" => FormatFirstUseShift(item),
             "recurring_slot" => FormatRecurringSlot(item),
             "category_allocation_shift" => FormatCategoryAllocationShift(item),
-            _ => (item.Kind, string.Empty)
+            _ => (item.Kind, string.Empty, Text(ResourceStrings.ActivityInsightsBadgeChange, "Recent change"), "#78A0F0")
         };
 
         var windowCaption = FormatWindowCaption(item);
@@ -56,23 +56,63 @@ public static class ActivityInsightFormatter
             ? Text(ResourceStrings.ActivityInsightsExcludedToday, "Incomplete today was excluded to avoid truncation bias.")
             : string.Empty;
 
+        var detailText = string.IsNullOrEmpty(exclusionCaption)
+            ? windowCaption
+            : $"{windowCaption} · {exclusionCaption}";
+
+        var evidenceValues = item.EvidenceDays.Select(d => d.Value).ToList();
+        var maxVal = evidenceValues.Count > 0 ? evidenceValues.Max() : 1.0;
+        var minVal = item.Kind == "first_use_shift" && evidenceValues.Count > 0
+            ? Math.Max(0, evidenceValues.Min() - 20.0)
+            : 0.0;
+        var span = Math.Max(1.0, maxVal - minVal);
+
         var evidenceDays = item.EvidenceDays
-            .Select(day => FormatEvidenceDay(item.Kind, day))
+            .Select(day =>
+            {
+                var ratio = Math.Clamp((day.Value - minVal) / span, 0.08, 1.0);
+                return FormatEvidenceDay(item.Kind, day, ratio, colorHex);
+            })
             .ToList();
+
+        var chartBars = item.EvidenceDays
+            .Select(day =>
+            {
+                var ratio = Math.Clamp((day.Value - minVal) / span, 0.12, 1.0);
+                var valLabel = item.Kind == "first_use_shift"
+                    ? FormatMinutesOfDay(day.Value)
+                    : InsightBuilder.FormatDuration(day.Value * 60.0);
+                return new ActivityInsightBarModel
+                {
+                    HeightPx = Math.Round(6.0 + ratio * 38.0, 1),
+                    ColorHex = colorHex,
+                    Tooltip = $"{ParseDate(day.Date):MM/dd} · {valLabel}"
+                };
+            })
+            .ToList();
+
+        var axisStart = evidenceDays.Count > 0 ? FormatShortDate(item.EvidenceDays[0].Date) : FormatShortDate(item.WindowStart);
+        var axisEnd = evidenceDays.Count > 0 ? FormatShortDate(item.EvidenceDays[^1].Date) : FormatShortDate(item.WindowEnd);
 
         return new ActivityInsightCardModel
         {
             Id = item.Id,
             Kind = item.Kind,
+            BadgeLabel = badge,
+            AccentColorHex = colorHex,
             Title = title,
             Summary = summary,
+            DetailText = detailText,
             WindowCaption = windowCaption,
             ExclusionCaption = exclusionCaption,
+            AxisStartLabel = axisStart,
+            AxisEndLabel = axisEnd,
+            ChartBars = chartBars,
             EvidenceDays = evidenceDays
         };
     }
 
-    private static (string Title, string Summary) FormatFirstUseShift(ActivityInsightItemDataModel item)
+    private static (string Title, string Summary, string Badge, string ColorHex) FormatFirstUseShift(ActivityInsightItemDataModel item)
     {
         var delta = item.DeltaValue ?? 0;
         var isEarlier = delta < 0;
@@ -96,10 +136,10 @@ public static class ActivityInsightFormatter
             direction,
             Math.Round(Math.Abs(delta), 0, MidpointRounding.AwayFromZero));
 
-        return (title, summary);
+        return (title, summary, Text(ResourceStrings.ActivityInsightsBadgeChange, "Recent change"), "#78A0F0");
     }
 
-    private static (string Title, string Summary) FormatRecurringSlot(ActivityInsightItemDataModel item)
+    private static (string Title, string Summary, string Badge, string ColorHex) FormatRecurringSlot(ActivityInsightItemDataModel item)
     {
         var slotLabel = FormatSlot(item.Slot);
         var categoryName = string.IsNullOrWhiteSpace(item.CategoryName)
@@ -128,10 +168,11 @@ public static class ActivityInsightFormatter
             categoryName,
             Math.Round(item.CurrentValue, 0, MidpointRounding.AwayFromZero));
 
-        return (title, summary);
+        var color = DailyActivityBuilder.ResolveCategoryColorHex((int)(item.CategoryId ?? 1), categoryName);
+        return (title, summary, Text(ResourceStrings.ActivityInsightsBadgeHabit, "Activity habit"), color);
     }
 
-    private static (string Title, string Summary) FormatCategoryAllocationShift(ActivityInsightItemDataModel item)
+    private static (string Title, string Summary, string Badge, string ColorHex) FormatCategoryAllocationShift(ActivityInsightItemDataModel item)
     {
         var slotLabel = FormatSlot(item.Slot);
         var categoryName = string.IsNullOrWhiteSpace(item.CategoryName)
@@ -162,7 +203,8 @@ public static class ActivityInsightFormatter
             item.SampleDays,
             item.BaselineSampleDays);
 
-        return (title, summary);
+        var color = DailyActivityBuilder.ResolveCategoryColorHex((int)(item.CategoryId ?? 1), categoryName);
+        return (title, summary, Text(ResourceStrings.ActivityInsightsBadgeAllocation, "Time allocation"), color);
     }
 
     private static string FormatWindowCaption(ActivityInsightItemDataModel item)
@@ -195,7 +237,11 @@ public static class ActivityInsightFormatter
             item.SampleDays);
     }
 
-    private static ActivityInsightEvidenceDayModel FormatEvidenceDay(string kind, ActivityInsightEvidenceDayDataModel day)
+    private static ActivityInsightEvidenceDayModel FormatEvidenceDay(
+        string kind,
+        ActivityInsightEvidenceDayDataModel day,
+        double meterRatio,
+        string colorHex)
     {
         var parsedDate = ParseDate(day.Date);
         var dateLabel = parsedDate.ToString("MM/dd ddd", CultureInfo.CurrentCulture);
@@ -218,7 +264,9 @@ public static class ActivityInsightFormatter
             ValueLabel = valueLabel,
             BaselineLabel = baselineLabel,
             SessionCountLabel = string.Format(CultureInfo.CurrentCulture, sessionTemplate, day.SessionCount),
-            JumpHint = Text(ResourceStrings.ActivityInsightsJumpHint, "Open day →")
+            JumpHint = Text(ResourceStrings.ActivityInsightsJumpHint, "Open day →"),
+            MeterRatio = meterRatio,
+            AccentColorHex = colorHex
         };
     }
 

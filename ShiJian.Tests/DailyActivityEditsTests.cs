@@ -201,16 +201,54 @@ public class DailyActivityEditsTests
             }
         };
 
-        var builtSegments = IndexPageViewModel.BuildDailyWebSegments(segments);
+        var builtSegments = DailyActivityBuilder.BuildDailyWebSegments(segments);
         var seg = Assert.Single(builtSegments);
         Assert.Equal("GitHub", seg.SiteName);
         Assert.Equal("Pull Request", seg.Title);
 
         // Hour 10 is covered by exact segments -> omitted from hourly fallback; hour 11 stays as fallback
-        var fallbackHours = IndexPageViewModel.BuildDailyWebHours(usageHours, segments);
+        var fallbackHours = DailyActivityBuilder.BuildDailyWebHours(usageHours, segments);
         var onlyFallback = Assert.Single(fallbackHours);
         Assert.Equal("GitHub", onlyFallback.SiteName);
         Assert.Equal(420, Assert.Single(onlyFallback.Sites).ActiveSeconds);
+    }
+
+    [Fact]
+    public void BuildHeroSummary_HandlesEmptyAndCategorizedGroups()
+    {
+        var dayLocal = new DateTime(2026, 12, 12);
+        var emptyHero = DailyActivityBuilder.BuildHeroSummary([], dayLocal, dayLocal, dayLocal.AddHours(10));
+        Assert.False(emptyHero.HasData);
+        Assert.Empty(emptyHero.CategorySlices);
+        Assert.NotEmpty(emptyHero.Headline);
+
+        var dev = new CategoryModel { ID = 1, Name = "开发" };
+        var design = new CategoryModel { ID = 2, Name = "设计" };
+        var editor = App(1, "VS Code", dev);
+        var figma = App(2, "Figma", design);
+
+        // Two groups separated by a 40-minute gap
+        var s1 = Session(1, editor, 0, 3600);
+        var s2 = Session(2, figma, 6000, 1200);
+        var groups = DailyActivityBuilder.Build([s1, s2]);
+
+        Assert.Equal(2, groups.Count);
+        Assert.True(groups[0].IsFirstGroup);
+        Assert.False(groups[0].HasGapBefore);
+        Assert.False(groups[1].IsFirstGroup);
+        Assert.True(groups[1].IsLastGroup);
+        Assert.True(groups[1].HasGapBefore);
+        Assert.NotEmpty(groups[1].GapBeforeText);
+
+        var activeHero = DailyActivityBuilder.BuildHeroSummary(
+            groups,
+            dayLocal,
+            dayLocal.AddDays(1),
+            dayLocal.AddDays(1).AddHours(9));
+        Assert.True(activeHero.HasData);
+        Assert.Equal(2, activeHero.CategorySlices.Count);
+        Assert.Equal("开发", activeHero.CategorySlices[0].Name);
+        Assert.Equal(3600, activeHero.CategorySlices[0].Seconds);
     }
 
     private static AppModel App(int id, string name, CategoryModel? category) => new()

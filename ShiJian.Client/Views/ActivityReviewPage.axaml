@@ -1,0 +1,1084 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             mc:Ignorable="d" d:DesignWidth="1060" d:DesignHeight="820"
+             Foreground="{DynamicResource StandardTextBrush}"
+             Background="Transparent"
+             xmlns:vm="using:ShiJian.Client.ViewModels"
+             xmlns:models="using:ShiJian.Client.Models"
+             x:DataType="vm:ActivityReviewViewModel"
+             xmlns:base="using:ShiJian.Client.Controls.Base"
+             xmlns:Btn="using:ShiJian.Client.Controls.Button"
+             xmlns:select="using:ShiJian.Client.Controls.Select"
+             xmlns:conv="using:ShiJian.Client.Controls.Converters"
+             x:Class="ShiJian.Client.Views.ActivityReviewPage">
+
+    <UserControl.ContextMenu>
+        <ContextMenu>
+            <MenuItem Header="{DynamicResource Refresh}" Command="{Binding RefreshCommand}" />
+        </ContextMenu>
+    </UserControl.ContextMenu>
+
+    <UserControl.Resources>
+        <conv:HextoColorConverter x:Key="HexToColor" />
+    </UserControl.Resources>
+
+    <UserControl.Styles>
+        <Style Selector="Border.pillBtn">
+            <Setter Property="Background" Value="{DynamicResource Surface3Brush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="{StaticResource RadiusMedium}" />
+        </Style>
+        <Style Selector="Border.modalTabItem">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="Padding" Value="12,6" />
+        </Style>
+        <Style Selector="Border.modalTabItem.active">
+            <Setter Property="Background" Value="{DynamicResource Surface2Brush}" />
+            <Setter Property="BoxShadow" Value="{DynamicResource ElevationCard}" />
+        </Style>
+        <Style Selector="Border.proofRow">
+            <Setter Property="Background" Value="{DynamicResource Surface3Brush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="{StaticResource RadiusSmall}" />
+            <Setter Property="Padding" Value="12,10" />
+            <Setter Property="Cursor" Value="Hand" />
+        </Style>
+        <Style Selector="Border.proofRow:pointerover">
+            <Setter Property="BorderBrush" Value="{DynamicResource ThemeBrush}" />
+        </Style>
+    </UserControl.Styles>
+
+    <StackPanel x:Name="PageRoot" Margin="24,12,24,64" MaxWidth="1120" Spacing="16">
+
+        <!-- ═══ 顶部标题与日期切换 ═══ -->
+        <Grid ColumnDefinitions="*,Auto">
+            <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                <TextBlock Classes="pageTitle" Text="{Binding PageTitle}" VerticalAlignment="Center" />
+                <TextBlock Text="{Binding PageDateSubTitle}"
+                           FontSize="13"
+                           FontFeatures="tnum"
+                           Foreground="{DynamicResource SubTextBrush}"
+                           VerticalAlignment="Center"
+                           Margin="0,2,0,0" />
+            </StackPanel>
+
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                <Button Classes="subtle"
+                        IsVisible="{Binding IsNotTodaySelected}"
+                        Command="{Binding TodayCommand}"
+                        Padding="12,6"
+                        Background="{DynamicResource Surface3Brush}"
+                        BorderBrush="{DynamicResource CardBorderBrush}"
+                        BorderThickness="1"
+                        CornerRadius="{StaticResource RadiusMedium}">
+                    <TextBlock Text="{DynamicResource ActivityReviewTodayButton}"
+                               FontSize="12"
+                               Foreground="{DynamicResource ThemeBrush}" />
+                </Button>
+
+                <select:DateSelect Date="{Binding SelectedDate, Mode=TwoWay}"
+                                   VerticalAlignment="Center" />
+            </StackPanel>
+        </Grid>
+
+        <!-- ═══ 加载失败提示 ═══ -->
+        <Border IsVisible="{Binding HasError}"
+                Background="{DynamicResource CardBgBrush}"
+                BorderBrush="{DynamicResource ThemeBrush}"
+                BorderThickness="1"
+                CornerRadius="{StaticResource RadiusMedium}"
+                Padding="16,12">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                <TextBlock Text="{Binding ErrorText}" FontSize="13"
+                           TextWrapping="Wrap"
+                           Foreground="{DynamicResource SubTextBrush}"
+                           VerticalAlignment="Center" />
+                <Button Grid.Column="1" Classes="subtle"
+                        Padding="12,6"
+                        Background="{DynamicResource Surface3Brush}"
+                        BorderBrush="{DynamicResource CardBorderBrush}"
+                        BorderThickness="1"
+                        Content="{DynamicResource Retry}"
+                        Command="{Binding RefreshCommand}" />
+            </Grid>
+        </Border>
+
+        <!-- ═══ Hero 今日总结卡片 ═══ -->
+        <Border Classes="card" Padding="24,22">
+            <StackPanel Spacing="18">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="24">
+                    <StackPanel Grid.Column="0" Spacing="6" VerticalAlignment="Center">
+                        <TextBlock Classes="eyebrow" Text="{Binding HeroEyebrow}" />
+                        <TextBlock Text="{Binding HeroHeadline}"
+                                   FontSize="22"
+                                   FontWeight="SemiBold"
+                                   FontFeatures="tnum"
+                                   LetterSpacing="-0.3"
+                                   TextWrapping="Wrap"
+                                   Foreground="{DynamicResource DefaultTextBrush}" />
+                        <TextBlock Text="{Binding HeroNarrative}"
+                                   FontSize="13"
+                                   LineHeight="20"
+                                   TextWrapping="Wrap"
+                                   Foreground="{DynamicResource SubTextBrush}"
+                                   Margin="0,2,0,0" />
+                    </StackPanel>
+
+                    <!-- Nord 极简山峦风景插画 -->
+                    <Border Grid.Column="1"
+                            Width="280" Height="118"
+                            CornerRadius="10"
+                            Background="{DynamicResource Surface3Brush}"
+                            BorderBrush="{DynamicResource DividerSubtleBrush}"
+                            BorderThickness="1"
+                            ClipToBounds="True"
+                            VerticalAlignment="Center">
+                        <Viewbox Width="280" Height="118" Stretch="UniformToFill">
+                            <Canvas Width="360" Height="152">
+                                <Ellipse Canvas.Left="266" Canvas.Top="20" Width="40" Height="40" Fill="#28EBCB8B" />
+                                <Ellipse Canvas.Left="274" Canvas.Top="28" Width="24" Height="24" Fill="#CCEBCB8B" />
+                                <Path Data="M48,46 Q60,36 72,46 T96,46" Stroke="#4588C0D0" StrokeThickness="2" StrokeLineCap="Round" />
+                                <Path Data="M132,34 Q146,24 162,34 T192,34" Stroke="#3581A1C1" StrokeThickness="2" StrokeLineCap="Round" />
+                                <Path Data="M0,118 Q55,70 112,92 T232,76 T360,96 L360,152 L0,152 Z" Fill="#355E81AC" />
+                                <Path Data="M0,126 Q72,94 148,108 T290,94 L360,104 L360,152 L0,152 Z" Fill="#5078A0F0" />
+                                <Path Data="M0,136 Q92,116 178,128 T360,120 L360,152 L0,152 Z" Fill="#454D968E" />
+                                <Path Data="M225,77 L232,76 L242,81 L234,84 Z" Fill="#55ECEFF4" />
+                                <Path Data="M106,91 L112,92 L119,96 L112,98 Z" Fill="#45ECEFF4" />
+                            </Canvas>
+                        </Viewbox>
+                    </Border>
+                </Grid>
+
+                <!-- 分类占比条 + 图例 -->
+                <StackPanel IsVisible="{Binding HasHeroData}" Spacing="10">
+                    <Border Height="10"
+                            CornerRadius="5"
+                            Background="{DynamicResource Surface3Brush}"
+                            ClipToBounds="True">
+                        <Grid x:Name="HeroBandGrid" Height="10" />
+                    </Border>
+
+                    <ItemsControl ItemsSource="{Binding CategorySlices}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel Orientation="Horizontal" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="models:ActivityCategorySliceModel">
+                                <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,16,4">
+                                    <Ellipse Width="8" Height="8"
+                                             Fill="{Binding ColorHex, Converter={StaticResource HexToColor}}"
+                                             VerticalAlignment="Center" />
+                                    <TextBlock Text="{Binding Name}"
+                                               FontSize="12"
+                                               Foreground="{DynamicResource DefaultTextBrush}"
+                                               VerticalAlignment="Center" />
+                                    <TextBlock Text="{Binding DurationText}"
+                                               FontSize="12"
+                                               FontFeatures="tnum"
+                                               Foreground="{DynamicResource SubTextBrush}"
+                                               VerticalAlignment="Center" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </StackPanel>
+        </Border>
+
+        <!-- ═══ 主体双栏：左时间线 + 网页 / 右近期观察 ═══ -->
+        <Grid ColumnDefinitions="*,20,330">
+
+            <!-- ═══ 左栏：活动时间线 + 网页浏览 ═══ -->
+            <StackPanel Grid.Column="0" Spacing="16">
+
+                <!-- 活动时间线卡片 -->
+                <Border Classes="card" Padding="20,18">
+                    <StackPanel Spacing="14">
+
+                        <!-- 卡片头部 -->
+                        <Grid ColumnDefinitions="*,Auto">
+                            <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                                <TextBlock Classes="cardTitle"
+                                           Text="{DynamicResource ActivityReviewTimelineTitle}"
+                                           VerticalAlignment="Center" />
+                                <Border Background="{DynamicResource Surface3Brush}"
+                                        CornerRadius="{StaticResource RadiusSmall}"
+                                        Padding="8,2"
+                                        IsVisible="{Binding HasActivityGroups}"
+                                        VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding TimelineSegmentCountText}"
+                                               FontSize="11"
+                                               FontFeatures="tnum"
+                                               Foreground="{DynamicResource SubTextBrush}" />
+                                </Border>
+                            </StackPanel>
+
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                <Button Classes="subtle"
+                                        Padding="8,4"
+                                        IsVisible="{Binding CanUndoActivityEdit}"
+                                        Command="{Binding UndoActivityEditCommand}">
+                                    <StackPanel Orientation="Horizontal" Spacing="5">
+                                        <Viewbox Width="12" Height="12" VerticalAlignment="Center">
+                                            <Canvas Width="16" Height="16">
+                                                <Path Data="M6 4L2 8l4 4" Stroke="{DynamicResource SubTextBrush}" StrokeThickness="1.6" StrokeLineCap="Round" StrokeJoin="Round" />
+                                                <Path Data="M2 8h8.5a3.5 3.5 0 0 1 0 7H8" Stroke="{DynamicResource SubTextBrush}" StrokeThickness="1.6" StrokeLineCap="Round" />
+                                            </Canvas>
+                                        </Viewbox>
+                                        <TextBlock Text="{DynamicResource ActivityEditUndo}"
+                                                   FontSize="12"
+                                                   Foreground="{DynamicResource SubTextBrush}" />
+                                    </StackPanel>
+                                </Button>
+
+                                <Button Classes="subtle"
+                                        Padding="8,4"
+                                        IsVisible="{Binding HasActivityEdits}"
+                                        Command="{Binding ResetActivityEditsCommand}">
+                                    <TextBlock Text="{DynamicResource ActivityEditResetDay}"
+                                               FontSize="12"
+                                               Foreground="{DynamicResource SubTextBrush}" />
+                                </Button>
+
+                                <Button Classes="subtle"
+                                        Padding="10,4"
+                                        Background="{DynamicResource Surface3Brush}"
+                                        BorderBrush="{DynamicResource CardBorderBrush}"
+                                        BorderThickness="1"
+                                        IsVisible="{Binding HasActivityGroups}"
+                                        Command="{Binding ToggleExpandAllCommand}">
+                                    <TextBlock Text="{Binding ExpandAllToggleText}"
+                                               FontSize="12"
+                                               Foreground="{DynamicResource DefaultTextBrush}" />
+                                </Button>
+                            </StackPanel>
+                        </Grid>
+
+                        <!-- 过期/失效片段提示 -->
+                        <Border IsVisible="{Binding HasActivityEditStaleHint}"
+                                Background="{DynamicResource Surface3Brush}"
+                                BorderBrush="{DynamicResource ThemeBrush}"
+                                BorderThickness="1"
+                                CornerRadius="{StaticResource RadiusSmall}"
+                                Padding="10,7">
+                            <TextBlock Text="{Binding ActivityEditStaleHint}"
+                                       FontSize="12"
+                                       TextWrapping="Wrap"
+                                       Foreground="{DynamicResource SubTextBrush}" />
+                        </Border>
+
+                        <!-- 空状态 -->
+                        <Border IsVisible="{Binding IsEmptyActivities}"
+                                Background="{DynamicResource Surface3Brush}"
+                                CornerRadius="{StaticResource RadiusSmall}"
+                                Padding="24,28">
+                            <TextBlock Text="{DynamicResource ActivityReviewNoSessions}"
+                                       FontSize="13"
+                                       HorizontalAlignment="Center"
+                                       Foreground="{DynamicResource SubTextBrush}" />
+                        </Border>
+
+                        <!-- 时间线主体 -->
+                        <ItemsControl ItemsSource="{Binding DailyActivityGroups}"
+                                      IsVisible="{Binding HasActivityGroups}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="models:DailyActivityGroupModel">
+                                    <StackPanel>
+                                        <!-- 段间无记录分隔 -->
+                                        <Grid ColumnDefinitions="*,Auto,*" ColumnSpacing="10"
+                                              Margin="24,6,8,6"
+                                              IsVisible="{Binding HasGapBefore}">
+                                            <Border Grid.Column="0" Height="1"
+                                                    Background="{DynamicResource DividerSubtleBrush}"
+                                                    VerticalAlignment="Center" />
+                                            <TextBlock Grid.Column="1"
+                                                       Text="{Binding GapBeforeText}"
+                                                       FontSize="11"
+                                                       FontFeatures="tnum"
+                                                       Foreground="{DynamicResource SubTextBrush}"
+                                                       VerticalAlignment="Center" />
+                                            <Border Grid.Column="2" Height="1"
+                                                    Background="{DynamicResource DividerSubtleBrush}"
+                                                    VerticalAlignment="Center" />
+                                        </Grid>
+
+                                        <!-- 活动段行（轨道圆点 + 内容） -->
+                                        <Grid ColumnDefinitions="24,*">
+                                            <!-- 轨道与彩色圆点 -->
+                                            <Grid Grid.Column="0" RowDefinitions="14,Auto,*">
+                                                <Border Grid.Row="0" Width="2"
+                                                        HorizontalAlignment="Center"
+                                                        Background="{DynamicResource DividerSubtleBrush}"
+                                                        IsVisible="{Binding IsNotFirstGroup}" />
+                                                <Ellipse Grid.Row="1" Width="10" Height="10"
+                                                         HorizontalAlignment="Center"
+                                                         VerticalAlignment="Center"
+                                                         Fill="{Binding AccentColorHex, Converter={StaticResource HexToColor}}"
+                                                         Stroke="{DynamicResource Surface2Brush}"
+                                                         StrokeThickness="2" />
+                                                <Border Grid.Row="2" Width="2"
+                                                        HorizontalAlignment="Center"
+                                                        Background="{DynamicResource DividerSubtleBrush}"
+                                                        IsVisible="{Binding IsNotLastGroup}" />
+                                            </Grid>
+
+                                            <!-- 右侧主体 -->
+                                            <StackPanel Grid.Column="1" Margin="4,0,0,8">
+                                                <Border Classes="listRow"
+                                                        Padding="10,8"
+                                                        Cursor="Hand"
+                                                        Tag="{Binding}"
+                                                        PointerPressed="OnActivityGroupPointerPressed">
+                                                    <StackPanel Spacing="4">
+                                                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                                            <WrapPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                                                                <TextBlock FontSize="12" FontFeatures="tnum"
+                                                                           Foreground="{DynamicResource SubTextBrush}"
+                                                                           VerticalAlignment="Center"
+                                                                           Margin="0,0,10,0">
+                                                                    <Run Text="{Binding StartTime, StringFormat='{}{0:HH:mm}'}" />
+                                                                    <Run Text=" – " />
+                                                                    <Run Text="{Binding EndTime, StringFormat='{}{0:HH:mm}'}" />
+                                                                </TextBlock>
+                                                                <TextBlock Text="{Binding Name}"
+                                                                           FontSize="14"
+                                                                           FontWeight="SemiBold"
+                                                                           Foreground="{DynamicResource DefaultTextBrush}"
+                                                                           VerticalAlignment="Center"
+                                                                           Margin="0,0,8,0" />
+                                                                <Border IsVisible="{Binding IsEdited}"
+                                                                        Background="{DynamicResource SelectionPillBrush}"
+                                                                        BorderBrush="{DynamicResource ThemeBrush}"
+                                                                        BorderThickness="1"
+                                                                        CornerRadius="4"
+                                                                        Padding="6,1"
+                                                                        VerticalAlignment="Center">
+                                                                    <TextBlock Text="{DynamicResource ActivityEditBadge}"
+                                                                               FontSize="10"
+                                                                               Foreground="{DynamicResource ThemeBrush}" />
+                                                                </Border>
+                                                            </WrapPanel>
+
+                                                            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                                                <TextBlock Text="{Binding DurationText}"
+                                                                           FontSize="13"
+                                                                           FontWeight="SemiBold"
+                                                                           FontFeatures="tnum"
+                                                                           Foreground="{DynamicResource DefaultTextBrush}"
+                                                                           VerticalAlignment="Center"
+                                                                           Margin="0,0,4,0" />
+
+                                                                <!-- 右侧唯一铅笔编辑图标 -->
+                                                                <Button Classes="subtle"
+                                                                        Width="26" Height="26" Padding="0"
+                                                                        ToolTip.Tip="{DynamicResource ActivityEditButton}"
+                                                                        Command="{Binding #PageRoot.((vm:ActivityReviewViewModel)DataContext).OpenEditModalCommand}"
+                                                                        CommandParameter="{Binding}">
+                                                                    <Viewbox Width="13" Height="13">
+                                                                        <Canvas Width="16" Height="16">
+                                                                            <Path Data="M11.5 2.5a1.5 1.5 0 0 1 2.12 2.12l-7.8 7.8-3.02.9.9-3.02 7.8-7.8Z"
+                                                                                  Stroke="{DynamicResource SubTextBrush}"
+                                                                                  StrokeThickness="1.5"
+                                                                                  StrokeJoin="Round" />
+                                                                        </Canvas>
+                                                                    </Viewbox>
+                                                                </Button>
+
+                                                                <TextBlock Text="{Binding ExpandGlyph}"
+                                                                           FontSize="13"
+                                                                           Width="14"
+                                                                           TextAlignment="Center"
+                                                                           Foreground="{DynamicResource SubTextBrush}"
+                                                                           VerticalAlignment="Center" />
+                                                            </StackPanel>
+                                                        </Grid>
+
+                                                        <!-- 常用工具与计数 -->
+                                                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                                                            <TextBlock Grid.Column="0"
+                                                                       Text="{Binding TopToolsText}"
+                                                                       FontSize="12"
+                                                                       TextTrimming="CharacterEllipsis"
+                                                                       Foreground="{DynamicResource SubTextBrush}" />
+                                                            <TextBlock Grid.Column="1"
+                                                                       Text="{Binding ActivityCountText}"
+                                                                       FontSize="11"
+                                                                       FontFeatures="tnum"
+                                                                       Foreground="{DynamicResource SubTextBrush}" />
+                                                        </Grid>
+
+                                                        <!-- 用户备注 -->
+                                                        <Border IsVisible="{Binding HasNote}"
+                                                                Background="{DynamicResource Surface3Brush}"
+                                                                BorderBrush="{Binding AccentColorHex, Converter={StaticResource HexToColor}}"
+                                                                BorderThickness="2,0,0,0"
+                                                                CornerRadius="0,4,4,0"
+                                                                Padding="8,5"
+                                                                Margin="0,4,0,0">
+                                                            <TextBlock Text="{Binding Note}"
+                                                                       FontSize="12"
+                                                                       TextWrapping="Wrap"
+                                                                       Foreground="{DynamicResource DefaultTextBrush}" />
+                                                        </Border>
+                                                    </StackPanel>
+                                                </Border>
+
+                                                <!-- 展开后的应用与片段明细 -->
+                                                <StackPanel IsVisible="{Binding IsExpanded}" Margin="10,4,4,4" Spacing="4">
+                                                    <ItemsControl ItemsSource="{Binding Children}">
+                                                        <ItemsControl.ItemTemplate>
+                                                            <DataTemplate x:DataType="models:DailyActivityAppModel">
+                                                                <StackPanel Margin="0,2">
+                                                                    <Border Classes="listRow"
+                                                                            Padding="10,6"
+                                                                            Cursor="Hand"
+                                                                            Tag="{Binding}"
+                                                                            PointerPressed="OnActivityAppPointerPressed">
+                                                                        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
+                                                                            <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                                                                <TextBlock Text="{Binding Name}"
+                                                                                           FontSize="12"
+                                                                                           FontWeight="Medium"
+                                                                                           Foreground="{DynamicResource DefaultTextBrush}" />
+                                                                                <TextBlock Text="{Binding SessionCountText}"
+                                                                                           FontSize="11"
+                                                                                           FontFeatures="tnum"
+                                                                                           Foreground="{DynamicResource SubTextBrush}"
+                                                                                           VerticalAlignment="Center" />
+                                                                            </StackPanel>
+                                                                            <TextBlock Grid.Column="1"
+                                                                                       Text="{Binding DurationText}"
+                                                                                       FontSize="12"
+                                                                                       FontFeatures="tnum"
+                                                                                       Foreground="{DynamicResource SubTextBrush}"
+                                                                                       VerticalAlignment="Center" />
+                                                                            <TextBlock Grid.Column="2"
+                                                                                       Text="{Binding ExpandGlyph}"
+                                                                                       FontSize="12"
+                                                                                       Width="12"
+                                                                                       TextAlignment="Center"
+                                                                                       Foreground="{DynamicResource SubTextBrush}"
+                                                                                       VerticalAlignment="Center" />
+                                                                        </Grid>
+                                                                    </Border>
+
+                                                                    <ItemsControl ItemsSource="{Binding Sessions}"
+                                                                                  IsVisible="{Binding IsExpanded}"
+                                                                                  Margin="18,2,8,4">
+                                                                        <ItemsControl.ItemTemplate>
+                                                                            <DataTemplate x:DataType="models:DailyActivitySessionModel">
+                                                                                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10" Margin="0,2">
+                                                                                    <TextBlock Grid.Column="0"
+                                                                                               Text="{Binding Interval}"
+                                                                                               FontSize="11"
+                                                                                               FontFeatures="tnum"
+                                                                                               Foreground="{DynamicResource SubTextBrush}" />
+                                                                                    <TextBlock Grid.Column="1"
+                                                                                               Text="{Binding TitleHint}"
+                                                                                               IsVisible="{Binding HasTitleHint}"
+                                                                                               FontSize="11"
+                                                                                               TextTrimming="CharacterEllipsis"
+                                                                                               Foreground="{DynamicResource SubTextBrush}" />
+                                                                                    <TextBlock Grid.Column="2"
+                                                                                               Text="{Binding Duration}"
+                                                                                               FontSize="11"
+                                                                                               FontFeatures="tnum"
+                                                                                               Foreground="{DynamicResource SubTextBrush}" />
+                                                                                </Grid>
+                                                                            </DataTemplate>
+                                                                        </ItemsControl.ItemTemplate>
+                                                                    </ItemsControl>
+                                                                </StackPanel>
+                                                            </DataTemplate>
+                                                        </ItemsControl.ItemTemplate>
+                                                    </ItemsControl>
+
+                                                    <TextBlock IsVisible="{Binding IsGapVisible}"
+                                                               Text="{Binding GapText}"
+                                                               FontSize="11"
+                                                               FontFeatures="tnum"
+                                                               Foreground="{DynamicResource SubTextBrush}"
+                                                               Margin="10,2,0,0" />
+                                                </StackPanel>
+                                            </StackPanel>
+                                        </Grid>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <!-- 卡片底部统计与跳转 -->
+                        <Border BorderBrush="{DynamicResource DividerSubtleBrush}"
+                                BorderThickness="0,1,0,0"
+                                Padding="0,12,0,0"
+                                Margin="0,4,0,0">
+                            <Grid ColumnDefinitions="*,Auto">
+                                <TextBlock Grid.Column="0"
+                                           Text="{Binding TotalRawSessionsText}"
+                                           FontSize="12"
+                                           FontFeatures="tnum"
+                                           Foreground="{DynamicResource SubTextBrush}"
+                                           VerticalAlignment="Center" />
+                                <Button Grid.Column="1"
+                                        Classes="subtle"
+                                        Padding="8,4"
+                                        Command="{Binding OpenChartPageCommand}">
+                                    <StackPanel Orientation="Horizontal" Spacing="4">
+                                        <TextBlock Text="{DynamicResource ActivityReviewViewUsageStats}"
+                                                   FontSize="12"
+                                                   Foreground="{DynamicResource ThemeBrush}" />
+                                        <TextBlock Text="→"
+                                                   FontSize="12"
+                                                   Foreground="{DynamicResource ThemeBrush}" />
+                                    </StackPanel>
+                                </Button>
+                            </Grid>
+                        </Border>
+                    </StackPanel>
+                </Border>
+
+                <!-- 网页浏览分段 / 时段回退卡片 -->
+                <Border Classes="card" Padding="20,18" IsVisible="{Binding HasWebSection}">
+                    <StackPanel Spacing="12">
+                        <!-- 精确网页分段 -->
+                        <StackPanel IsVisible="{Binding HasWebSegments}" Spacing="10">
+                            <Grid ColumnDefinitions="*,Auto">
+                                <TextBlock Grid.Column="0" Classes="cardTitle"
+                                           Text="{DynamicResource ActivityReviewWebSegmentsTitle}" />
+                                <Border Grid.Column="1"
+                                        Background="{DynamicResource Surface3Brush}"
+                                        CornerRadius="{StaticResource RadiusSmall}"
+                                        Padding="8,2">
+                                    <TextBlock Text="{DynamicResource ActivityReviewWebSegmentsTag}"
+                                               FontSize="11"
+                                               Foreground="{DynamicResource SubTextBrush}" />
+                                </Border>
+                            </Grid>
+                            <TextBlock Text="{DynamicResource ActivityReviewWebSegmentsDesc}"
+                                       FontSize="12"
+                                       Foreground="{DynamicResource SubTextBrush}" />
+                            <ItemsControl ItemsSource="{Binding DailyWebSegments}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="models:DailyWebSegmentModel">
+                                        <Grid ColumnDefinitions="108,*,Auto" ColumnSpacing="10" Margin="0,4">
+                                            <TextBlock Grid.Column="0"
+                                                       Text="{Binding Interval}"
+                                                       FontSize="12"
+                                                       FontFeatures="tnum"
+                                                       Foreground="{DynamicResource SubTextBrush}" />
+                                            <StackPanel Grid.Column="1">
+                                                <TextBlock Text="{Binding SiteName}"
+                                                           FontSize="12"
+                                                           FontWeight="Medium"
+                                                           Foreground="{DynamicResource DefaultTextBrush}" />
+                                                <TextBlock Text="{Binding Title}"
+                                                           IsVisible="{Binding HasTitle}"
+                                                           FontSize="11"
+                                                           TextTrimming="CharacterEllipsis"
+                                                           Foreground="{DynamicResource SubTextBrush}" />
+                                            </StackPanel>
+                                            <TextBlock Grid.Column="2"
+                                                       Text="{Binding Duration}"
+                                                       FontSize="12"
+                                                       FontFeatures="tnum"
+                                                       Foreground="{DynamicResource SubTextBrush}" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+
+                        <!-- 按小时回退 -->
+                        <StackPanel IsVisible="{Binding ShowWebHourlyFallback}" Spacing="10">
+                            <Grid ColumnDefinitions="*,Auto">
+                                <TextBlock Grid.Column="0" Classes="cardTitle"
+                                           Text="{DynamicResource ActivityReviewWebHourly}" />
+                                <Border Grid.Column="1"
+                                        Background="{DynamicResource Surface3Brush}"
+                                        CornerRadius="{StaticResource RadiusSmall}"
+                                        Padding="8,2">
+                                    <TextBlock Text="{DynamicResource ActivityReviewHourlyTag}"
+                                               FontSize="11"
+                                               Foreground="{DynamicResource SubTextBrush}" />
+                                </Border>
+                            </Grid>
+                            <TextBlock Text="{DynamicResource ActivityReviewWebHourlyDesc}"
+                                       FontSize="12"
+                                       Foreground="{DynamicResource SubTextBrush}" />
+                            <ItemsControl ItemsSource="{Binding DailyWebHours}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="models:DailyWebHourModel">
+                                        <StackPanel Margin="0,2">
+                                            <Border Classes="listRow"
+                                                    Padding="8,6"
+                                                    Cursor="Hand"
+                                                    Tag="{Binding}"
+                                                    PointerPressed="OnWebHourPointerPressed">
+                                                <Grid ColumnDefinitions="64,*,Auto,Auto" ColumnSpacing="10">
+                                                    <TextBlock Grid.Column="0" Text="{Binding Hour}" FontSize="12" FontFeatures="tnum"
+                                                               Foreground="{DynamicResource SubTextBrush}" />
+                                                    <TextBlock Grid.Column="1" Text="{Binding SiteName}" FontSize="12"
+                                                               TextTrimming="CharacterEllipsis"
+                                                               Foreground="{DynamicResource DefaultTextBrush}" />
+                                                    <TextBlock Grid.Column="2" Text="{Binding Duration}" FontSize="12" FontFeatures="tnum"
+                                                               Foreground="{DynamicResource SubTextBrush}" />
+                                                    <TextBlock Grid.Column="3" Text="{Binding ExpandGlyph}" FontSize="12"
+                                                               Foreground="{DynamicResource SubTextBrush}" />
+                                                </Grid>
+                                            </Border>
+                                            <ItemsControl ItemsSource="{Binding Sites}" IsVisible="{Binding IsExpanded}" Margin="20,2,8,4">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate x:DataType="models:DailyWebSiteHourModel">
+                                                        <Grid ColumnDefinitions="*,Auto" Margin="0,2">
+                                                            <TextBlock Grid.Column="0" Text="{Binding Name}" FontSize="11"
+                                                                       Foreground="{DynamicResource SubTextBrush}" />
+                                                            <TextBlock Grid.Column="1" Text="{Binding Duration}" FontSize="11" FontFeatures="tnum"
+                                                                       Foreground="{DynamicResource SubTextBrush}" />
+                                                        </Grid>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+
+            <!-- ═══ 右栏：近期观察与证据迷你图 ═══ -->
+            <StackPanel Grid.Column="2" Spacing="16">
+                <Border Classes="card" Padding="20,18">
+                    <StackPanel Spacing="14">
+                        <TextBlock Classes="cardTitle" Text="{DynamicResource ActivityInsightsSectionTitle}" />
+
+                        <!-- 空观察状态 -->
+                        <Border IsVisible="{Binding IsEmptyInsights}"
+                                Background="{DynamicResource Surface3Brush}"
+                                CornerRadius="{StaticResource RadiusSmall}"
+                                Padding="14,16">
+                            <TextBlock Text="{Binding ActivityInsightsEmptyText}"
+                                       FontSize="12"
+                                       LineHeight="18"
+                                       TextWrapping="Wrap"
+                                       Foreground="{DynamicResource SubTextBrush}" />
+                        </Border>
+
+                        <!-- 观察卡片列表 -->
+                        <ItemsControl ItemsSource="{Binding ActivityInsights}"
+                                      IsVisible="{Binding HasActivityInsights}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="models:ActivityInsightCardModel">
+                                    <Border Background="{DynamicResource Surface3Brush}"
+                                            BorderBrush="{DynamicResource CardBorderBrush}"
+                                            BorderThickness="1"
+                                            CornerRadius="{StaticResource RadiusSmall}"
+                                            Padding="14,12"
+                                            Margin="0,0,0,12">
+                                        <StackPanel Spacing="8">
+                                            <!-- 类别徽章 -->
+                                            <Border HorizontalAlignment="Left"
+                                                    Background="{DynamicResource Surface2Brush}"
+                                                    BorderBrush="{Binding AccentColorHex, Converter={StaticResource HexToColor}}"
+                                                    BorderThickness="1"
+                                                    CornerRadius="4"
+                                                    Padding="7,2">
+                                                <TextBlock Text="{Binding BadgeLabel}"
+                                                           FontSize="11"
+                                                           FontWeight="SemiBold"
+                                                           Foreground="{Binding AccentColorHex, Converter={StaticResource HexToColor}}" />
+                                            </Border>
+
+                                            <TextBlock Text="{Binding Title}"
+                                                       FontSize="14"
+                                                       FontWeight="SemiBold"
+                                                       TextWrapping="Wrap"
+                                                       Foreground="{DynamicResource DefaultTextBrush}" />
+
+                                            <TextBlock Text="{Binding Summary}"
+                                                       FontSize="12"
+                                                       LineHeight="18"
+                                                       TextWrapping="Wrap"
+                                                       Foreground="{DynamicResource SubTextBrush}" />
+
+                                            <!-- 迷你柱状趋势图 -->
+                                            <Border IsVisible="{Binding HasChartBars}"
+                                                    Background="{DynamicResource Surface2Brush}"
+                                                    CornerRadius="6"
+                                                    Padding="10,8"
+                                                    Margin="0,2,0,0">
+                                                <StackPanel Spacing="6">
+                                                    <ItemsControl ItemsSource="{Binding ChartBars}">
+                                                        <ItemsControl.ItemsPanel>
+                                                            <ItemsPanelTemplate>
+                                                                <UniformGrid Rows="1" />
+                                                            </ItemsPanelTemplate>
+                                                        </ItemsControl.ItemsPanel>
+                                                        <ItemsControl.ItemTemplate>
+                                                            <DataTemplate x:DataType="models:ActivityInsightBarModel">
+                                                                <Grid Height="44" Margin="2,0">
+                                                                    <Border Width="14"
+                                                                            Height="{Binding HeightPx}"
+                                                                            VerticalAlignment="Bottom"
+                                                                            CornerRadius="3,3,0,0"
+                                                                            Background="{Binding ColorHex, Converter={StaticResource HexToColor}}"
+                                                                            ToolTip.Tip="{Binding Tooltip}" />
+                                                                </Grid>
+                                                            </DataTemplate>
+                                                        </ItemsControl.ItemTemplate>
+                                                    </ItemsControl>
+
+                                                    <Grid ColumnDefinitions="*,*">
+                                                        <TextBlock Grid.Column="0"
+                                                                   Text="{Binding AxisStartLabel}"
+                                                                   FontSize="10"
+                                                                   FontFeatures="tnum"
+                                                                   Foreground="{DynamicResource SubTextBrush}" />
+                                                        <TextBlock Grid.Column="1"
+                                                                   Text="{Binding AxisEndLabel}"
+                                                                   FontSize="10"
+                                                                   FontFeatures="tnum"
+                                                                   HorizontalAlignment="Right"
+                                                                   Foreground="{DynamicResource SubTextBrush}" />
+                                                    </Grid>
+                                                </StackPanel>
+                                            </Border>
+
+                                            <!-- 查看依据 -->
+                                            <Button Classes="subtle"
+                                                    HorizontalAlignment="Right"
+                                                    Padding="6,3"
+                                                    Command="{Binding #PageRoot.((vm:ActivityReviewViewModel)DataContext).OpenProofModalCommand}"
+                                                    CommandParameter="{Binding}">
+                                                <StackPanel Orientation="Horizontal" Spacing="4">
+                                                    <TextBlock Text="{DynamicResource ActivityInsightsViewProof}"
+                                                               FontSize="12"
+                                                               Foreground="{DynamicResource ThemeBrush}" />
+                                                    <TextBlock Text="›"
+                                                               FontSize="13"
+                                                               Foreground="{DynamicResource ThemeBrush}" />
+                                                </StackPanel>
+                                            </Button>
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </Grid>
+
+        <!-- ═══ 统一 3-Tab 活动编辑弹窗 ═══ -->
+        <base:PageModal IsOpen="{Binding IsEditModalOpen}"
+                        CloseCommand="{Binding CloseEditModalCommand}">
+            <Border Width="480"
+                    MaxWidth="520"
+                    Margin="24"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    Background="{DynamicResource PopupBackgroundBrush}"
+                    BorderBrush="{DynamicResource PopupBorderBrush}"
+                    BorderThickness="1"
+                    CornerRadius="{StaticResource RadiusLarge}"
+                    BoxShadow="{DynamicResource Elevation3}"
+                    Padding="22,20">
+                <StackPanel Spacing="16">
+                    <!-- 弹窗标题栏 -->
+                    <Grid ColumnDefinitions="*,Auto">
+                        <TextBlock Grid.Column="0"
+                                   Text="{Binding EditModalTitle}"
+                                   FontSize="15"
+                                   FontWeight="SemiBold"
+                                   Foreground="{DynamicResource DefaultTextBrush}"
+                                   VerticalAlignment="Center" />
+                        <Btn:IconButton Grid.Column="1"
+                                        Icon="ChromeClose"
+                                        FontSize="12"
+                                        Foreground="{DynamicResource SubTextBrush}"
+                                        Command="{Binding CloseEditModalCommand}" />
+                    </Grid>
+
+                    <!-- 三页签切换条 -->
+                    <Border Background="{DynamicResource Surface3Brush}"
+                            CornerRadius="{StaticResource RadiusMedium}"
+                            Padding="3">
+                        <UniformGrid Columns="3">
+                            <Border Classes="modalTabItem" Classes.active="{Binding IsEditTabModify}">
+                                <Button Classes="subtle"
+                                        HorizontalAlignment="Stretch"
+                                        HorizontalContentAlignment="Center"
+                                        Command="{Binding SwitchEditTabCommand}"
+                                        CommandParameter="0">
+                                    <TextBlock Text="{DynamicResource ActivityEditTabModify}"
+                                               FontSize="12"
+                                               FontWeight="Medium"
+                                               Foreground="{DynamicResource DefaultTextBrush}" />
+                                </Button>
+                            </Border>
+
+                            <Border Classes="modalTabItem" Classes.active="{Binding IsEditTabSplit}">
+                                <Button Classes="subtle"
+                                        HorizontalAlignment="Stretch"
+                                        HorizontalContentAlignment="Center"
+                                        IsEnabled="{Binding CanEditSplitTab}"
+                                        Command="{Binding SwitchEditTabCommand}"
+                                        CommandParameter="1">
+                                    <TextBlock Text="{DynamicResource ActivityEditTabSplit}"
+                                               FontSize="12"
+                                               FontWeight="Medium"
+                                               Foreground="{DynamicResource DefaultTextBrush}" />
+                                </Button>
+                            </Border>
+
+                            <Border Classes="modalTabItem" Classes.active="{Binding IsEditTabMerge}">
+                                <Button Classes="subtle"
+                                        HorizontalAlignment="Stretch"
+                                        HorizontalContentAlignment="Center"
+                                        IsEnabled="{Binding CanEditMergeTab}"
+                                        Command="{Binding SwitchEditTabCommand}"
+                                        CommandParameter="2">
+                                    <TextBlock Text="{DynamicResource ActivityEditTabMerge}"
+                                               FontSize="12"
+                                               FontWeight="Medium"
+                                               Foreground="{DynamicResource DefaultTextBrush}" />
+                                </Button>
+                            </Border>
+                        </UniformGrid>
+                    </Border>
+
+                    <!-- Tab 0: 修改信息 -->
+                    <StackPanel IsVisible="{Binding IsEditTabModify}" Spacing="12">
+                        <StackPanel Spacing="6">
+                            <TextBlock Text="{DynamicResource ActivityEditNameLabel}"
+                                       FontSize="12"
+                                       Foreground="{DynamicResource SubTextBrush}" />
+                            <TextBox Text="{Binding EditName, Mode=TwoWay}" MaxLength="60" />
+                        </StackPanel>
+
+                        <StackPanel Spacing="6">
+                            <TextBlock Text="{DynamicResource ActivityEditCategoryLabel}"
+                                       FontSize="12"
+                                       Foreground="{DynamicResource SubTextBrush}" />
+                            <select:Select IsShowIcon="False"
+                                           Options="{Binding EditCategoryOptions}"
+                                           SelectedItem="{Binding EditSelectedCategory, Mode=TwoWay}" />
+                        </StackPanel>
+
+                        <StackPanel Spacing="6">
+                            <TextBlock Text="{DynamicResource ActivityEditNoteLabel}"
+                                       FontSize="12"
+                                       Foreground="{DynamicResource SubTextBrush}" />
+                            <TextBox Text="{Binding EditNote, Mode=TwoWay}"
+                                     AcceptsReturn="True"
+                                     TextWrapping="Wrap"
+                                     MinHeight="68"
+                                     MaxHeight="120"
+                                     Watermark="{DynamicResource ActivityEditNoteWatermark}" />
+                        </StackPanel>
+
+                        <TextBlock Text="{DynamicResource ActivityEditScopeHint}"
+                                   FontSize="11"
+                                   TextWrapping="Wrap"
+                                   Foreground="{DynamicResource SubTextBrush}" />
+                    </StackPanel>
+
+                    <!-- Tab 1: 拆分 -->
+                    <StackPanel IsVisible="{Binding IsEditTabSplit}" Spacing="12">
+                        <StackPanel Spacing="6">
+                            <TextBlock Text="{DynamicResource ActivityEditSplitBoundaryLabel}"
+                                       FontSize="12"
+                                       Foreground="{DynamicResource SubTextBrush}" />
+                            <select:Select IsShowIcon="False"
+                                           Options="{Binding SplitBoundaryOptions}"
+                                           SelectedItem="{Binding SelectedSplitBoundary, Mode=TwoWay}" />
+                        </StackPanel>
+                        <TextBlock Text="{DynamicResource ActivityEditSplitDesc}"
+                                   FontSize="12"
+                                   LineHeight="18"
+                                   TextWrapping="Wrap"
+                                   Foreground="{DynamicResource SubTextBrush}" />
+                    </StackPanel>
+
+                    <!-- Tab 2: 向后合并 -->
+                    <StackPanel IsVisible="{Binding IsEditTabMerge}" Spacing="12">
+                        <StackPanel Spacing="6">
+                            <TextBlock Text="{DynamicResource ActivityEditMergeTargetLabel}"
+                                       FontSize="12"
+                                       Foreground="{DynamicResource SubTextBrush}" />
+                            <Border Background="{DynamicResource Surface3Brush}"
+                                    BorderBrush="{DynamicResource CardBorderBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="{StaticResource RadiusSmall}"
+                                    Padding="12,10">
+                                <TextBlock Text="{Binding MergeTargetSummary}"
+                                           FontSize="13"
+                                           TextWrapping="Wrap"
+                                           Foreground="{DynamicResource DefaultTextBrush}" />
+                            </Border>
+                        </StackPanel>
+                        <TextBlock Text="{DynamicResource ActivityEditMergeDesc}"
+                                   FontSize="12"
+                                   LineHeight="18"
+                                   TextWrapping="Wrap"
+                                   Foreground="{DynamicResource SubTextBrush}" />
+                    </StackPanel>
+
+                    <!-- 底部按钮 -->
+                    <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="8" Margin="0,4,0,0">
+                        <Btn:Button Grid.Column="0"
+                                    IsVisible="{Binding CanRestoreGroup}"
+                                    Content="{DynamicResource ActivityEditRestoreAuto}"
+                                    Height="32"
+                                    Padding="12,0"
+                                    Command="{Binding RestoreGroupCommand}" />
+                        <Btn:Button Grid.Column="2"
+                                    Content="{DynamicResource Cancel}"
+                                    Width="84" Height="32"
+                                    Command="{Binding CloseEditModalCommand}" />
+                        <Btn:Button Grid.Column="3"
+                                    Classes="primary"
+                                    IsVisible="{Binding IsEditTabModify}"
+                                    Content="{DynamicResource ActivityEditSave}"
+                                    Width="88" Height="32"
+                                    Command="{Binding ConfirmEditModalCommand}" />
+                        <Btn:Button Grid.Column="3"
+                                    Classes="primary"
+                                    IsVisible="{Binding IsEditTabSplit}"
+                                    Content="{DynamicResource ActivityEditConfirmSplit}"
+                                    Width="98" Height="32"
+                                    Command="{Binding ConfirmEditModalCommand}" />
+                        <Btn:Button Grid.Column="3"
+                                    Classes="primary"
+                                    IsVisible="{Binding IsEditTabMerge}"
+                                    Content="{DynamicResource ActivityEditConfirmMerge}"
+                                    Width="98" Height="32"
+                                    Command="{Binding ConfirmEditModalCommand}" />
+                    </Grid>
+                </StackPanel>
+            </Border>
+        </base:PageModal>
+
+        <!-- ═══ 观察依据详情弹窗 ═══ -->
+        <base:PageModal IsOpen="{Binding IsProofModalOpen}"
+                        CloseCommand="{Binding CloseProofModalCommand}">
+            <Border x:Name="ProofModalRoot"
+                    Width="500"
+                    MaxWidth="540"
+                    MaxHeight="600"
+                    Margin="24"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    Background="{DynamicResource PopupBackgroundBrush}"
+                    BorderBrush="{DynamicResource PopupBorderBrush}"
+                    BorderThickness="1"
+                    CornerRadius="{StaticResource RadiusLarge}"
+                    BoxShadow="{DynamicResource Elevation3}"
+                    Padding="22,20">
+                <Grid RowDefinitions="Auto,*,Auto" RowSpacing="12">
+                    <!-- 弹窗头部 -->
+                    <Grid Grid.Row="0" ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                        <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                            <Border Background="{DynamicResource Surface3Brush}"
+                                    CornerRadius="4"
+                                    Padding="7,2"
+                                    VerticalAlignment="Center">
+                                <TextBlock Text="{Binding ProofCard.BadgeLabel}"
+                                           FontSize="11"
+                                           FontWeight="SemiBold"
+                                           Foreground="{DynamicResource ThemeBrush}" />
+                            </Border>
+                            <TextBlock Text="{Binding ProofCard.Title}"
+                                       FontSize="15"
+                                       FontWeight="SemiBold"
+                                       TextTrimming="CharacterEllipsis"
+                                       Foreground="{DynamicResource DefaultTextBrush}"
+                                       VerticalAlignment="Center" />
+                        </StackPanel>
+                        <Btn:IconButton Grid.Column="1"
+                                        Icon="ChromeClose"
+                                        FontSize="12"
+                                        Foreground="{DynamicResource SubTextBrush}"
+                                        Command="{Binding CloseProofModalCommand}" />
+                    </Grid>
+
+                    <!-- 内容与按日依据列表 -->
+                    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                        <StackPanel Spacing="12">
+                            <TextBlock Text="{Binding ProofCard.Summary}"
+                                       FontSize="13"
+                                       LineHeight="20"
+                                       TextWrapping="Wrap"
+                                       Foreground="{DynamicResource DefaultTextBrush}" />
+
+                            <StackPanel Spacing="2">
+                                <TextBlock Text="{Binding ProofCard.WindowCaption}"
+                                           FontSize="11"
+                                           Foreground="{DynamicResource SubTextBrush}" />
+                                <TextBlock Text="{Binding ProofCard.ExclusionCaption}"
+                                           IsVisible="{Binding ProofCard.HasExclusionCaption}"
+                                           FontSize="11"
+                                           Foreground="{DynamicResource SubTextBrush}" />
+                            </StackPanel>
+
+                            <ItemsControl ItemsSource="{Binding ProofCard.EvidenceDays}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="models:ActivityInsightEvidenceDayModel">
+                                        <Border Classes="proofRow"
+                                                Margin="0,0,0,8"
+                                                Tag="{Binding}"
+                                                PointerPressed="OnProofDayPointerPressed">
+                                            <StackPanel Spacing="6">
+                                                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
+                                                    <TextBlock Grid.Column="0"
+                                                               Text="{Binding DateLabel}"
+                                                               FontSize="12"
+                                                               FontWeight="Medium"
+                                                               FontFeatures="tnum"
+                                                               Foreground="{DynamicResource DefaultTextBrush}" />
+                                                    <TextBlock Grid.Column="1"
+                                                               Text="{Binding ValueLabel}"
+                                                               FontSize="12"
+                                                               FontWeight="SemiBold"
+                                                               FontFeatures="tnum"
+                                                               Foreground="{DynamicResource DefaultTextBrush}" />
+                                                    <TextBlock Grid.Column="2"
+                                                               Text="{Binding SessionCountLabel}"
+                                                               FontSize="11"
+                                                               FontFeatures="tnum"
+                                                               Foreground="{DynamicResource SubTextBrush}" />
+                                                </Grid>
+                                                <base:RatioBar Ratio="{Binding MeterRatio}"
+                                                               Height="6"
+                                                               CornerRadius="3"
+                                                               BarBrush="{Binding AccentColorHex, Converter={StaticResource HexToColor}}" />
+                                                <TextBlock Text="{Binding BaselineLabel}"
+                                                           IsVisible="{Binding HasBaselineLabel}"
+                                                           FontSize="11"
+                                                           FontFeatures="tnum"
+                                                           Foreground="{DynamicResource SubTextBrush}" />
+                                            </StackPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </ScrollViewer>
+
+                    <TextBlock Grid.Row="2"
+                               Text="{DynamicResource ActivityInsightsProofJumpTip}"
+                               FontSize="11"
+                               Foreground="{DynamicResource SubTextBrush}" />
+                </Grid>
+            </Border>
+        </base:PageModal>
+    </StackPanel>
+</UserControl>

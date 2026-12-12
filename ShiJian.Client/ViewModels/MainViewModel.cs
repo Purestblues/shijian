@@ -26,7 +26,7 @@ public class MainViewModel : MainWindowModel, IToastService, INavigationService,
     private readonly IServiceProvider _serviceProvider;
     private readonly IShiJianApiClient _apiClient;
     private readonly IProcessService _processService;
-    private readonly string[] _pages = [nameof(IndexPage), nameof(ChartPage), nameof(DataPage), nameof(CategoryPage)];
+    private readonly string[] _pages = [nameof(IndexPage), nameof(ActivityReviewPage), nameof(ChartPage), nameof(DataPage), nameof(CategoryPage)];
     private readonly CompositeDisposable _disposables = new();
     private readonly CancellationTokenSource _connectionCts = new();
     private bool _isConnectionMonitoringStarted;
@@ -208,6 +208,14 @@ public class MainViewModel : MainWindowModel, IToastService, INavigationService,
             },
             new NavigationItemModel
             {
+                Title = ResolveNavTitle("SideActivityReview", "回顾"),
+                UnSelectedIcon = IconTypes.DateTimeMirrored,
+                SelectedIcon = IconTypes.DateTimeMirrored,
+                Uri = nameof(ActivityReviewPage),
+                ID = 0,
+            },
+            new NavigationItemModel
+            {
                 Title = ResolveNavTitle("SideStatistics", "统计"),
                 UnSelectedIcon = IconTypes.ZeroBars,
                 SelectedIcon = IconTypes.ZeroBars,
@@ -252,6 +260,7 @@ public class MainViewModel : MainWindowModel, IToastService, INavigationService,
             item.Title = item.Uri switch
             {
                 nameof(IndexPage) => ResolveNavTitle("SideOverview", "概览"),
+                nameof(ActivityReviewPage) => ResolveNavTitle("SideActivityReview", "回顾"),
                 nameof(ChartPage) => ResolveNavTitle("SideStatistics", "统计"),
                 nameof(DataPage) => ResolveNavTitle("SideDetails", "详细"),
                 nameof(CategoryPage) => ResolveNavTitle("SideSort", "分类"),

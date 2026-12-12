@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using ShiJian.Client.Models;
 using ShiJian.Client.Shared.Models;
@@ -18,6 +19,38 @@ public static class DailyActivityBuilder
     private const int SameApplicationGapLimitSeconds = 60;
     private const int ActivityInterruptionLimitSeconds = 10 * 60;
     private const int ActivityInterruptionSpanLimitSeconds = 12 * 60;
+
+    private static readonly string[] NordCategoryPalette =
+    [
+        "#78A0F0", // Frost Blue
+        "#4D968E", // Aurora Teal
+        "#B48EAD", // Aurora Violet
+        "#D08770", // Aurora Orange
+        "#5E81AC", // Frost Slate
+        "#EBCB8B"  // Aurora Sun
+    ];
+
+    public static string ResolveCategoryColorHex(int categoryId, string? categoryName)
+    {
+        if (categoryId <= 0)
+            return "#8C97AB";
+        var idx = Math.Abs(categoryId - 1) % NordCategoryPalette.Length;
+        if (!string.IsNullOrWhiteSpace(categoryName))
+        {
+            var trimmed = categoryName.Trim();
+            if (trimmed.Contains("设计", StringComparison.OrdinalIgnoreCase) || trimmed.Contains("Design", StringComparison.OrdinalIgnoreCase))
+                return "#4D968E";
+            if (trimmed.Contains("娱乐", StringComparison.OrdinalIgnoreCase) || trimmed.Contains("影音", StringComparison.OrdinalIgnoreCase) || trimmed.Contains("Video", StringComparison.OrdinalIgnoreCase))
+                return "#B48EAD";
+            if (trimmed.Contains("阅读", StringComparison.OrdinalIgnoreCase) || trimmed.Contains("学习", StringComparison.OrdinalIgnoreCase) || trimmed.Contains("Read", StringComparison.OrdinalIgnoreCase))
+                return "#D08770";
+            if (trimmed.Contains("文档", StringComparison.OrdinalIgnoreCase) || trimmed.Contains("写作", StringComparison.OrdinalIgnoreCase) || trimmed.Contains("Doc", StringComparison.OrdinalIgnoreCase))
+                return "#5E81AC";
+            if (trimmed.Contains("开发", StringComparison.OrdinalIgnoreCase) || trimmed.Contains("代码", StringComparison.OrdinalIgnoreCase) || trimmed.Contains("Dev", StringComparison.OrdinalIgnoreCase))
+                return "#78A0F0";
+        }
+        return NordCategoryPalette[idx];
+    }
 
     public static string ComputeStableSourceKey(AppSessionModel session)
     {
@@ -113,6 +146,199 @@ public static class DailyActivityBuilder
             Groups = groups,
             StaleSourceCount = staleCount
         };
+    }
+
+    public static ActivityHeroSummaryModel BuildHeroSummary(
+        IReadOnlyList<DailyActivityGroupModel> groups,
+        DateTime selectedDate,
+        DateTime todayDate,
+        DateTime nowLocal)
+    {
+        var isToday = selectedDate.Date == todayDate.Date;
+        var periodWord = isToday
+            ? Text(ResourceStrings.ActivityReviewToday, "Today")
+            : Text(ResourceStrings.ActivityReviewThisDay, "This day");
+
+        if (groups.Count == 0)
+        {
+            return new ActivityHeroSummaryModel
+            {
+                Eyebrow = isToday
+                    ? string.Format(CultureInfo.CurrentCulture, Text(ResourceStrings.ActivityReviewHeroEyebrowToday, "{0} total 0m · up to {1}"), periodWord, nowLocal.ToString("HH:mm", CultureInfo.InvariantCulture))
+                    : string.Format(CultureInfo.CurrentCulture, Text(ResourceStrings.ActivityReviewHeroEyebrowPast, "{0} total 0m · full day"), periodWord),
+                Headline = Text(ResourceStrings.ActivityReviewHeroEmptyHeadline, "No recorded computer activity on this day"),
+                Narrative = Text(ResourceStrings.ActivityReviewNoSessions, "No application sessions are available for this date."),
+                HasData = false,
+                CategorySlices = []
+            };
+        }
+
+        var totalSeconds = groups.Sum(g => g.ActiveSeconds);
+        var durationText = InsightBuilder.FormatDuration(totalSeconds);
+        var cutoffText = isToday
+            ? string.Format(CultureInfo.CurrentCulture, Text(ResourceStrings.ActivityReviewRecordedThrough, "up to {0}"), nowLocal.ToString("HH:mm", CultureInfo.InvariantCulture))
+            : Text(ResourceStrings.ActivityReviewFullDayRecord, "full day record");
+
+        var eyebrow = $"{periodWord} · {durationText} · {cutoffText}";
+
+        var slices = groups
+            .GroupBy(g => string.IsNullOrWhiteSpace(g.CategoryName) ? g.Name : g.CategoryName, StringComparer.Ordinal)
+            .Select(g =>
+            {
+                var first = g.First();
+                var secs = g.Sum(x => x.ActiveSeconds);
+                return new ActivityCategorySliceModel
+                {
+                    Name = g.Key,
+                    Seconds = secs,
+                    DurationText = InsightBuilder.FormatDuration(secs),
+                    ColorHex = ResolveCategoryColorHex(first.CategoryId, g.Key)
+                };
+            })
+            .OrderByDescending(s => s.Seconds)
+            .ToList();
+
+        string headline;
+        if (slices.Count >= 2 && slices[0].Seconds * 2 <= totalSeconds)
+        {
+            headline = string.Format(
+                CultureInfo.CurrentCulture,
+                Text(ResourceStrings.ActivityReviewHeroMixedHeadline, "{0} focused on {1} and {2}"),
+                periodWord,
+                slices[0].Name,
+                slices[1].Name);
+        }
+        else
+        {
+            headline = string.Format(
+                CultureInfo.CurrentCulture,
+                Text(ResourceStrings.ActivityReviewHeroMainHeadline, "{0} mainly spent on {1}"),
+                periodWord,
+                slices[0].Name);
+        }
+
+        var morningLabel = Text(ResourceStrings.ActivityInsightsSlotMorning, "Morning");
+        var afternoonLabel = Text(ResourceStrings.ActivityInsightsSlotAfternoon, "Afternoon");
+        var eveningLabel = Text(ResourceStrings.ActivityInsightsSlotEvening, "Evening");
+        var thenJoiner = Text(ResourceStrings.ActivityReviewThenJoiner, ", then ");
+
+        var periods = new (string Label, int StartHour, int EndHour)[]
+        {
+            (morningLabel, 0, 12),
+            (afternoonLabel, 12, 18),
+            (eveningLabel, 18, 24)
+        };
+
+        var clauses = new List<string>();
+        foreach (var (label, startH, endH) in periods)
+        {
+            var periodGroups = groups
+                .Where(g => g.StartTime.Hour >= startH && g.StartTime.Hour < endH)
+                .Select(g => g.Name)
+                .Distinct(StringComparer.Ordinal)
+                .ToList();
+            if (periodGroups.Count == 0) continue;
+            clauses.Add($"{label}: {string.Join(thenJoiner, periodGroups)}");
+        }
+
+        var narrative = clauses.Count > 0 ? string.Join(" · ", clauses) : string.Empty;
+
+        return new ActivityHeroSummaryModel
+        {
+            Eyebrow = eyebrow,
+            Headline = headline,
+            Narrative = narrative,
+            HasData = true,
+            CategorySlices = slices
+        };
+    }
+
+    public static List<DailyWebSegmentModel> BuildDailyWebSegments(
+        IReadOnlyList<WebActivitySegmentDataModel>? webSegments)
+    {
+        if (webSegments == null || webSegments.Count == 0)
+            return [];
+
+        return webSegments
+            .Where(seg => seg.Duration > 0)
+            .OrderBy(seg => seg.StartTime)
+            .ThenBy(seg => seg.Id)
+            .Select(seg =>
+            {
+                var localStart = ToLocal(seg.StartTime);
+                var localEnd = ToLocal(seg.EndTime);
+                var siteName = !string.IsNullOrWhiteSpace(seg.SiteName) ? seg.SiteName : seg.Domain;
+                return new DailyWebSegmentModel
+                {
+                    Interval = $"{localStart:HH:mm} – {localEnd:HH:mm}",
+                    SiteName = siteName,
+                    Title = seg.Title?.Trim() ?? string.Empty,
+                    Duration = InsightBuilder.FormatDuration(seg.Duration),
+                    ActiveSeconds = seg.Duration
+                };
+            })
+            .ToList();
+    }
+
+    public static List<DailyWebHourModel> BuildDailyWebHours(
+        EntityHoursModel usageHours,
+        IReadOnlyList<WebActivitySegmentDataModel>? webSegments = null)
+    {
+        var rows = usageHours.Rows
+            .Where(row => string.Equals(row.Kind, "site", StringComparison.Ordinal))
+            .ToList();
+        var hours = new List<DailyWebHourModel>();
+
+        for (var index = 0; index < usageHours.Labels.Count; index++)
+        {
+            var hasBucketTime = DateTimeOffset.TryParse(
+                usageHours.Labels[index],
+                CultureInfo.InvariantCulture,
+                DateTimeStyles.RoundtripKind,
+                out var bucketOffset);
+
+            if (hasBucketTime && webSegments != null && webSegments.Count > 0)
+            {
+                var bucketStartUtc = bucketOffset.UtcDateTime;
+                var bucketEndUtc = bucketStartUtc.AddHours(1);
+                var coveredByExactSegments = webSegments.Any(seg =>
+                {
+                    if (seg.Duration <= 0) return false;
+                    var segStartUtc = ToUtc(seg.StartTime);
+                    var segEndUtc = ToUtc(seg.EndTime);
+                    return segStartUtc < bucketEndUtc && segEndUtc > bucketStartUtc;
+                });
+                if (coveredByExactSegments)
+                    continue;
+            }
+
+            var sites = rows
+                .Where(row => row.Values.Length > index && row.Values[index] > 0)
+                .Select(row => new DailyWebSiteHourModel
+                {
+                    Name = row.Name,
+                    Duration = InsightBuilder.FormatDuration(row.Values[index]),
+                    ActiveSeconds = (long)row.Values[index]
+                })
+                .OrderByDescending(site => site.ActiveSeconds)
+                .ToList();
+            if (sites.Count == 0) continue;
+
+            var label = hasBucketTime
+                ? bucketOffset.LocalDateTime.ToString("HH:00", CultureInfo.CurrentCulture)
+                : usageHours.Labels[index];
+            var totalSeconds = rows.Sum(row => row.Values.Length > index ? row.Values[index] : 0);
+
+            hours.Add(new DailyWebHourModel
+            {
+                Hour = label,
+                SiteName = string.Join(" · ", sites.Take(2).Select(site => site.Name)),
+                Duration = InsightBuilder.FormatDuration(totalSeconds),
+                Sites = sites
+            });
+        }
+
+        return hours;
     }
 
     public static List<ActivityEditGroupDataModel> BuildEditsWithUpdate(
@@ -350,6 +576,14 @@ public static class DailyActivityBuilder
             ? editGroup!.Note!
             : string.Empty;
 
+        var topTools = children
+            .GroupBy(c => c.Name, StringComparer.Ordinal)
+            .Select(g => new { Name = g.Key, Seconds = g.Sum(x => x.ActiveSeconds) })
+            .OrderByDescending(x => x.Seconds)
+            .Take(3)
+            .Select(x => x.Name)
+            .ToList();
+
         var appCount = children.Select(child => child.Name).Distinct(StringComparer.Ordinal).Count();
         var countText = string.Format(Text(ResourceStrings.ActivityReviewAppCount, "{0} apps"), appCount)
                         + " · "
@@ -369,6 +603,8 @@ public static class DailyActivityBuilder
             AppCount = appCount,
             SessionCount = groupSessions.Count,
             ActivityCountText = countText,
+            TopToolsText = string.Join(" · ", topTools),
+            AccentColorHex = ResolveCategoryColorHex(categoryId, categoryName),
             CategoryId = categoryId,
             CategoryName = categoryName,
             Note = note,
@@ -384,7 +620,30 @@ public static class DailyActivityBuilder
         {
             var group = groups[i];
             group.GroupIndex = i;
+            group.IsFirstGroup = i == 0;
+            group.IsLastGroup = i == groups.Count - 1;
             group.CanMergeWithNext = i < groups.Count - 1;
+
+            if (i > 0)
+            {
+                var gapBeforeSecs = (long)(group.StartTime - groups[i - 1].EndTime).TotalSeconds;
+                if (gapBeforeSecs >= ActivityGapLimitSeconds)
+                {
+                    group.GapBeforeText = string.Format(
+                        CultureInfo.CurrentCulture,
+                        Text(ResourceStrings.ActivityReviewNoRecordGap, "Unrecorded · {0}"),
+                        InsightBuilder.FormatDuration(gapBeforeSecs));
+                }
+                else
+                {
+                    group.GapBeforeText = string.Empty;
+                }
+            }
+            else
+            {
+                group.GapBeforeText = string.Empty;
+            }
+
             for (var c = 0; c < group.Children.Count; c++)
             {
                 group.Children[c].GroupIndex = i;
@@ -429,6 +688,10 @@ public static class DailyActivityBuilder
                 GapText = string.Format(Text(ResourceStrings.ActivityReviewGap, "{0} gap"),
                     InsightBuilder.FormatDuration(gapSeconds)),
                 HasGap = gapSeconds > 0,
+                SessionCountText = string.Format(
+                    CultureInfo.CurrentCulture,
+                    Text(ResourceStrings.ActivityReviewRecordCount, "{0} records"),
+                    appSessions.Count),
                 SourceKeys = appSessions.Select(ComputeStableSourceKey).ToList(),
                 Sessions = appSessions.Select(item => new DailyActivitySessionModel
                 {

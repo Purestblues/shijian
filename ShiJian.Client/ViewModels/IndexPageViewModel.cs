@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
@@ -40,7 +39,6 @@ public partial class IndexPageViewModel : IndexPageModel
     private readonly IAppEventService _appEventService;
     private readonly IEntityData _entityData;
     private readonly IAppData _appDataService;
-    private readonly IData _dataService;
 
     // 图表原始数据缓存（换主题时本地重建，不重复请求）
     private EntityHoursModel? _entityHours;
@@ -50,10 +48,6 @@ public partial class IndexPageViewModel : IndexPageModel
     private DateTime _activeStart = DateTime.Now.Date;
     private DateTime _activeEnd = DateTime.Now.Date;
     private bool _suppressCustomRangeReload;
-    private bool _activityReviewHasLoaded;
-    private List<AppSessionModel> _activityReviewSessions = [];
-    private List<ActivityEditGroupDataModel> _activityReviewEdits = [];
-    private List<WindowTitleSegmentDataModel> _activityTitleSegments = [];
 
     public IndexPageViewModel(
         IWebData webData,
@@ -63,8 +57,7 @@ public partial class IndexPageViewModel : IndexPageModel
         IStateService stateService,
         IAppEventService appEventService,
         IEntityData entityData,
-        IAppData appData,
-        IData data)
+        IAppData appData)
     {
         _webDataService = webData;
         _categoryService = categories;
@@ -74,7 +67,6 @@ public partial class IndexPageViewModel : IndexPageModel
         _appEventService = appEventService;
         _entityData = entityData;
         _appDataService = appData;
-        _dataService = data;
 
         ToDetailCommand = AsyncRelayCommand.CreateFromTask<object>(OnToDetailAsync).DisposeWith(Disposables);
         CategoryClickCommand = AsyncRelayCommand.Create<object>(OnCategoryClick).DisposeWith(Disposables);
@@ -82,46 +74,8 @@ public partial class IndexPageViewModel : IndexPageModel
         PreviousPeriodCommand = AsyncRelayCommand.CreateFromTask<object>(_ => ShiftPeriodAsync(-1)).DisposeWith(Disposables);
         NextPeriodCommand = AsyncRelayCommand.CreateFromTask<object>(_ => ShiftPeriodAsync(1)).DisposeWith(Disposables);
         OpenRankingCommand = AsyncRelayCommand.Create<object>(OnOpenRanking).DisposeWith(Disposables);
-        PreviousActivityDayCommand = AsyncRelayCommand.CreateFromTask(ShiftActivityDayAsync).DisposeWith(Disposables);
-        NextActivityDayCommand = AsyncRelayCommand.CreateFromTask(MoveToNextActivityDayAsync)
-            .WithCanExecute(_ => CanMoveNextActivityDay)
-            .DisposeWith(Disposables);
-        TodayActivityDayCommand = AsyncRelayCommand.CreateFromTask(ShowTodayActivityDayAsync).DisposeWith(Disposables);
-        ToggleActivityGroupCommand = AsyncRelayCommand.Create<DailyActivityGroupModel>(group =>
-        {
-            if (group != null) group.IsExpanded = !group.IsExpanded;
-        }).DisposeWith(Disposables);
-        ToggleActivityAppCommand = AsyncRelayCommand.Create<DailyActivityAppModel>(app =>
-        {
-            if (app != null) app.IsExpanded = !app.IsExpanded;
-        }).DisposeWith(Disposables);
-        ToggleWebHourCommand = AsyncRelayCommand.Create<DailyWebHourModel>(hour =>
-        {
-            if (hour != null) hour.IsExpanded = !hour.IsExpanded;
-        }).DisposeWith(Disposables);
-        ToggleActivityInsightCommand = AsyncRelayCommand.Create<ActivityInsightCardModel>(insight =>
-        {
-            if (insight != null) insight.IsExpanded = !insight.IsExpanded;
-        }).DisposeWith(Disposables);
-        JumpToActivityDateCommand = AsyncRelayCommand.CreateFromTask<DateTime>(JumpToActivityDateAsync)
-            .DisposeWith(Disposables);
-        UndoActivityEditCommand = AsyncRelayCommand.CreateFromTask(UndoActivityEditAsync)
-            .WithCanExecute(_ => CanUndoActivityEdit && !IsActivityEditBusy)
-            .DisposeWith(Disposables);
-        ResetActivityEditsCommand = AsyncRelayCommand.CreateFromTask(ResetActivityEditsAsync)
-            .WithCanExecute(_ => HasActivityEdits && !IsActivityEditBusy)
-            .DisposeWith(Disposables);
-        SaveActivityGroupEditCommand = AsyncRelayCommand.CreateFromTask<DailyActivityGroupModel>(SaveActivityGroupEditAsync)
-            .DisposeWith(Disposables);
-        SplitActivityAppCommand = AsyncRelayCommand.CreateFromTask<DailyActivityAppModel>(SplitActivityAppAsync)
-            .DisposeWith(Disposables);
-        MergeNextActivityGroupCommand = AsyncRelayCommand.CreateFromTask<DailyActivityGroupModel>(MergeNextActivityGroupAsync)
-            .DisposeWith(Disposables);
-        ResetActivityGroupCommand = AsyncRelayCommand.CreateFromTask<DailyActivityGroupModel>(ResetActivityGroupAsync)
-            .DisposeWith(Disposables);
 
         InitializeStaticData();
-        UpdateActivityReviewDateLabel();
 
         ChartColorHelper.ThemeChanged += OnThemeChanged;
 
@@ -137,20 +91,6 @@ public partial class IndexPageViewModel : IndexPageModel
     public ICommand PreviousPeriodCommand { get; }
     public ICommand NextPeriodCommand { get; }
     public ICommand OpenRankingCommand { get; }
-    public ICommand PreviousActivityDayCommand { get; }
-    public ICommand NextActivityDayCommand { get; }
-    public ICommand TodayActivityDayCommand { get; }
-    public ICommand ToggleActivityGroupCommand { get; }
-    public ICommand ToggleActivityAppCommand { get; }
-    public ICommand ToggleWebHourCommand { get; }
-    public ICommand ToggleActivityInsightCommand { get; }
-    public ICommand JumpToActivityDateCommand { get; }
-    public ICommand UndoActivityEditCommand { get; }
-    public ICommand ResetActivityEditsCommand { get; }
-    public ICommand SaveActivityGroupEditCommand { get; }
-    public ICommand SplitActivityAppCommand { get; }
-    public ICommand MergeNextActivityGroupCommand { get; }
-    public ICommand ResetActivityGroupCommand { get; }
 
 
     private void InitializeStaticData()
@@ -221,16 +161,8 @@ public partial class IndexPageViewModel : IndexPageModel
             PeriodLabel = range.PeriodLabel;
             CanPageForward = range.CanPageForward;
         }
-        var restoreTask = RestoreCachedDataOrLoadAsync(
+        return RestoreCachedDataOrLoadAsync(
             restored, _stateService, _appEventService, LoadDataAsync);
-        return EnsureActivityReviewLoadedAsync(restoreTask);
-    }
-
-    private async Task EnsureActivityReviewLoadedAsync(Task restoreTask)
-    {
-        await restoreTask;
-        if (!_activityReviewHasLoaded)
-            await LoadActivityReviewAsync(CancellationToken.None);
     }
 
     public override void OnNavigatedFrom()
@@ -430,433 +362,7 @@ public partial class IndexPageViewModel : IndexPageModel
                 range.CompareCaption,
                 range.Labels,
                 ct);
-
-            await LoadActivityReviewAsync(CancellationToken.None);
         });
-    }
-
-    private async Task LoadActivityReviewAsync(CancellationToken cancellationToken)
-    {
-        var requestedDate = ActivityReviewDate.Date;
-        UpdateActivityReviewDateLabel();
-        HasActivityReviewError = false;
-        ActivityEditErrorText = string.Empty;
-        ActivityReviewStaleHint = string.Empty;
-        ActivityReviewStatus = string.Empty;
-        IsActivityReviewLoading = true;
-        IsActivityInsightsLoading = true;
-
-        var dayTask = _dataService.GetActivityDayAsync(requestedDate, cancellationToken);
-        var titlesEnabled = _appConfig.GetConfig().WindowTitle?.Enabled == true;
-        var titlesTask = titlesEnabled
-            ? LoadActivityTitlesSafeAsync(requestedDate, cancellationToken)
-            : Task.FromResult<List<WindowTitleSegmentDataModel>>([]);
-        var insightsTask = LoadActivityInsightsAsync(requestedDate, cancellationToken);
-
-        try
-        {
-            var data = await dayTask;
-            cancellationToken.ThrowIfCancellationRequested();
-            if (requestedDate != ActivityReviewDate.Date) return;
-
-            if (_columnCategories == null)
-            {
-                try
-                {
-                    _columnCategories = await _categoryService.GetCategoriesAsync(cancellationToken);
-                }
-                catch
-                {
-                    // 分类未加载时不影响基础活动列表展示
-                }
-            }
-
-            _activityReviewSessions = data.AppSessions;
-            _activityReviewEdits = data.Edits;
-            _activityTitleSegments = await titlesTask;
-            ActivityReviewRevision = data.Revision;
-            CanUndoActivityEdit = data.CanUndo;
-            DailyWebSegments = BuildDailyWebSegments(data.WebSegments);
-            DailyWebHours = BuildDailyWebHours(data.UsageHours, data.WebSegments);
-            RebuildActivityReviewGroups();
-            RaiseEditCommandsCanExecuteChanged();
-            _activityReviewHasLoaded = true;
-        }
-        catch (OperationCanceledException)
-        {
-            throw;
-        }
-        catch (Exception exception)
-        {
-            if (requestedDate != ActivityReviewDate.Date) return;
-            HasActivityReviewError = true;
-            ActivityReviewStatus = ResourceStrings.ActivityReviewLoadFailed;
-            _activityReviewHasLoaded = true;
-            Logger.Warn($"每日活动回顾加载失败：{exception.Message}");
-        }
-        finally
-        {
-            if (requestedDate == ActivityReviewDate.Date)
-                IsActivityReviewLoading = false;
-        }
-
-        await insightsTask;
-    }
-
-    private async Task<List<WindowTitleSegmentDataModel>> LoadActivityTitlesSafeAsync(
-        DateTime requestedDate,
-        CancellationToken cancellationToken)
-    {
-        try
-        {
-            return await _dataService.GetActivityTitlesAsync(requestedDate, cancellationToken);
-        }
-        catch (OperationCanceledException)
-        {
-            throw;
-        }
-        catch
-        {
-            return [];
-        }
-    }
-
-    private void RebuildActivityReviewGroups()
-    {
-        var activeTitles = _appConfig.GetConfig().WindowTitle?.Enabled == true
-            ? _activityTitleSegments
-            : [];
-        var buildResult = DailyActivityBuilder.BuildWithEdits(_activityReviewSessions, _activityReviewEdits, activeTitles);
-        var categoryOptions = BuildActivityCategoryOptions();
-
-        foreach (var group in buildResult.Groups)
-        {
-            group.CategoryOptions = categoryOptions;
-            group.EditName = group.Name;
-            group.EditNote = group.Note;
-            group.EditCategoryOption = categoryOptions.FirstOrDefault(o => o.Id == group.CategoryId)
-                                       ?? categoryOptions.FirstOrDefault();
-        }
-
-        DailyActivityGroups = buildResult.Groups;
-        HasActivityEdits = _activityReviewEdits.Count > 0;
-        ActivityReviewStaleHint = buildResult.StaleSourceCount > 0
-            ? string.Format(CultureInfo.CurrentCulture, ResourceStrings.ActivityEditStaleHint, buildResult.StaleSourceCount)
-            : string.Empty;
-
-        var activeSeconds = buildResult.Groups.Sum(group => group.ActiveSeconds);
-        var leadingGroup = buildResult.Groups
-            .GroupBy(group => group.Name, StringComparer.Ordinal)
-            .Select(group => new { Name = group.First().Name, Seconds = group.Sum(item => item.ActiveSeconds) })
-            .OrderByDescending(group => group.Seconds)
-            .FirstOrDefault();
-
-        ActivityReviewDuration = InsightBuilder.FormatDuration(activeSeconds);
-        ActivityReviewSummary = leadingGroup == null
-            ? ResourceStrings.ActivityReviewNoSessions
-            : string.Format(CultureInfo.CurrentCulture, ResourceStrings.ActivityReviewSummaryText,
-                leadingGroup.Name, InsightBuilder.FormatDuration(activeSeconds),
-                InsightBuilder.FormatDuration(leadingGroup.Seconds));
-
-        var sessionCount = _activityReviewSessions.Count;
-        var appCount = _activityReviewSessions.Select(session => session.AppModelID).Distinct().Count();
-        ActivityReviewStatus = sessionCount == 0
-            ? ResourceStrings.ActivityReviewNoSessions
-            : string.Format(CultureInfo.CurrentCulture, ResourceStrings.ActivityReviewAppCount, appCount)
-              + " · "
-              + string.Format(CultureInfo.CurrentCulture, ResourceStrings.ActivityReviewSessionCount, sessionCount);
-    }
-
-    private List<SelectItemModel> BuildActivityCategoryOptions()
-    {
-        if (_columnCategories == null || _columnCategories.Count == 0)
-            return [];
-
-        return _columnCategories
-            .Where(cat => cat.ID > 0 && !string.IsNullOrWhiteSpace(cat.Name))
-            .Select(cat => new SelectItemModel
-            {
-                Id = cat.ID,
-                Name = cat.Name!,
-                Data = cat
-            })
-            .ToList();
-    }
-
-    private void RaiseEditCommandsCanExecuteChanged()
-    {
-        if (UndoActivityEditCommand is AsyncRelayCommand undoCmd)
-            undoCmd.RaiseCanExecuteChanged();
-        if (ResetActivityEditsCommand is AsyncRelayCommand resetCmd)
-            resetCmd.RaiseCanExecuteChanged();
-    }
-
-    private async Task ApplyActivityEditsAsync(Func<Task<ActivityEditsStateDataModel>> action)
-    {
-        if (IsActivityEditBusy) return;
-        ActivityEditErrorText = string.Empty;
-        IsActivityEditBusy = true;
-        RaiseEditCommandsCanExecuteChanged();
-
-        try
-        {
-            var state = await action();
-            _activityReviewEdits = state.Groups;
-            ActivityReviewRevision = state.Revision;
-            CanUndoActivityEdit = state.CanUndo;
-            RebuildActivityReviewGroups();
-        }
-        catch (InvalidOperationException ex) when (ex.Message.Contains("revision conflict", StringComparison.OrdinalIgnoreCase))
-        {
-            ActivityEditErrorText = ResourceStrings.ActivityEditConflictHint;
-            await LoadActivityReviewAsync(CancellationToken.None);
-        }
-        catch (Exception ex)
-        {
-            ActivityEditErrorText = string.Format(CultureInfo.CurrentCulture, ResourceStrings.ActivityEditSaveFailed, ex.Message);
-            Logger.Warn($"保存活动修正失败：{ex.Message}");
-        }
-        finally
-        {
-            IsActivityEditBusy = false;
-            RaiseEditCommandsCanExecuteChanged();
-        }
-    }
-
-    private async Task SaveActivityGroupEditAsync(DailyActivityGroupModel? group)
-    {
-        if (group == null) return;
-        var selectedCat = group.EditCategoryOption;
-        var nextEdits = DailyActivityBuilder.BuildEditsWithUpdate(
-            DailyActivityGroups,
-            group.GroupIndex,
-            group.EditName,
-            selectedCat?.Id,
-            selectedCat?.Name,
-            group.EditNote);
-
-        await ApplyActivityEditsAsync(() =>
-            _dataService.SaveActivityEditsAsync(ActivityReviewDate.Date, ActivityReviewRevision, nextEdits));
-    }
-
-    private async Task SplitActivityAppAsync(DailyActivityAppModel? app)
-    {
-        if (app == null || !app.CanSplitBefore) return;
-        var nextEdits = DailyActivityBuilder.BuildEditsWithSplit(
-            DailyActivityGroups,
-            app.GroupIndex,
-            app.ChildIndex);
-
-        await ApplyActivityEditsAsync(() =>
-            _dataService.SaveActivityEditsAsync(ActivityReviewDate.Date, ActivityReviewRevision, nextEdits));
-    }
-
-    private async Task MergeNextActivityGroupAsync(DailyActivityGroupModel? group)
-    {
-        if (group == null || !group.CanMergeWithNext) return;
-        var nextEdits = DailyActivityBuilder.BuildEditsWithMergeNext(
-            DailyActivityGroups,
-            group.GroupIndex);
-
-        await ApplyActivityEditsAsync(() =>
-            _dataService.SaveActivityEditsAsync(ActivityReviewDate.Date, ActivityReviewRevision, nextEdits));
-    }
-
-    private async Task ResetActivityGroupAsync(DailyActivityGroupModel? group)
-    {
-        if (group == null) return;
-        var nextEdits = DailyActivityBuilder.BuildEditsWithResetGroup(
-            DailyActivityGroups,
-            group.GroupIndex);
-
-        await ApplyActivityEditsAsync(() =>
-            _dataService.SaveActivityEditsAsync(ActivityReviewDate.Date, ActivityReviewRevision, nextEdits));
-    }
-
-    private async Task UndoActivityEditAsync()
-    {
-        if (!CanUndoActivityEdit) return;
-        await ApplyActivityEditsAsync(() =>
-            _dataService.UndoActivityEditsAsync(ActivityReviewDate.Date, ActivityReviewRevision));
-    }
-
-    private async Task ResetActivityEditsAsync()
-    {
-        if (!HasActivityEdits) return;
-        await ApplyActivityEditsAsync(() =>
-            _dataService.ResetActivityEditsAsync(ActivityReviewDate.Date, ActivityReviewRevision));
-    }
-
-    private async Task LoadActivityInsightsAsync(DateTime requestedDate, CancellationToken cancellationToken)
-    {
-        try
-        {
-            var insightsData = await _dataService.GetActivityInsightsAsync(requestedDate, 7, cancellationToken);
-            cancellationToken.ThrowIfCancellationRequested();
-            if (requestedDate != ActivityReviewDate.Date) return;
-
-            ActivityInsights = ActivityInsightFormatter.BuildCards(insightsData, maxCount: 2);
-            ActivityInsightsEmptyText = ActivityInsightFormatter.BuildEmptyMessage(insightsData);
-        }
-        catch (OperationCanceledException)
-        {
-            throw;
-        }
-        catch (Exception exception)
-        {
-            if (requestedDate != ActivityReviewDate.Date) return;
-            ActivityInsights = [];
-            ActivityInsightsEmptyText = ResourceStrings.ActivityInsightsLoadFailed;
-            Logger.Warn($"近期发现加载失败：{exception.Message}");
-        }
-        finally
-        {
-            if (requestedDate == ActivityReviewDate.Date)
-                IsActivityInsightsLoading = false;
-        }
-    }
-
-    internal static List<DailyWebSegmentModel> BuildDailyWebSegments(
-        IReadOnlyList<WebActivitySegmentDataModel>? webSegments)
-    {
-        if (webSegments == null || webSegments.Count == 0)
-            return [];
-
-        return webSegments
-            .Where(seg => seg.Duration > 0)
-            .OrderBy(seg => seg.StartTime)
-            .ThenBy(seg => seg.Id)
-            .Select(seg =>
-            {
-                var localStart = seg.StartTime.Kind switch
-                {
-                    DateTimeKind.Utc => seg.StartTime.ToLocalTime(),
-                    DateTimeKind.Unspecified => DateTime.SpecifyKind(seg.StartTime, DateTimeKind.Local),
-                    _ => seg.StartTime
-                };
-                var localEnd = seg.EndTime.Kind switch
-                {
-                    DateTimeKind.Utc => seg.EndTime.ToLocalTime(),
-                    DateTimeKind.Unspecified => DateTime.SpecifyKind(seg.EndTime, DateTimeKind.Local),
-                    _ => seg.EndTime
-                };
-                var siteName = !string.IsNullOrWhiteSpace(seg.SiteName) ? seg.SiteName : seg.Domain;
-                return new DailyWebSegmentModel
-                {
-                    Interval = $"{localStart:HH:mm} – {localEnd:HH:mm}",
-                    SiteName = siteName,
-                    Title = seg.Title?.Trim() ?? string.Empty,
-                    Duration = InsightBuilder.FormatDuration(seg.Duration),
-                    ActiveSeconds = seg.Duration
-                };
-            })
-            .ToList();
-    }
-
-    internal static List<DailyWebHourModel> BuildDailyWebHours(
-        EntityHoursModel usageHours,
-        IReadOnlyList<WebActivitySegmentDataModel>? webSegments = null)
-    {
-        var rows = usageHours.Rows
-            .Where(row => string.Equals(row.Kind, "site", StringComparison.Ordinal))
-            .ToList();
-        var hours = new List<DailyWebHourModel>();
-
-        for (var index = 0; index < usageHours.Labels.Count; index++)
-        {
-            var hasBucketTime = DateTimeOffset.TryParse(
-                usageHours.Labels[index],
-                CultureInfo.InvariantCulture,
-                DateTimeStyles.RoundtripKind,
-                out var bucketOffset);
-
-            if (hasBucketTime && webSegments != null && webSegments.Count > 0)
-            {
-                var bucketStartUtc = bucketOffset.UtcDateTime;
-                var bucketEndUtc = bucketStartUtc.AddHours(1);
-                var coveredByExactSegments = webSegments.Any(seg =>
-                {
-                    if (seg.Duration <= 0) return false;
-                    var segStartUtc = seg.StartTime.Kind == DateTimeKind.Utc
-                        ? seg.StartTime
-                        : seg.StartTime.ToUniversalTime();
-                    var segEndUtc = seg.EndTime.Kind == DateTimeKind.Utc
-                        ? seg.EndTime
-                        : seg.EndTime.ToUniversalTime();
-                    return segStartUtc < bucketEndUtc && segEndUtc > bucketStartUtc;
-                });
-                if (coveredByExactSegments)
-                    continue;
-            }
-
-            var sites = rows
-                .Where(row => row.Values.Length > index && row.Values[index] > 0)
-                .Select(row => new DailyWebSiteHourModel
-                {
-                    Name = row.Name,
-                    Duration = InsightBuilder.FormatDuration(row.Values[index]),
-                    ActiveSeconds = (long)row.Values[index]
-                })
-                .OrderByDescending(site => site.ActiveSeconds)
-                .ToList();
-            if (sites.Count == 0) continue;
-
-            var label = hasBucketTime
-                ? bucketOffset.LocalDateTime.ToString("HH:00", CultureInfo.CurrentCulture)
-                : usageHours.Labels[index];
-            var totalSeconds = rows.Sum(row => row.Values.Length > index ? row.Values[index] : 0);
-
-            hours.Add(new DailyWebHourModel
-            {
-                Hour = label,
-                SiteName = string.Join(" · ", sites.Take(2).Select(site => site.Name)),
-                Duration = InsightBuilder.FormatDuration(totalSeconds),
-                Sites = sites
-            });
-        }
-
-        return hours;
-    }
-
-    private string FormatActivityReviewDate(DateTime date) => date == DateTime.Now.Date
-        ? $"{ResourceStrings.ActivityReviewToday} · {date.ToString("D", CultureInfo.CurrentCulture)}"
-        : date.ToString("D", CultureInfo.CurrentCulture);
-
-    private void UpdateActivityReviewDateLabel()
-    {
-        ActivityReviewDateLabel = FormatActivityReviewDate(ActivityReviewDate);
-        CanMoveNextActivityDay = ActivityReviewDate < DateTime.Now.Date;
-        if (NextActivityDayCommand is AsyncRelayCommand nextCommand)
-            nextCommand.RaiseCanExecuteChanged();
-    }
-
-    private async Task ShiftActivityDayAsync()
-    {
-        ActivityReviewDate = ActivityReviewDate.AddDays(-1);
-        await LoadActivityReviewAsync(CancellationToken.None);
-    }
-
-    private async Task MoveToNextActivityDayAsync()
-    {
-        if (ActivityReviewDate >= DateTime.Now.Date) return;
-        ActivityReviewDate = ActivityReviewDate.AddDays(1);
-        await LoadActivityReviewAsync(CancellationToken.None);
-    }
-
-    private async Task ShowTodayActivityDayAsync()
-    {
-        if (ActivityReviewDate == DateTime.Now.Date) return;
-        ActivityReviewDate = DateTime.Now.Date;
-        await LoadActivityReviewAsync(CancellationToken.None);
-    }
-
-    private async Task JumpToActivityDateAsync(DateTime targetDate)
-    {
-        var today = DateTime.Now.Date;
-        var clamped = targetDate.Date > today ? today : targetDate.Date;
-        if (ActivityReviewDate == clamped) return;
-        ActivityReviewDate = clamped;
-        await LoadActivityReviewAsync(CancellationToken.None);
     }
 
     /// <summary>

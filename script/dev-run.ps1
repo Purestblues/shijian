@@ -106,17 +106,26 @@ function Start-ClientDetachedProcess {
     param(
         [string]$FilePath,
         [string]$WorkingDirectory,
-        [string]$ArgumentList = ""
+        [string]$ArgumentList = "",
+        [switch]$Hidden
     )
 
     $cmd = ('"{0}" {1}' -f $FilePath, $ArgumentList).Trim()
-    $result = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{
+    $createArgs = @{
         CommandLine = $cmd
         CurrentDirectory = $WorkingDirectory
     }
+    if ($Hidden) {
+        $startupClass = Get-CimClass -ClassName Win32_ProcessStartup
+        $startup = New-CimInstance -CimClass $startupClass -ClientOnly
+        $startup.ShowWindow = 0
+        $createArgs['ProcessStartupInformation'] = $startup
+    }
+
+    $result = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments $createArgs
 
     if ($result.ReturnValue -ne 0) {
-        throw ("WMI 启动客户端失败，返回值：{0}" -f $result.ReturnValue)
+        throw ("WMI 启动进程失败，返回值：{0}" -f $result.ReturnValue)
     }
 
     return (Get-Process -Id $result.ProcessId)
@@ -323,12 +332,21 @@ try {
         }
 
         Write-Host ("[server] 正在启动本地调试版 shijian-server（{0}）..." -f $serverUrl)
-        $serverProc = Start-Process `
-            -FilePath $serverExe `
-            -ArgumentList $serverArgs `
-            -WorkingDirectory (Split-Path -Parent $serverExe) `
-            -PassThru `
-            -WindowStyle Hidden
+        if ($Detached) {
+            $serverProc = Start-ClientDetachedProcess `
+                -FilePath $serverExe `
+                -WorkingDirectory (Split-Path -Parent $serverExe) `
+                -ArgumentList ($serverArgs -join ' ') `
+                -Hidden
+        }
+        else {
+            $serverProc = Start-Process `
+                -FilePath $serverExe `
+                -ArgumentList $serverArgs `
+                -WorkingDirectory (Split-Path -Parent $serverExe) `
+                -PassThru `
+                -WindowStyle Hidden
+        }
 
         Wait-ServerHealthy -Process $serverProc -HealthUrl ("{0}/api/health" -f $serverUrl)
         Write-Host '[server] 本地新版服务端已就绪'

@@ -1,17 +1,35 @@
 using System;
 using System.Collections.Generic;
-using ShiJian.Client.Controls.Select;
 using ShiJian.Client.Shared.Models;
 
 namespace ShiJian.Client.Models;
 
+public sealed class ActivityCategorySliceModel
+{
+    public required string Name { get; init; }
+    public required string DurationText { get; init; }
+    public required long Seconds { get; init; }
+    public required string ColorHex { get; init; }
+}
+
+public sealed class ActivityHeroSummaryModel
+{
+    public required string Eyebrow { get; init; }
+    public required string Headline { get; init; }
+    public required string Narrative { get; init; }
+    public required bool HasData { get; init; }
+    public required List<ActivityCategorySliceModel> CategorySlices { get; init; }
+}
+
+public sealed class ActivitySplitBoundaryOption
+{
+    public required int ChildIndex { get; init; }
+    public required string Label { get; init; }
+}
+
 public sealed class DailyActivityGroupModel : UINotifyPropertyChanged
 {
     private bool _isExpanded;
-    private bool _isEditing;
-    private string _editName = string.Empty;
-    private string _editNote = string.Empty;
-    private SelectItemModel? _editCategoryOption;
 
     public int GroupIndex { get; set; }
     public required string Name { get; init; }
@@ -25,6 +43,14 @@ public sealed class DailyActivityGroupModel : UINotifyPropertyChanged
     public required int AppCount { get; init; }
     public required int SessionCount { get; init; }
     public required string ActivityCountText { get; init; }
+    public required string TopToolsText { get; init; }
+    public required string AccentColorHex { get; init; }
+    public string GapBeforeText { get; set; } = string.Empty;
+    public bool HasGapBefore => !string.IsNullOrWhiteSpace(GapBeforeText);
+    public bool IsFirstGroup { get; set; }
+    public bool IsLastGroup { get; set; }
+    public bool IsNotFirstGroup => !IsFirstGroup;
+    public bool IsNotLastGroup => !IsLastGroup;
     public required int CategoryId { get; init; }
     public string CategoryName { get; init; } = string.Empty;
     public string Note { get; init; } = string.Empty;
@@ -33,7 +59,6 @@ public sealed class DailyActivityGroupModel : UINotifyPropertyChanged
     public bool IsEdited => OverrideMask != 0;
     public bool CanMergeWithNext { get; set; }
     public List<string> SourceKeys { get; init; } = [];
-    public List<SelectItemModel> CategoryOptions { get; set; } = [];
     public required List<DailyActivityAppModel> Children { get; init; }
 
     public bool IsExpanded
@@ -46,50 +71,6 @@ public sealed class DailyActivityGroupModel : UINotifyPropertyChanged
             OnPropertyChanged();
             OnPropertyChanged(nameof(IsGapVisible));
             OnPropertyChanged(nameof(ExpandGlyph));
-        }
-    }
-
-    public bool IsEditing
-    {
-        get => _isEditing;
-        set
-        {
-            if (_isEditing == value) return;
-            _isEditing = value;
-            OnPropertyChanged();
-        }
-    }
-
-    public string EditName
-    {
-        get => _editName;
-        set
-        {
-            if (_editName == value) return;
-            _editName = value;
-            OnPropertyChanged();
-        }
-    }
-
-    public string EditNote
-    {
-        get => _editNote;
-        set
-        {
-            if (_editNote == value) return;
-            _editNote = value;
-            OnPropertyChanged();
-        }
-    }
-
-    public SelectItemModel? EditCategoryOption
-    {
-        get => _editCategoryOption;
-        set
-        {
-            if (ReferenceEquals(_editCategoryOption, value)) return;
-            _editCategoryOption = value;
-            OnPropertyChanged();
         }
     }
 
@@ -114,6 +95,7 @@ public sealed class DailyActivityAppModel : UINotifyPropertyChanged
     public required string DurationText { get; init; }
     public required string GapText { get; init; }
     public required bool HasGap { get; init; }
+    public string SessionCountText { get; init; } = string.Empty;
     public required List<DailyActivitySessionModel> Sessions { get; init; }
 
     public bool IsExpanded
@@ -188,17 +170,31 @@ public sealed class DailyWebSegmentModel
     public required long ActiveSeconds { get; init; }
 }
 
+public sealed class ActivityInsightBarModel
+{
+    public required double HeightPx { get; init; }
+    public required string ColorHex { get; init; }
+    public required string Tooltip { get; init; }
+}
+
 public sealed class ActivityInsightCardModel : UINotifyPropertyChanged
 {
     private bool _isExpanded;
 
     public required string Id { get; init; }
     public required string Kind { get; init; }
+    public required string BadgeLabel { get; init; }
+    public required string AccentColorHex { get; init; }
     public required string Title { get; init; }
     public required string Summary { get; init; }
+    public required string DetailText { get; init; }
     public required string WindowCaption { get; init; }
     public required string ExclusionCaption { get; init; }
     public bool HasExclusionCaption => !string.IsNullOrWhiteSpace(ExclusionCaption);
+    public required string AxisStartLabel { get; init; }
+    public required string AxisEndLabel { get; init; }
+    public required List<ActivityInsightBarModel> ChartBars { get; init; }
+    public bool HasChartBars => ChartBars.Count > 0;
     public required List<ActivityInsightEvidenceDayModel> EvidenceDays { get; init; }
 
     public bool IsExpanded
@@ -225,4 +221,6 @@ public sealed class ActivityInsightEvidenceDayModel
     public bool HasBaselineLabel => !string.IsNullOrWhiteSpace(BaselineLabel);
     public required string SessionCountLabel { get; init; }
     public required string JumpHint { get; init; }
+    public required double MeterRatio { get; init; }
+    public required string AccentColorHex { get; init; }
 }
