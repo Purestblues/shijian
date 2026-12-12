@@ -8,7 +8,7 @@ use sqlx::SqlitePool;
 use std::collections::HashMap;
 use tracing::{info, warn};
 
-pub(crate) const MIGRATION_STEPS: [&str; 30] = [
+pub(crate) const MIGRATION_STEPS: [&str; 31] = [
     "baseline",
     "add_columns",
     "rename_columns",
@@ -39,6 +39,7 @@ pub(crate) const MIGRATION_STEPS: [&str; 30] = [
     "activity_edits",
     "window_title_segments",
     "web_activity_segments",
+    "appsessions_end_start_index",
 ];
 
 const BASELINE_SQL: &str = r#"
@@ -130,6 +131,8 @@ CREATE TABLE IF NOT EXISTS AppSessions (
 );
 
 CREATE INDEX IF NOT EXISTS idx_appsessions_start ON AppSessions(StartTime);
+CREATE INDEX IF NOT EXISTS idx_appsessions_start_end ON AppSessions(StartTime, EndTime);
+CREATE INDEX IF NOT EXISTS idx_appsessions_end_start ON AppSessions(EndTime, StartTime);
 CREATE INDEX IF NOT EXISTS idx_appsessions_app_start ON AppSessions(AppModelID, StartTime);
 
 CREATE INDEX IF NOT EXISTS idx_appmodels_name ON AppModels(Name);
@@ -569,6 +572,21 @@ pub(crate) async fn run(pool: &SqlitePool, tz_id: &str) -> anyhow::Result<()> {
         .await
         .context("创建精确网页活动片段表")?;
         mark_done(&mut tx, "web_activity_segments").await?;
+    }
+
+    if !is_done(&mut tx, "appsessions_end_start_index").await? {
+        execute_batch(
+            &mut tx,
+            r#"
+            CREATE INDEX IF NOT EXISTS idx_appsessions_start_end
+                ON AppSessions(StartTime, EndTime);
+            CREATE INDEX IF NOT EXISTS idx_appsessions_end_start
+                ON AppSessions(EndTime, StartTime);
+            "#,
+        )
+        .await
+        .context("创建 AppSessions 复合区间索引")?;
+        mark_done(&mut tx, "appsessions_end_start_index").await?;
     }
 
     tx.commit().await.context("提交迁移事务失败")?;

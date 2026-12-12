@@ -438,6 +438,7 @@ impl DataService {
         .execute(pool)
         .await?;
 
+        crate::services::activity_cache::invalidate_activity_cache();
         Ok(())
     }
 
@@ -527,6 +528,7 @@ impl DataService {
                 .await?;
         }
         tx.commit().await?;
+        crate::services::activity_cache::invalidate_activity_cache();
 
         Ok(())
     }

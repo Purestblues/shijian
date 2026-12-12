@@ -294,6 +294,7 @@ impl WebDataService {
         }
 
         tx.commit().await?;
+        crate::services::activity_cache::invalidate_activity_cache();
 
         // 尝试保存图标
         if let Some(dir) = favicons_dir {

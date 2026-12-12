@@ -1148,6 +1148,7 @@ async fn replace_from_stage(dst: &SqlitePool, src: &SqlitePool) -> Result<(), Ap
 
     sqlx::query("PRAGMA foreign_keys = ON").execute(&mut *tx).await?;
     tx.commit().await?;
+    crate::services::activity_cache::invalidate_activity_cache();
     Ok(())
 }
 
@@ -1785,6 +1786,7 @@ async fn merge_from_stage(dst: &SqlitePool, src: &SqlitePool) -> Result<(), AppE
     .await?;
 
     tx.commit().await?;
+    crate::services::activity_cache::invalidate_activity_cache();
     Ok(())
 }
 

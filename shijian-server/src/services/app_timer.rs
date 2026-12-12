@@ -313,6 +313,7 @@ impl AppTimerService {
         }
 
         tx.commit().await?;
+        crate::services::activity_cache::invalidate_activity_cache();
 
         Ok(())
     }

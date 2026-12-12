@@ -16,6 +16,7 @@ use crate::models::activity::{
 };
 use crate::plugins::{current, PluginState};
 use crate::response::ApiResponse;
+use crate::services::activity_cache;
 use crate::services::activity_edits::ActivityEditsService;
 use crate::services::activity_insights::ActivityInsightsService;
 use crate::services::config::ConfigService;
@@ -74,6 +75,45 @@ async fn get_day(
     Extension(plugin_state): Extension<Arc<PluginState>>,
     Query(query): Query<ActivityDayQuery>,
 ) -> Json<ApiResponse<ActivityDayModel>> {
+    let edits_state = match ActivityEditsService::get_day_edits(&pool, query.date, &query.timezone).await {
+        Ok(state) => state,
+        Err(error) => {
+            return Json(ApiResponse {
+                code: 500,
+                message: error.to_string(),
+                data: None,
+            });
+        }
+    };
+
+    let tz = parse_timezone(&query.timezone);
+    let today_in_tz = Utc::now().with_timezone(&tz).date_naive();
+    let is_today = query.date == today_in_tz;
+
+    if let Some(mut cached) = activity_cache::get_day(query.date, &query.timezone, edits_state.revision) {
+        if is_today {
+            let excluded = config_service.get_excluded_app_id_set(&pool).await;
+            let active_now = current::ongoing_activity_overlay(&plugin_state, &pool, &excluded).await;
+            if active_now.is_some() {
+                if cached.coverage.state == "none" || cached.coverage.state == "summary_only" {
+                    cached.coverage = compute_coverage(
+                        cached.coverage.has_app_sessions,
+                        true,
+                        cached.coverage.has_hourly_logs,
+                        cached.coverage.has_daily_logs,
+                        cached.coverage.has_web_segments,
+                        cached.coverage.has_web_hourly,
+                        Some(Utc::now()),
+                    );
+                } else {
+                    cached.coverage.recorded_through = Some(Utc::now());
+                }
+            }
+            cached.active_now = active_now;
+        }
+        return Json(ApiResponse::ok(cached));
+    }
+
     let start = query.date.and_hms_opt(0, 0, 0).unwrap();
     let end = query
         .date
@@ -94,11 +134,9 @@ async fn get_day(
         false,
     )
     .await;
-    let edits_state =
-        ActivityEditsService::get_day_edits(&pool, query.date, &query.timezone).await;
 
-    match (app_sessions, usage_hours, edits_state) {
-        (Ok(app_sessions), Ok(usage_hours), Ok(edits_state)) => {
+    match (app_sessions, usage_hours) {
+        (Ok(app_sessions), Ok(usage_hours)) => {
             let web_segments = match WebSegmentsService::get_day_web_segments(
                 &pool,
                 &config_service,
@@ -118,9 +156,7 @@ async fn get_day(
                 }
             };
 
-            let tz = parse_timezone(&query.timezone);
-            let today_in_tz = Utc::now().with_timezone(&tz).date_naive();
-            let active_now = if query.date == today_in_tz {
+            let active_now = if is_today {
                 let excluded = config_service.get_excluded_app_id_set(&pool).await;
                 current::ongoing_activity_overlay(&plugin_state, &pool, &excluded).await
             } else {
@@ -155,36 +191,56 @@ async fn get_day(
 
             let max_app_end = app_sessions.iter().map(|s| s.end_time).max();
             let max_web_end = web_segments.iter().map(|s| s.end_time).max();
-            let active_end = active_now.as_ref().map(|_| Utc::now());
-            let recorded_through = [max_app_end, max_web_end, active_end]
-                .into_iter()
-                .flatten()
-                .max();
+            let persisted_recorded_through = [max_app_end, max_web_end].into_iter().flatten().max();
 
-            let coverage = compute_coverage(
+            let cache_coverage = compute_coverage(
                 has_app_sessions,
-                active_now.is_some(),
+                false,
                 has_hourly_logs,
                 has_daily_logs,
                 has_web_segments,
                 has_web_hourly,
-                recorded_through,
+                persisted_recorded_through,
             );
 
-            Json(ApiResponse::ok(ActivityDayModel {
+            let base_model = ActivityDayModel {
                 date: query.date,
-                timezone: query.timezone,
+                timezone: query.timezone.clone(),
                 app_sessions,
                 usage_hours,
                 revision: edits_state.revision,
                 can_undo: edits_state.can_undo,
                 edits: edits_state.groups,
                 web_segments,
-                active_now,
-                coverage,
-            }))
+                active_now: None,
+                coverage: cache_coverage,
+            };
+
+            activity_cache::put_day(
+                query.date,
+                &query.timezone,
+                edits_state.revision,
+                base_model.clone(),
+                is_today,
+            );
+
+            let mut response_model = base_model;
+            if active_now.is_some() {
+                response_model.coverage = compute_coverage(
+                    has_app_sessions,
+                    true,
+                    has_hourly_logs,
+                    has_daily_logs,
+                    has_web_segments,
+                    has_web_hourly,
+                    Some(Utc::now()),
+                );
+            }
+            response_model.active_now = active_now;
+
+            Json(ApiResponse::ok(response_model))
         }
-        (Err(error), _, _) | (_, Err(error), _) | (_, _, Err(error)) => Json(ApiResponse {
+        (Err(error), _) | (_, Err(error)) => Json(ApiResponse {
             code: 500,
             message: error.to_string(),
             data: None,
@@ -228,7 +284,10 @@ fn map_edits_result(
     result: Result<ActivityEditsStateModel, AppError>,
 ) -> Json<ApiResponse<ActivityEditsStateModel>> {
     match result {
-        Ok(state) => Json(ApiResponse::ok(state)),
+        Ok(state) => {
+            activity_cache::invalidate_activity_cache();
+            Json(ApiResponse::ok(state))
+        }
         Err(AppError::Business(msg)) => {
             let code = if msg.contains("revision conflict") {
                 409
@@ -255,6 +314,9 @@ async fn get_insights(
     Query(query): Query<ActivityInsightsQuery>,
 ) -> Json<ApiResponse<ActivityInsightsModel>> {
     let days = query.days.unwrap_or(7);
+    if let Some(cached) = activity_cache::get_insights(query.end_date, &query.timezone, days) {
+        return Json(ApiResponse::ok(cached));
+    }
     match ActivityInsightsService::get_insights(
         &pool,
         &config_service,
@@ -264,7 +326,10 @@ async fn get_insights(
     )
     .await
     {
-        Ok(insights) => Json(ApiResponse::ok(insights)),
+        Ok(insights) => {
+            activity_cache::put_insights(query.end_date, &query.timezone, days, insights.clone());
+            Json(ApiResponse::ok(insights))
+        }
         Err(error) => Json(ApiResponse {
             code: 500,
             message: error.to_string(),
@@ -310,7 +375,10 @@ async fn clear_titles(
 ) -> Json<ApiResponse<ClearWindowTitlesResponse>> {
     let tz = query.timezone.as_deref().unwrap_or("UTC");
     match WindowTitleService::clear_titles(&pool, query.start, query.end, tz).await {
-        Ok(deleted) => Json(ApiResponse::ok(ClearWindowTitlesResponse { deleted })),
+        Ok(deleted) => {
+            activity_cache::invalidate_activity_cache();
+            Json(ApiResponse::ok(ClearWindowTitlesResponse { deleted }))
+        }
         Err(error) => Json(ApiResponse {
             code: 500,
             message: error.to_string(),
