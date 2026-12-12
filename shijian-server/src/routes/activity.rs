@@ -3,17 +3,18 @@ use axum::{
     routing::{get, post, put},
     Json, Router,
 };
-use chrono::NaiveDate;
+use chrono::{DateTime, NaiveDate, Utc};
 use serde::Deserialize;
 use sqlx::SqlitePool;
 use std::sync::Arc;
 
 use crate::error::AppError;
 use crate::models::activity::{
-    ActivityDayModel, ActivityEditsStateModel, ActivityInsightsModel, ClearWindowTitlesResponse,
-    SaveActivityEditsRequest, UndoActivityEditsRequest, WindowTitlePreviewRequest,
-    WindowTitlePreviewResponse, WindowTitleSegmentModel,
+    ActivityCoverageModel, ActivityDayModel, ActivityEditsStateModel, ActivityInsightsModel,
+    ClearWindowTitlesResponse, SaveActivityEditsRequest, UndoActivityEditsRequest,
+    WindowTitlePreviewRequest, WindowTitlePreviewResponse, WindowTitleSegmentModel,
 };
+use crate::plugins::{current, PluginState};
 use crate::response::ApiResponse;
 use crate::services::activity_edits::ActivityEditsService;
 use crate::services::activity_insights::ActivityInsightsService;
@@ -22,6 +23,7 @@ use crate::services::data::DataService;
 use crate::services::entity::EntityService;
 use crate::services::web_segments::WebSegmentsService;
 use crate::services::window_titles::WindowTitleService;
+use crate::utils::{parse_timezone, tz_date_to_utc_range};
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -69,6 +71,7 @@ pub fn router() -> Router<SqlitePool> {
 async fn get_day(
     State(pool): State<SqlitePool>,
     Extension(config_service): Extension<Arc<ConfigService>>,
+    Extension(plugin_state): Extension<Arc<PluginState>>,
     Query(query): Query<ActivityDayQuery>,
 ) -> Json<ApiResponse<ActivityDayModel>> {
     let start = query.date.and_hms_opt(0, 0, 0).unwrap();
@@ -115,6 +118,59 @@ async fn get_day(
                 }
             };
 
+            let tz = parse_timezone(&query.timezone);
+            let today_in_tz = Utc::now().with_timezone(&tz).date_naive();
+            let active_now = if query.date == today_in_tz {
+                let excluded = config_service.get_excluded_app_id_set(&pool).await;
+                current::ongoing_activity_overlay(&plugin_state, &pool, &excluded).await
+            } else {
+                None
+            };
+
+            let has_app_sessions = !app_sessions.is_empty();
+            let has_web_segments = !web_segments.is_empty();
+            let has_hourly_logs = usage_hours
+                .rows
+                .iter()
+                .any(|row| row.kind == "app" && row.values.iter().any(|&v| v > 0));
+            let has_web_hourly = usage_hours
+                .rows
+                .iter()
+                .any(|row| row.kind == "site" && row.values.iter().any(|&v| v > 0));
+
+            let has_daily_logs = if !has_app_sessions && !has_hourly_logs {
+                let (utc_start, utc_end) = tz_date_to_utc_range(query.date, &tz);
+                sqlx::query_scalar::<_, i64>(
+                    "SELECT 1 FROM DailyLogModels WHERE Date >= ?1 AND Date < ?2 AND Time > 0 LIMIT 1",
+                )
+                .bind(utc_start.to_rfc3339())
+                .bind(utc_end.to_rfc3339())
+                .fetch_optional(&pool)
+                .await
+                .map(|row| row.is_some())
+                .unwrap_or(false)
+            } else {
+                false
+            };
+
+            let max_app_end = app_sessions.iter().map(|s| s.end_time).max();
+            let max_web_end = web_segments.iter().map(|s| s.end_time).max();
+            let active_end = active_now.as_ref().map(|_| Utc::now());
+            let recorded_through = [max_app_end, max_web_end, active_end]
+                .into_iter()
+                .flatten()
+                .max();
+
+            let coverage = compute_coverage(
+                has_app_sessions,
+                active_now.is_some(),
+                has_hourly_logs,
+                has_daily_logs,
+                has_web_segments,
+                has_web_hourly,
+                recorded_through,
+            );
+
             Json(ApiResponse::ok(ActivityDayModel {
                 date: query.date,
                 timezone: query.timezone,
@@ -124,6 +180,8 @@ async fn get_day(
                 can_undo: edits_state.can_undo,
                 edits: edits_state.groups,
                 web_segments,
+                active_now,
+                coverage,
             }))
         }
         (Err(error), _, _) | (_, Err(error), _) | (_, _, Err(error)) => Json(ApiResponse {
@@ -258,5 +316,78 @@ async fn clear_titles(
             message: error.to_string(),
             data: None,
         }),
+    }
+}
+
+pub fn compute_coverage(
+    has_app_sessions: bool,
+    has_active_now: bool,
+    has_hourly_logs: bool,
+    has_daily_logs: bool,
+    has_web_segments: bool,
+    has_web_hourly: bool,
+    recorded_through: Option<DateTime<Utc>>,
+) -> ActivityCoverageModel {
+    let mut reasons = Vec::new();
+    let state = if has_app_sessions || has_active_now {
+        if has_web_hourly && !has_web_segments {
+            reasons.push("web_hourly_only".to_string());
+            "partial".to_string()
+        } else {
+            "complete".to_string()
+        }
+    } else if has_hourly_logs || has_web_hourly || has_daily_logs {
+        if has_hourly_logs || has_web_hourly {
+            reasons.push("hourly_only".to_string());
+        } else {
+            reasons.push("daily_only".to_string());
+        }
+        "summary_only".to_string()
+    } else {
+        "none".to_string()
+    };
+
+    ActivityCoverageModel {
+        state,
+        has_app_sessions,
+        has_hourly_logs,
+        has_daily_logs,
+        has_web_segments,
+        has_web_hourly,
+        recorded_through,
+        reasons,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn coverage_state_classification_covers_all_modes() {
+        let now = Utc::now();
+
+        let complete = compute_coverage(true, false, true, false, true, true, Some(now));
+        assert_eq!(complete.state, "complete");
+        assert!(complete.reasons.is_empty());
+
+        let partial = compute_coverage(true, false, true, false, false, true, Some(now));
+        assert_eq!(partial.state, "partial");
+        assert_eq!(partial.reasons, vec!["web_hourly_only".to_string()]);
+
+        let summary_hourly = compute_coverage(false, false, true, false, false, false, None);
+        assert_eq!(summary_hourly.state, "summary_only");
+        assert_eq!(summary_hourly.reasons, vec!["hourly_only".to_string()]);
+
+        let summary_daily = compute_coverage(false, false, false, true, false, false, None);
+        assert_eq!(summary_daily.state, "summary_only");
+        assert_eq!(summary_daily.reasons, vec!["daily_only".to_string()]);
+
+        let none = compute_coverage(false, false, false, false, false, false, None);
+        assert_eq!(none.state, "none");
+        assert!(none.reasons.is_empty());
+
+        let active_only = compute_coverage(false, true, false, false, false, false, Some(now));
+        assert_eq!(active_only.state, "complete");
     }
 }

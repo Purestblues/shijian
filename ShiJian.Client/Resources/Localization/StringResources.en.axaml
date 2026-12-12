@@ -106,6 +106,10 @@
     <system:String x:Key="ActivityReviewRecordCount">{0} records</system:String>
     <system:String x:Key="ActivityReviewTotalRawRecords">{0} raw records total</system:String>
     <system:String x:Key="ActivityReviewViewUsageStats">View usage stats</system:String>
+    <system:String x:Key="ActivityReviewActiveNowTag">Active now</system:String>
+    <system:String x:Key="ActivityReviewActiveNowSummary">Since {0} · {1} elapsed (live, unsettled)</system:String>
+    <system:String x:Key="ActivityReviewCoverageSummaryOnly">Only hourly or daily summary logs exist for this date; minute-level timeline cannot be reconstructed.</system:String>
+    <system:String x:Key="ActivityReviewCoveragePartialWeb">App sessions are exact; some web browsing is hourly-only.</system:String>
     <system:String x:Key="ActivityInsightsSectionTitle">Notable findings</system:String>
     <system:String x:Key="ActivityInsightsViewProof">View evidence</system:String>
     <system:String x:Key="ActivityInsightsBadgeChange">Recent change</system:String>

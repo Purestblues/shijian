@@ -153,6 +153,28 @@ public class EntityHoursModel
     public int BucketCount { get; set; }
 }
 
+public sealed class ActivityActiveNowDataModel
+{
+    public string AppName { get; set; } = string.Empty;
+    public string ProcessName { get; set; } = string.Empty;
+    public int CategoryId { get; set; }
+    public string? CategoryName { get; set; }
+    public DateTime StartedAt { get; set; }
+    public long ElapsedSeconds { get; set; }
+}
+
+public sealed class ActivityCoverageDataModel
+{
+    public string State { get; set; } = "none";
+    public bool HasAppSessions { get; set; }
+    public bool HasHourlyLogs { get; set; }
+    public bool HasDailyLogs { get; set; }
+    public bool HasWebSegments { get; set; }
+    public bool HasWebHourly { get; set; }
+    public DateTime? RecordedThrough { get; set; }
+    public List<string> Reasons { get; set; } = [];
+}
+
 public sealed class ActivityDayDataModel
 {
     public string Date { get; set; } = string.Empty;
@@ -163,6 +185,8 @@ public sealed class ActivityDayDataModel
     public bool CanUndo { get; set; }
     public List<ActivityEditGroupDataModel> Edits { get; set; } = [];
     public List<WebActivitySegmentDataModel> WebSegments { get; set; } = [];
+    public ActivityActiveNowDataModel? ActiveNow { get; set; }
+    public ActivityCoverageDataModel? Coverage { get; set; }
 }
 
 public sealed class WebActivitySegmentDataModel

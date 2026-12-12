@@ -251,6 +251,52 @@ pub async fn ongoing_session(state: &PluginState, pool: &SqlitePool) -> Option<(
     Some((process, since))
 }
 
+/// 生成每日回顾专用的临时进行中活动提示（非持久化、不回写 AppSessions）
+pub async fn ongoing_activity_overlay(
+    state: &PluginState,
+    pool: &SqlitePool,
+    excluded_app_ids: &std::collections::HashSet<i64>,
+) -> Option<crate::models::activity::ActivityActiveNowModel> {
+    let (process, since) = ongoing_session(state, pool).await?;
+    let started_at = chrono::DateTime::from_timestamp(since, 0)?;
+    let elapsed_seconds = (now_epoch() - since).max(0);
+
+    let row = sqlx::query_as::<_, (i64, String, i64, Option<String>)>(
+        "SELECT a.ID, \
+                COALESCE(NULLIF(TRIM(a.Alias), ''), NULLIF(TRIM(a.Description), ''), a.Name), \
+                COALESCE(a.CategoryID, 0), \
+                c.Name \
+         FROM AppModels a \
+         LEFT JOIN CategoryModels c ON a.CategoryID = c.ID \
+         WHERE LOWER(a.Name) = LOWER(?1) \
+         ORDER BY a.ID ASC LIMIT 1",
+    )
+    .bind(&process)
+    .fetch_optional(pool)
+    .await
+    .ok()
+    .flatten();
+
+    let (app_name, category_id, category_name) = match row {
+        Some((app_id, display_name, cat_id, cat_name)) => {
+            if excluded_app_ids.contains(&app_id) {
+                return None;
+            }
+            (display_name, cat_id, cat_name)
+        }
+        None => (process.clone(), 0, None),
+    };
+
+    Some(crate::models::activity::ActivityActiveNowModel {
+        app_name,
+        process_name: process,
+        category_id,
+        category_name,
+        started_at,
+        elapsed_seconds,
+    })
+}
+
 /// 心跳看门狗：monitor 静默（崩溃 / 事件丢失 / 平台没上报空闲）超过阈值时，
 /// 按「空闲」广播一次 current 信封，让插件冻结；之后首个心跳自动重开连续段
 pub async fn run_idle_watchdog(state: Arc<PluginState>, pool: SqlitePool) {
@@ -288,5 +334,67 @@ mod tests {
         assert!(!heartbeat_stale(0, 10_000, 90), "从未收到心跳不算过期");
         assert!(!heartbeat_stale(1_000, 1_090, 90), "恰好等于阈值不算过期");
         assert!(heartbeat_stale(1_000, 1_091, 90));
+    }
+
+    #[tokio::test]
+    async fn ongoing_activity_overlay_respects_idle_and_app_lookup() {
+        let pool = SqlitePool::connect("sqlite::memory:").await.unwrap();
+        sqlx::query("CREATE TABLE CategoryModels (ID INTEGER PRIMARY KEY, Name TEXT)")
+            .execute(&pool)
+            .await
+            .unwrap();
+        sqlx::query(
+            "CREATE TABLE AppModels (ID INTEGER PRIMARY KEY, Name TEXT NOT NULL, Alias TEXT, Description TEXT, CategoryID INTEGER NOT NULL DEFAULT 0)",
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+        sqlx::query("CREATE TABLE AppDurationRequests (ID INTEGER PRIMARY KEY, SessionId TEXT, ProcessName TEXT, StartDateTime TEXT)")
+            .execute(&pool)
+            .await
+            .unwrap();
+
+        sqlx::query("INSERT INTO CategoryModels (ID, Name) VALUES (5, '开发')")
+            .execute(&pool)
+            .await
+            .unwrap();
+        sqlx::query("INSERT INTO AppModels (ID, Name, Alias, Description, CategoryID) VALUES (10, 'Code', 'VS Code', '', 5)")
+            .execute(&pool)
+            .await
+            .unwrap();
+
+        let temp = std::env::temp_dir().join(format!("shijian_current_test_{}", now_epoch()));
+        let state = PluginState::init(&temp, &temp).await.unwrap();
+        let now = now_epoch();
+        let since_rfc = chrono::DateTime::from_timestamp(now - 125, 0)
+            .unwrap()
+            .to_rfc3339_opts(chrono::SecondsFormat::Secs, true);
+
+        state.last_current_at.store(now, Ordering::Relaxed);
+        state.sleep_flag.store(false, Ordering::Relaxed);
+        *state.current_app.write().await = Some(json!({
+            "process": "code",
+            "since": since_rfc,
+            "sessionId": "live-session-1"
+        }));
+
+        let excluded = std::collections::HashSet::new();
+        let active = ongoing_activity_overlay(&state, &pool, &excluded)
+            .await
+            .expect("active session should produce overlay");
+        assert_eq!(active.app_name, "VS Code");
+        assert_eq!(active.category_id, 5);
+        assert_eq!(active.category_name.as_deref(), Some("开发"));
+        assert!(active.elapsed_seconds >= 120);
+
+        state.sleep_flag.store(true, Ordering::Relaxed);
+        assert!(ongoing_activity_overlay(&state, &pool, &excluded).await.is_none());
+
+        state.sleep_flag.store(false, Ordering::Relaxed);
+        let mut excluded_only = std::collections::HashSet::new();
+        excluded_only.insert(10);
+        assert!(ongoing_activity_overlay(&state, &pool, &excluded_only).await.is_none());
+
+        let _ = std::fs::remove_dir_all(&temp);
     }
 }

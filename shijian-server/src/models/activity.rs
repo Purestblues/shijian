@@ -6,6 +6,32 @@ use crate::models::log::AppSessionModel;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+pub struct ActivityActiveNowModel {
+    pub app_name: String,
+    pub process_name: String,
+    pub category_id: i64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub category_name: Option<String>,
+    pub started_at: DateTime<Utc>,
+    pub elapsed_seconds: i64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ActivityCoverageModel {
+    pub state: String,
+    pub has_app_sessions: bool,
+    pub has_hourly_logs: bool,
+    pub has_daily_logs: bool,
+    pub has_web_segments: bool,
+    pub has_web_hourly: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub recorded_through: Option<DateTime<Utc>>,
+    pub reasons: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct ActivityDayModel {
     pub date: NaiveDate,
     pub timezone: String,
@@ -15,6 +41,9 @@ pub struct ActivityDayModel {
     pub can_undo: bool,
     pub edits: Vec<ActivityEditGroupModel>,
     pub web_segments: Vec<WebActivitySegmentModel>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub active_now: Option<ActivityActiveNowModel>,
+    pub coverage: ActivityCoverageModel,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

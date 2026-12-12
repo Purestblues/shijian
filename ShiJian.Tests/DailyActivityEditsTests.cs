@@ -288,6 +288,53 @@ public class DailyActivityEditsTests
         Assert.Equal(3, hero.CategorySlices.Select(s => s.ColorHex).Distinct(StringComparer.OrdinalIgnoreCase).Count());
     }
 
+    [Fact]
+    public void ActivityDayDataModel_DeserializesActiveNowAndCoveragePayload()
+    {
+        const string json = """
+        {
+          "date": "2026-12-12",
+          "timezone": "Asia/Shanghai",
+          "appSessions": [],
+          "usageHours": { "labels": [], "rows": [], "bucketCount": 0 },
+          "revision": 2,
+          "canUndo": true,
+          "edits": [],
+          "webSegments": [],
+          "activeNow": {
+            "appName": "VS Code",
+            "processName": "Code",
+            "categoryId": 5,
+            "categoryName": "开发",
+            "startedAt": "2026-12-12T13:50:00Z",
+            "elapsedSeconds": 185
+          },
+          "coverage": {
+            "state": "partial",
+            "hasAppSessions": true,
+            "hasHourlyLogs": true,
+            "hasDailyLogs": false,
+            "hasWebSegments": false,
+            "hasWebHourly": true,
+            "recordedThrough": "2026-12-12T13:53:05Z",
+            "reasons": ["web_hourly_only"]
+          }
+        }
+        """;
+
+        var model = System.Text.Json.JsonSerializer.Deserialize<ActivityDayDataModel>(
+            json,
+            new System.Text.Json.JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+
+        Assert.NotNull(model);
+        Assert.NotNull(model!.ActiveNow);
+        Assert.Equal("VS Code", model.ActiveNow!.AppName);
+        Assert.Equal(185, model.ActiveNow.ElapsedSeconds);
+        Assert.NotNull(model.Coverage);
+        Assert.Equal("partial", model.Coverage!.State);
+        Assert.Contains("web_hourly_only", model.Coverage.Reasons);
+    }
+
     private static AppModel App(int id, string name, CategoryModel? category) => new()
     {
         ID = id,

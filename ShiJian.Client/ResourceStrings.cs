@@ -108,6 +108,10 @@ public static class ResourceStrings
     public static string ActivityReviewRecordCount => GetStringValue("ActivityReviewRecordCount");
     public static string ActivityReviewTotalRawRecords => GetStringValue("ActivityReviewTotalRawRecords");
     public static string ActivityReviewViewUsageStats => GetStringValue("ActivityReviewViewUsageStats");
+    public static string ActivityReviewActiveNowTag => GetStringValue("ActivityReviewActiveNowTag");
+    public static string ActivityReviewActiveNowSummary => GetStringValue("ActivityReviewActiveNowSummary");
+    public static string ActivityReviewCoverageSummaryOnly => GetStringValue("ActivityReviewCoverageSummaryOnly");
+    public static string ActivityReviewCoveragePartialWeb => GetStringValue("ActivityReviewCoveragePartialWeb");
     public static string ActivityInsightsSectionTitle => GetStringValue("ActivityInsightsSectionTitle");
     public static string ActivityInsightsViewProof => GetStringValue("ActivityInsightsViewProof");
     public static string ActivityInsightsBadgeChange => GetStringValue("ActivityInsightsBadgeChange");

@@ -56,6 +56,15 @@ public partial class ActivityReviewPageModel : ModelBase
     private bool _isResetConfirmOpen;
     private string _resetConfirmDescription = string.Empty;
 
+    private bool _hasActiveNow;
+    private string _activeNowAppName = string.Empty;
+    private string _activeNowCategoryName = string.Empty;
+    private string _activeNowDetailText = string.Empty;
+    private string _activeNowColorHex = "#78A0F0";
+    private bool _hasCoverageBanner;
+    private string _coverageBannerText = string.Empty;
+    private string _emptyTimelineMessage = string.Empty;
+
     [PageState]
     public DateTime SelectedDate
     {
@@ -506,6 +515,86 @@ public partial class ActivityReviewPageModel : ModelBase
         set
         {
             _resetConfirmDescription = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public bool HasActiveNow
+    {
+        get => _hasActiveNow;
+        set
+        {
+            _hasActiveNow = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public string ActiveNowAppName
+    {
+        get => _activeNowAppName;
+        set
+        {
+            _activeNowAppName = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public string ActiveNowCategoryName
+    {
+        get => _activeNowCategoryName;
+        set
+        {
+            _activeNowCategoryName = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public string ActiveNowDetailText
+    {
+        get => _activeNowDetailText;
+        set
+        {
+            _activeNowDetailText = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public string ActiveNowColorHex
+    {
+        get => _activeNowColorHex;
+        set
+        {
+            _activeNowColorHex = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public bool HasCoverageBanner
+    {
+        get => _hasCoverageBanner;
+        set
+        {
+            _hasCoverageBanner = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public string CoverageBannerText
+    {
+        get => _coverageBannerText;
+        set
+        {
+            _coverageBannerText = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public string EmptyTimelineMessage
+    {
+        get => _emptyTimelineMessage;
+        set
+        {
+            _emptyTimelineMessage = value;
             OnPropertyChanged();
         }
     }

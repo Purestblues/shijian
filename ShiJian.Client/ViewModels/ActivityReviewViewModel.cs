@@ -104,6 +104,12 @@ public sealed class ActivityReviewViewModel : ActivityReviewPageModel
         HeroNarrative = hero.Narrative;
         HasHeroData = false;
         CategorySlices = [];
+        HasActiveNow = false;
+        HasCoverageBanner = false;
+        CoverageBannerText = string.Empty;
+        EmptyTimelineMessage = string.IsNullOrWhiteSpace(ResourceStrings.ActivityReviewNoSessions)
+            ? "这一天没有可追溯的应用会话。小时统计仍可能可用，不能据此推断没有活动。"
+            : ResourceStrings.ActivityReviewNoSessions;
         if (string.IsNullOrWhiteSpace(ActivityInsightsEmptyText))
             ActivityInsightsEmptyText = ActivityInsightFormatter.BuildEmptyMessage(null);
     }
@@ -337,6 +343,85 @@ public sealed class ActivityReviewViewModel : ActivityReviewPageModel
 
         DailyWebSegments = DailyActivityBuilder.BuildDailyWebSegments(day.WebSegments);
         DailyWebHours = DailyActivityBuilder.BuildDailyWebHours(day.UsageHours, day.WebSegments);
+
+        ApplyActiveNowAndCoverage(day, categoryColors);
+    }
+
+    private void ApplyActiveNowAndCoverage(
+        ActivityDayDataModel day,
+        IReadOnlyDictionary<int, string> categoryColors)
+    {
+        if (SelectedDate.Date == DateTime.Today && day.ActiveNow != null)
+        {
+            HasActiveNow = true;
+            ActiveNowAppName = day.ActiveNow.AppName;
+            ActiveNowCategoryName = string.IsNullOrWhiteSpace(day.ActiveNow.CategoryName)
+                ? (string.IsNullOrWhiteSpace(ResourceStrings.ActivityReviewUnknownCategory)
+                    ? "未分类"
+                    : ResourceStrings.ActivityReviewUnknownCategory)
+                : day.ActiveNow.CategoryName;
+
+            if (day.ActiveNow.CategoryId > 0 &&
+                categoryColors.TryGetValue(day.ActiveNow.CategoryId, out var customHex))
+            {
+                ActiveNowColorHex = customHex;
+            }
+            else
+            {
+                ActiveNowColorHex = DailyActivityBuilder.ResolveCategoryColorHex(
+                    day.ActiveNow.CategoryId,
+                    ActiveNowCategoryName);
+            }
+
+            var startedLocal = day.ActiveNow.StartedAt.Kind == DateTimeKind.Utc
+                ? day.ActiveNow.StartedAt.ToLocalTime()
+                : day.ActiveNow.StartedAt;
+            var summaryFormat = string.IsNullOrWhiteSpace(ResourceStrings.ActivityReviewActiveNowSummary)
+                ? "自 {0} 起 · 已持续 {1}（实时状态，尚未结算）"
+                : ResourceStrings.ActivityReviewActiveNowSummary;
+            ActiveNowDetailText = string.Format(
+                CultureInfo.CurrentCulture,
+                summaryFormat,
+                startedLocal.ToString("HH:mm", CultureInfo.InvariantCulture),
+                InsightBuilder.FormatDuration(day.ActiveNow.ElapsedSeconds));
+        }
+        else
+        {
+            HasActiveNow = false;
+            ActiveNowAppName = string.Empty;
+            ActiveNowCategoryName = string.Empty;
+            ActiveNowDetailText = string.Empty;
+        }
+
+        var coverageState = day.Coverage?.State ?? "none";
+        var defaultNoSessions = string.IsNullOrWhiteSpace(ResourceStrings.ActivityReviewNoSessions)
+            ? "这一天没有可追溯的应用会话。小时统计仍可能可用，不能据此推断没有活动。"
+            : ResourceStrings.ActivityReviewNoSessions;
+
+        if (string.Equals(coverageState, "summary_only", StringComparison.OrdinalIgnoreCase))
+        {
+            var summaryOnlyText = string.IsNullOrWhiteSpace(ResourceStrings.ActivityReviewCoverageSummaryOnly)
+                ? "该日仅有小时或日报汇总记录，缺少精确应用会话边界，无法还原分钟级时间线。"
+                : ResourceStrings.ActivityReviewCoverageSummaryOnly;
+            HasCoverageBanner = true;
+            CoverageBannerText = summaryOnlyText;
+            EmptyTimelineMessage = summaryOnlyText;
+        }
+        else if (string.Equals(coverageState, "partial", StringComparison.OrdinalIgnoreCase))
+        {
+            var partialText = string.IsNullOrWhiteSpace(ResourceStrings.ActivityReviewCoveragePartialWeb)
+                ? "应用为精确会话，部分网页浏览仅按小时汇总。"
+                : ResourceStrings.ActivityReviewCoveragePartialWeb;
+            HasCoverageBanner = true;
+            CoverageBannerText = partialText;
+            EmptyTimelineMessage = defaultNoSessions;
+        }
+        else
+        {
+            HasCoverageBanner = false;
+            CoverageBannerText = string.Empty;
+            EmptyTimelineMessage = defaultNoSessions;
+        }
     }
 
     private void ToggleExpandAll()
