@@ -1,3 +1,4 @@
+pub mod activity_insights;
 pub mod app_data;
 pub mod app_timer;
 pub mod auto_category;

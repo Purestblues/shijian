@@ -315,6 +315,92 @@
                 </StackPanel>
             </Border>
 
+            <Border Classes="card" Padding="18,14" Margin="0,0,0,16">
+                <StackPanel Spacing="10">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                        <StackPanel Spacing="2">
+                            <TextBlock Text="{DynamicResource ActivityInsightsTitle}" FontSize="16" FontWeight="SemiBold" />
+                            <TextBlock Text="{DynamicResource ActivityInsightsSubtitle}" FontSize="11"
+                                       Foreground="{DynamicResource SubTextBrush}" TextWrapping="Wrap" />
+                        </StackPanel>
+                        <TextBlock Grid.Column="1" IsVisible="{Binding IsActivityInsightsLoading}"
+                                   Text="{DynamicResource Loading}" FontSize="11"
+                                   Foreground="{DynamicResource SubTextBrush}" VerticalAlignment="Center" />
+                    </Grid>
+
+                    <ItemsControl ItemsSource="{Binding ActivityInsights}" IsVisible="{Binding HasActivityInsights}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="activity:ActivityInsightCardModel">
+                                <Border BorderBrush="{DynamicResource CardBorderBrush}"
+                                        BorderThickness="0,1,0,0" Padding="0,8,0,0" Margin="0,2,0,2">
+                                    <StackPanel Spacing="6">
+                                        <Button Classes="subtle" Padding="6,6" HorizontalContentAlignment="Stretch"
+                                                Click="OnToggleActivityInsight">
+                                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                                                <StackPanel Spacing="3">
+                                                    <TextBlock Text="{Binding Title}" FontSize="14" FontWeight="SemiBold"
+                                                               TextWrapping="Wrap" />
+                                                    <TextBlock Text="{Binding Summary}" FontSize="12"
+                                                               Foreground="{DynamicResource SubTextBrush}"
+                                                               TextWrapping="Wrap" />
+                                                </StackPanel>
+                                                <TextBlock Grid.Column="1" Text="{Binding ExpandGlyph}" FontSize="16"
+                                                           Foreground="{DynamicResource SubTextBrush}"
+                                                           VerticalAlignment="Center" />
+                                            </Grid>
+                                        </Button>
+
+                                        <StackPanel IsVisible="{Binding IsExpanded}" Spacing="4" Margin="8,0,4,4">
+                                            <TextBlock Text="{Binding WindowCaption}" FontSize="11"
+                                                       Foreground="{DynamicResource SubTextBrush}"
+                                                       TextWrapping="Wrap" />
+                                            <TextBlock IsVisible="{Binding HasExclusionCaption}"
+                                                       Text="{Binding ExclusionCaption}" FontSize="11"
+                                                       Foreground="{DynamicResource SubTextBrush}"
+                                                       TextWrapping="Wrap" />
+                                            <ItemsControl ItemsSource="{Binding EvidenceDays}">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate x:DataType="activity:ActivityInsightEvidenceDayModel">
+                                                        <Button Classes="subtle" Padding="8,5" Margin="0,1,0,1"
+                                                                HorizontalContentAlignment="Stretch"
+                                                                Click="OnJumpToActivityEvidenceDate">
+                                                            <Grid ColumnDefinitions="92,*,Auto,Auto,Auto" ColumnSpacing="10">
+                                                                <TextBlock Text="{Binding DateLabel}" FontSize="11"
+                                                                           FontFeatures="tnum" VerticalAlignment="Center" />
+                                                                <TextBlock Grid.Column="1" Text="{Binding BaselineLabel}"
+                                                                           IsVisible="{Binding HasBaselineLabel}"
+                                                                           FontSize="11" FontFeatures="tnum"
+                                                                           Foreground="{DynamicResource SubTextBrush}"
+                                                                           VerticalAlignment="Center" />
+                                                                <TextBlock Grid.Column="2" Text="{Binding ValueLabel}"
+                                                                           FontSize="11" FontWeight="SemiBold" FontFeatures="tnum"
+                                                                           VerticalAlignment="Center" />
+                                                                <TextBlock Grid.Column="3" Text="{Binding SessionCountLabel}"
+                                                                           FontSize="11" FontFeatures="tnum"
+                                                                           Foreground="{DynamicResource SubTextBrush}"
+                                                                           VerticalAlignment="Center" />
+                                                                <TextBlock Grid.Column="4" Text="{Binding JumpHint}"
+                                                                           FontSize="11"
+                                                                           Foreground="{DynamicResource ThemeBrush}"
+                                                                           VerticalAlignment="Center" />
+                                                            </Grid>
+                                                        </Button>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </StackPanel>
+                                    </StackPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                    <TextBlock IsVisible="{Binding HasNoActivityInsights}"
+                               Text="{Binding ActivityInsightsEmptyText}" FontSize="12"
+                               Foreground="{DynamicResource SubTextBrush}" TextWrapping="Wrap" />
+                </StackPanel>
+            </Border>
+
             <!-- ═══ 总览卡片 ═══ -->
             <Grid x:Name="StatCardsPanel" ColumnDefinitions="*,10,*,10,*,10,*">
 

@@ -96,6 +96,12 @@ public partial class IndexPageViewModel : IndexPageModel
         {
             if (hour != null) hour.IsExpanded = !hour.IsExpanded;
         }).DisposeWith(Disposables);
+        ToggleActivityInsightCommand = AsyncRelayCommand.Create<ActivityInsightCardModel>(insight =>
+        {
+            if (insight != null) insight.IsExpanded = !insight.IsExpanded;
+        }).DisposeWith(Disposables);
+        JumpToActivityDateCommand = AsyncRelayCommand.CreateFromTask<DateTime>(JumpToActivityDateAsync)
+            .DisposeWith(Disposables);
 
         InitializeStaticData();
         UpdateActivityReviewDateLabel();
@@ -120,6 +126,8 @@ public partial class IndexPageViewModel : IndexPageModel
     public ICommand ToggleActivityGroupCommand { get; }
     public ICommand ToggleActivityAppCommand { get; }
     public ICommand ToggleWebHourCommand { get; }
+    public ICommand ToggleActivityInsightCommand { get; }
+    public ICommand JumpToActivityDateCommand { get; }
 
 
     private void InitializeStaticData()
@@ -411,10 +419,14 @@ public partial class IndexPageViewModel : IndexPageModel
         HasActivityReviewError = false;
         ActivityReviewStatus = string.Empty;
         IsActivityReviewLoading = true;
+        IsActivityInsightsLoading = true;
+
+        var dayTask = _dataService.GetActivityDayAsync(requestedDate, cancellationToken);
+        var insightsTask = LoadActivityInsightsAsync(requestedDate, cancellationToken);
 
         try
         {
-            var data = await _dataService.GetActivityDayAsync(requestedDate, cancellationToken);
+            var data = await dayTask;
             cancellationToken.ThrowIfCancellationRequested();
             if (requestedDate != ActivityReviewDate.Date) return;
 
@@ -461,6 +473,37 @@ public partial class IndexPageViewModel : IndexPageModel
         {
             if (requestedDate == ActivityReviewDate.Date)
                 IsActivityReviewLoading = false;
+        }
+
+        await insightsTask;
+    }
+
+    private async Task LoadActivityInsightsAsync(DateTime requestedDate, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var insightsData = await _dataService.GetActivityInsightsAsync(requestedDate, 7, cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
+            if (requestedDate != ActivityReviewDate.Date) return;
+
+            ActivityInsights = ActivityInsightFormatter.BuildCards(insightsData, maxCount: 2);
+            ActivityInsightsEmptyText = ActivityInsightFormatter.BuildEmptyMessage(insightsData);
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception exception)
+        {
+            if (requestedDate != ActivityReviewDate.Date) return;
+            ActivityInsights = [];
+            ActivityInsightsEmptyText = ResourceStrings.ActivityInsightsLoadFailed;
+            Logger.Warn($"近期发现加载失败：{exception.Message}");
+        }
+        finally
+        {
+            if (requestedDate == ActivityReviewDate.Date)
+                IsActivityInsightsLoading = false;
         }
     }
 
@@ -532,6 +575,15 @@ public partial class IndexPageViewModel : IndexPageModel
     {
         if (ActivityReviewDate == DateTime.Now.Date) return;
         ActivityReviewDate = DateTime.Now.Date;
+        await LoadActivityReviewAsync(CancellationToken.None);
+    }
+
+    private async Task JumpToActivityDateAsync(DateTime targetDate)
+    {
+        var today = DateTime.Now.Date;
+        var clamped = targetDate.Date > today ? today : targetDate.Date;
+        if (ActivityReviewDate == clamped) return;
+        ActivityReviewDate = clamped;
         await LoadActivityReviewAsync(CancellationToken.None);
     }
 

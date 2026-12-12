@@ -308,6 +308,10 @@ public class ShiJianApiClient : IShiJianApiClient
         GetAsync<ActivityDayDataModel>(
             TzQuery($"api/activity/day?date={Uri.EscapeDataString(date.ToString("yyyy-MM-dd"))}"), cancellationToken);
 
+    public Task<ActivityInsightsDataModel> GetActivityInsightsAsync(DateTime endDate, int days = 7, CancellationToken cancellationToken = default) =>
+        GetAsync<ActivityInsightsDataModel>(
+            TzQuery($"api/activity/insights?endDate={Uri.EscapeDataString(endDate.ToString("yyyy-MM-dd"))}&days={days}"), cancellationToken);
+
     public Task<double[]> GetRangeTotalDataAsync(DateTime start, DateTime end, CancellationToken cancellationToken = default) =>
         GetAsync<double[]>(TzQuery($"api/data/range-total?start={Uri.EscapeDataString(start.ToString("yyyy-MM-ddTHH:mm:ss"))}&end={Uri.EscapeDataString(end.ToString("yyyy-MM-ddTHH:mm:ss"))}"), cancellationToken);
 

@@ -101,6 +101,19 @@ public partial class IndexPage : UserControl
             hour.IsExpanded = !hour.IsExpanded;
     }
 
+    private static void OnToggleActivityInsight(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        if (sender is Control { DataContext: ActivityInsightCardModel insight })
+            insight.IsExpanded = !insight.IsExpanded;
+    }
+
+    private void OnJumpToActivityEvidenceDate(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        if (sender is Control { DataContext: ActivityInsightEvidenceDayModel day }
+            && DataContext is IndexPageViewModel vm)
+            vm.JumpToActivityDateCommand.Execute(day.Date);
+    }
+
     /// <summary>「并入浏览器」时隐藏站点卡片并把总览网格切为 3 列等宽</summary>
     private void SyncStatCardsLayout()
     {

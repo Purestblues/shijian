@@ -23,6 +23,31 @@
     <system:String x:Key="ActivityReviewLoadFailed">Daily review is temporarily unavailable. Check the service and refresh.</system:String>
     <system:String x:Key="ActivityReviewTodayButton">Back to today</system:String>
     <system:String x:Key="ActivityReviewSummaryText">Mostly used {0} apps · {1} total, {2} in this category</system:String>
+    <system:String x:Key="ActivityInsightsTitle">Recent observations</system:String>
+    <system:String x:Key="ActivityInsightsSubtitle">Verifiable shifts and patterns from complete local days</system:String>
+    <system:String x:Key="ActivityInsightsEmpty">No shifts or recurring patterns met the evidence threshold in this window.</system:String>
+    <system:String x:Key="ActivityInsightsInsufficientSamples">Only {0} complete observed days in this window; at least 5 are needed for verifiable observations.</system:String>
+    <system:String x:Key="ActivityInsightsLoadFailed">Observations are temporarily unavailable; the daily timeline remains available.</system:String>
+    <system:String x:Key="ActivityInsightsSlotMorning">morning</system:String>
+    <system:String x:Key="ActivityInsightsSlotAfternoon">afternoon</system:String>
+    <system:String x:Key="ActivityInsightsSlotEvening">evening</system:String>
+    <system:String x:Key="ActivityInsightsSlotNight">night</system:String>
+    <system:String x:Key="ActivityInsightsSlotAllDay">all day</system:String>
+    <system:String x:Key="ActivityInsightsFirstUseEarlierTitle">First recorded computer use shifted earlier</system:String>
+    <system:String x:Key="ActivityInsightsFirstUseLaterTitle">First recorded computer use shifted later</system:String>
+    <system:String x:Key="ActivityInsightsFirstUseSummary">{0} weekday-matched pairs: averaged {2} vs. prior {1} ({3} {4} min).</system:String>
+    <system:String x:Key="ActivityInsightsEarlier">earlier by</system:String>
+    <system:String x:Key="ActivityInsightsLater">later by</system:String>
+    <system:String x:Key="ActivityInsightsRecurringTitle">{3} appeared in {1} of {0} observed days ({2})</system:String>
+    <system:String x:Key="ActivityInsightsRecurringSummary">Across {0} complete days, {1} days had at least 10 min of {2} in this slot (avg {3} min on matched days).</system:String>
+    <system:String x:Key="ActivityInsightsCategoryUpTitle">{1} ({0}) increased by {2} min/day</system:String>
+    <system:String x:Key="ActivityInsightsCategoryDownTitle">{1} ({0}) decreased by {2} min/day</system:String>
+    <system:String x:Key="ActivityInsightsCategoryShiftSummary">Current window averaged {1} min/day vs. prior {0} min/day ({2} vs. {3} valid days).</system:String>
+    <system:String x:Key="ActivityInsightsWindowCaption">Window: {0} – {1} · {2} valid days</system:String>
+    <system:String x:Key="ActivityInsightsWindowWithBaselineCaption">Window: {0} – {1} (baseline {2} – {3}) · {4} sample days</system:String>
+    <system:String x:Key="ActivityInsightsExcludedToday">Incomplete today was excluded to avoid truncation bias.</system:String>
+    <system:String x:Key="ActivityInsightsJumpHint">Open day →</system:String>
+    <system:String x:Key="ActivityInsightsSessionCount">{0} sessions</system:String>
 
 
     <system:String x:Key="SideOverview">Overview</system:String>

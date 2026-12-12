@@ -45,6 +45,9 @@ public partial class IndexPageModel : ModelBase
     private bool _canMoveNextActivityDay;
     private List<DailyActivityGroupModel> _dailyActivityGroups = [];
     private List<DailyWebHourModel> _dailyWebHours = [];
+    private List<ActivityInsightCardModel> _activityInsights = [];
+    private bool _isActivityInsightsLoading;
+    private string _activityInsightsEmptyText = string.Empty;
 
     /// <summary>
     /// 对比文字的周期描述（比昨日 / 比上周）
@@ -655,6 +658,43 @@ public partial class IndexPageModel : ModelBase
 
     public bool HasDailyWebHours => _dailyWebHours.Count > 0;
     public bool HasNoDailyWebHours => _dailyWebHours.Count == 0;
+
+    public List<ActivityInsightCardModel> ActivityInsights
+    {
+        get => _activityInsights;
+        set
+        {
+            _activityInsights = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(HasActivityInsights));
+            OnPropertyChanged(nameof(HasNoActivityInsights));
+        }
+    }
+
+    public bool HasActivityInsights => _activityInsights.Count > 0;
+    public bool HasNoActivityInsights => _activityInsights.Count == 0;
+
+    public bool IsActivityInsightsLoading
+    {
+        get => _isActivityInsightsLoading;
+        set
+        {
+            if (_isActivityInsightsLoading == value) return;
+            _isActivityInsightsLoading = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public string ActivityInsightsEmptyText
+    {
+        get => _activityInsightsEmptyText;
+        set
+        {
+            if (_activityInsightsEmptyText == value) return;
+            _activityInsightsEmptyText = value;
+            OnPropertyChanged();
+        }
+    }
 
     /// <summary>
     /// week data

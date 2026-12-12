@@ -8,8 +8,9 @@ use serde::Deserialize;
 use sqlx::SqlitePool;
 use std::sync::Arc;
 
-use crate::models::activity::ActivityDayModel;
+use crate::models::activity::{ActivityDayModel, ActivityInsightsModel};
 use crate::response::ApiResponse;
+use crate::services::activity_insights::ActivityInsightsService;
 use crate::services::config::ConfigService;
 use crate::services::data::DataService;
 use crate::services::entity::EntityService;
@@ -21,8 +22,18 @@ struct ActivityDayQuery {
     timezone: String,
 }
 
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ActivityInsightsQuery {
+    end_date: NaiveDate,
+    timezone: String,
+    days: Option<i64>,
+}
+
 pub fn router() -> Router<SqlitePool> {
-    Router::new().route("/api/activity/day", get(get_day))
+    Router::new()
+        .route("/api/activity/day", get(get_day))
+        .route("/api/activity/insights", get(get_insights))
 }
 
 async fn get_day(
@@ -59,6 +70,30 @@ async fn get_day(
             usage_hours,
         })),
         (Err(error), _) | (_, Err(error)) => Json(ApiResponse {
+            code: 500,
+            message: error.to_string(),
+            data: None,
+        }),
+    }
+}
+
+async fn get_insights(
+    State(pool): State<SqlitePool>,
+    Extension(config_service): Extension<Arc<ConfigService>>,
+    Query(query): Query<ActivityInsightsQuery>,
+) -> Json<ApiResponse<ActivityInsightsModel>> {
+    let days = query.days.unwrap_or(7);
+    match ActivityInsightsService::get_insights(
+        &pool,
+        &config_service,
+        query.end_date,
+        &query.timezone,
+        days,
+    )
+    .await
+    {
+        Ok(insights) => Json(ApiResponse::ok(insights)),
+        Err(error) => Json(ApiResponse {
             code: 500,
             message: error.to_string(),
             data: None,

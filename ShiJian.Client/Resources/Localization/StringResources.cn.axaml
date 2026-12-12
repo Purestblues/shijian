@@ -23,6 +23,31 @@
     <system:String x:Key="ActivityReviewLoadFailed">每日回顾暂时无法加载。请检查服务并刷新。</system:String>
     <system:String x:Key="ActivityReviewTodayButton">回到今天</system:String>
     <system:String x:Key="ActivityReviewSummaryText">主要使用 {0} 类应用 · 共 {1}，其中 {2}</system:String>
+    <system:String x:Key="ActivityInsightsTitle">近期发现</system:String>
+    <system:String x:Key="ActivityInsightsSubtitle">基于本地已结束完整日的可核验变化与规律</system:String>
+    <system:String x:Key="ActivityInsightsEmpty">当前观察期内暂无达到可信门槛的变化或周期规律。</system:String>
+    <system:String x:Key="ActivityInsightsInsufficientSamples">当前观察期内完整观测日仅有 {0} 天，至少需要 5 天才能归纳可核验发现。</system:String>
+    <system:String x:Key="ActivityInsightsLoadFailed">近期发现暂时无法加载，每日时间线仍可正常查看。</system:String>
+    <system:String x:Key="ActivityInsightsSlotMorning">上午</system:String>
+    <system:String x:Key="ActivityInsightsSlotAfternoon">下午</system:String>
+    <system:String x:Key="ActivityInsightsSlotEvening">晚间</system:String>
+    <system:String x:Key="ActivityInsightsSlotNight">凌晨</system:String>
+    <system:String x:Key="ActivityInsightsSlotAllDay">全天</system:String>
+    <system:String x:Key="ActivityInsightsFirstUseEarlierTitle">最近首次出现电脑记录的时间提前了</system:String>
+    <system:String x:Key="ActivityInsightsFirstUseLaterTitle">最近首次出现电脑记录的时间推迟了</system:String>
+    <system:String x:Key="ActivityInsightsFirstUseSummary">按同星期配对 {0} 组：对比此前均时 {1}，近期均时 {2}（{3} {4} 分钟）。</system:String>
+    <system:String x:Key="ActivityInsightsEarlier">提前</system:String>
+    <system:String x:Key="ActivityInsightsLater">推迟</system:String>
+    <system:String x:Key="ActivityInsightsRecurringTitle">最近 {0} 天有 {1} 天的{2}出现了{3}活动</system:String>
+    <system:String x:Key="ActivityInsightsRecurringSummary">观察期内共有 {0} 个完整日，其中 {1} 天在该时段记录到至少 10 分钟{2}，出现日均 {3} 分钟。</system:String>
+    <system:String x:Key="ActivityInsightsCategoryUpTitle">最近{0}{1}日均时间增加了 {2} 分钟</system:String>
+    <system:String x:Key="ActivityInsightsCategoryDownTitle">最近{0}{1}日均时间减少了 {2} 分钟</system:String>
+    <system:String x:Key="ActivityInsightsCategoryShiftSummary">对比前序窗口日均 {0} 分钟，当前窗口日均 {1} 分钟（有效观测日：{2} 天 vs {3} 天）。</system:String>
+    <system:String x:Key="ActivityInsightsWindowCaption">观察窗口：{0} – {1} · 有效日 {2} 天</system:String>
+    <system:String x:Key="ActivityInsightsWindowWithBaselineCaption">观察窗口：{0} – {1}（基线 {2} – {3}）· 样本 {4} 天</system:String>
+    <system:String x:Key="ActivityInsightsExcludedToday">已排除尚未结束的今日，避免截断偏差。</system:String>
+    <system:String x:Key="ActivityInsightsJumpHint">查看当日 →</system:String>
+    <system:String x:Key="ActivityInsightsSessionCount">{0} 条会话</system:String>
 
 
     <system:String x:Key="SideOverview">概览</system:String>

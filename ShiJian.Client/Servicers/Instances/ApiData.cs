@@ -174,6 +174,9 @@ public class ApiData : IData
     public Task<ActivityDayDataModel> GetActivityDayAsync(DateTime date, CancellationToken cancellationToken = default) =>
         _apiClient.GetActivityDayAsync(date, cancellationToken);
 
+    public Task<ActivityInsightsDataModel> GetActivityInsightsAsync(DateTime endDate, int days = 7, CancellationToken cancellationToken = default) =>
+        _apiClient.GetActivityInsightsAsync(endDate, days, cancellationToken);
+
     public async Task<double[]> GetRangeTotalDataAsync(DateTime start, DateTime end, CancellationToken cancellationToken = default)
     {
         return await _apiClient.GetRangeTotalDataAsync(start, end, cancellationToken);

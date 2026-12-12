@@ -107,3 +107,42 @@ public sealed class DailyWebSiteHourModel
     public required string Duration { get; init; }
     public required long ActiveSeconds { get; init; }
 }
+
+public sealed class ActivityInsightCardModel : UINotifyPropertyChanged
+{
+    private bool _isExpanded;
+
+    public required string Id { get; init; }
+    public required string Kind { get; init; }
+    public required string Title { get; init; }
+    public required string Summary { get; init; }
+    public required string WindowCaption { get; init; }
+    public required string ExclusionCaption { get; init; }
+    public bool HasExclusionCaption => !string.IsNullOrWhiteSpace(ExclusionCaption);
+    public required List<ActivityInsightEvidenceDayModel> EvidenceDays { get; init; }
+
+    public bool IsExpanded
+    {
+        get => _isExpanded;
+        set
+        {
+            if (_isExpanded == value) return;
+            _isExpanded = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(ExpandGlyph));
+        }
+    }
+
+    public string ExpandGlyph => _isExpanded ? "⌄" : "›";
+}
+
+public sealed class ActivityInsightEvidenceDayModel
+{
+    public required DateTime Date { get; init; }
+    public required string DateLabel { get; init; }
+    public required string ValueLabel { get; init; }
+    public required string BaselineLabel { get; init; }
+    public bool HasBaselineLabel => !string.IsNullOrWhiteSpace(BaselineLabel);
+    public required string SessionCountLabel { get; init; }
+    public required string JumpHint { get; init; }
+}

@@ -161,6 +161,52 @@ public sealed class ActivityDayDataModel
     public EntityHoursModel UsageHours { get; set; } = new();
 }
 
+public sealed class ActivityInsightsDataModel
+{
+    public string EndDate { get; set; } = string.Empty;
+    public string EffectiveEndDate { get; set; } = string.Empty;
+    public string Timezone { get; set; } = string.Empty;
+    public int Days { get; set; }
+    public int AlgorithmVersion { get; set; }
+    public int ValidDaysInWindow { get; set; }
+    public int BaselineValidDays { get; set; }
+    public List<string> ExcludedReasons { get; set; } = [];
+    public List<ActivityInsightItemDataModel> Insights { get; set; } = [];
+}
+
+public sealed class ActivityInsightItemDataModel
+{
+    public string Id { get; set; } = string.Empty;
+    public string Kind { get; set; } = string.Empty;
+    public string Confidence { get; set; } = string.Empty;
+    public string WindowStart { get; set; } = string.Empty;
+    public string WindowEnd { get; set; } = string.Empty;
+    public string? BaselineStart { get; set; }
+    public string? BaselineEnd { get; set; }
+    public int WindowDays { get; set; }
+    public int SampleDays { get; set; }
+    public int BaselineSampleDays { get; set; }
+    public int MatchedDays { get; set; }
+    public long? CategoryId { get; set; }
+    public string? CategoryName { get; set; }
+    public string? Slot { get; set; }
+    public double? BaselineValue { get; set; }
+    public double CurrentValue { get; set; }
+    public double? DeltaValue { get; set; }
+    public string Unit { get; set; } = string.Empty;
+    public List<string> ExcludedReasons { get; set; } = [];
+    public List<ActivityInsightEvidenceDayDataModel> EvidenceDays { get; set; } = [];
+}
+
+public sealed class ActivityInsightEvidenceDayDataModel
+{
+    public string Date { get; set; } = string.Empty;
+    public double Value { get; set; }
+    public string? BaselineDate { get; set; }
+    public double? BaselineValue { get; set; }
+    public int SessionCount { get; set; }
+}
+
 /// <summary>`/api/entity/summary`：指标卡所需的区间聚合统计</summary>
 public class EntitySummaryModel
 {
