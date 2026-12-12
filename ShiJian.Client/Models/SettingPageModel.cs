@@ -51,6 +51,16 @@ public partial class SettingPageModel : ModelBase
     private string _mcpStdioCommand = string.Empty;
     private string _mcpStatusText = string.Empty;
     private string _mcpInstallPrompt = string.Empty;
+    private bool _windowTitleEnabled;
+    private string _windowTitleAllowedApps = string.Empty;
+    private string _windowTitleSensitiveKeywords = string.Empty;
+    private List<SelectItemModel> _windowTitleRedactionOptions = [];
+    private SelectItemModel? _selectedWindowTitleRedactionMode;
+    private string _windowTitleRetentionDaysText = "7";
+    private string _windowTitlePreviewProcess = "code";
+    private string _windowTitlePreviewInput = string.Empty;
+    private string _windowTitlePreviewResult = string.Empty;
+    private bool _windowTitleBusy;
 
     public object? Data
     {
@@ -516,6 +526,118 @@ public partial class SettingPageModel : ModelBase
         {
             if (_mcpInstallPrompt == value) return;
             _mcpInstallPrompt = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public bool WindowTitleEnabled
+    {
+        get => _windowTitleEnabled;
+        set
+        {
+            if (_windowTitleEnabled == value) return;
+            _windowTitleEnabled = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public string WindowTitleAllowedApps
+    {
+        get => _windowTitleAllowedApps;
+        set
+        {
+            if (_windowTitleAllowedApps == value) return;
+            _windowTitleAllowedApps = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public string WindowTitleSensitiveKeywords
+    {
+        get => _windowTitleSensitiveKeywords;
+        set
+        {
+            if (_windowTitleSensitiveKeywords == value) return;
+            _windowTitleSensitiveKeywords = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public List<SelectItemModel> WindowTitleRedactionOptions
+    {
+        get => _windowTitleRedactionOptions;
+        set
+        {
+            _windowTitleRedactionOptions = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public SelectItemModel? SelectedWindowTitleRedactionMode
+    {
+        get => _selectedWindowTitleRedactionMode;
+        set
+        {
+            if (ReferenceEquals(_selectedWindowTitleRedactionMode, value)) return;
+            _selectedWindowTitleRedactionMode = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public string WindowTitleRetentionDaysText
+    {
+        get => _windowTitleRetentionDaysText;
+        set
+        {
+            if (_windowTitleRetentionDaysText == value) return;
+            _windowTitleRetentionDaysText = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public string WindowTitlePreviewProcess
+    {
+        get => _windowTitlePreviewProcess;
+        set
+        {
+            if (_windowTitlePreviewProcess == value) return;
+            _windowTitlePreviewProcess = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public string WindowTitlePreviewInput
+    {
+        get => _windowTitlePreviewInput;
+        set
+        {
+            if (_windowTitlePreviewInput == value) return;
+            _windowTitlePreviewInput = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public string WindowTitlePreviewResult
+    {
+        get => _windowTitlePreviewResult;
+        set
+        {
+            if (_windowTitlePreviewResult == value) return;
+            _windowTitlePreviewResult = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(HasWindowTitlePreviewResult));
+        }
+    }
+
+    public bool HasWindowTitlePreviewResult => !string.IsNullOrWhiteSpace(_windowTitlePreviewResult);
+
+    public bool WindowTitleBusy
+    {
+        get => _windowTitleBusy;
+        set
+        {
+            if (_windowTitleBusy == value) return;
+            _windowTitleBusy = value;
             OnPropertyChanged();
         }
     }

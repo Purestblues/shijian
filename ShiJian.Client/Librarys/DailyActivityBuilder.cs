@@ -37,7 +37,8 @@ public static class DailyActivityBuilder
 
     public static DailyActivityBuildResult BuildWithEdits(
         IReadOnlyList<AppSessionModel> sessions,
-        IReadOnlyList<ActivityEditGroupDataModel>? edits)
+        IReadOnlyList<ActivityEditGroupDataModel>? edits,
+        IReadOnlyList<WindowTitleSegmentDataModel>? titleSegments = null)
     {
         var ordered = sessions
             .Where(session => session.Duration > 0 && session.EndTime > session.StartTime)
@@ -47,7 +48,7 @@ public static class DailyActivityBuilder
 
         if (edits == null || edits.Count == 0)
         {
-            var autoGroups = BuildAutomaticGroups(ordered);
+            var autoGroups = BuildAutomaticGroups(ordered, titleSegments);
             FinalizeIndices(autoGroups);
             return new DailyActivityBuildResult
             {
@@ -94,7 +95,7 @@ public static class DailyActivityBuilder
                 return cmp != 0 ? cmp : a.ID.CompareTo(b.ID);
             });
 
-            groups.Add(CreateGroupFromSessions(matchedSessions, editGroup));
+            groups.Add(CreateGroupFromSessions(matchedSessions, editGroup, titleSegments));
         }
 
         var remaining = ordered
@@ -102,7 +103,7 @@ public static class DailyActivityBuilder
             .ToList();
 
         if (remaining.Count > 0)
-            groups.AddRange(BuildAutomaticGroups(remaining));
+            groups.AddRange(BuildAutomaticGroups(remaining, titleSegments));
 
         groups.Sort((a, b) => a.StartTime.CompareTo(b.StartTime));
         FinalizeIndices(groups);
@@ -298,7 +299,9 @@ public static class DailyActivityBuilder
         return $"{a}\n{b}";
     }
 
-    private static List<DailyActivityGroupModel> BuildAutomaticGroups(IReadOnlyList<AppSessionModel> ordered)
+    private static List<DailyActivityGroupModel> BuildAutomaticGroups(
+        IReadOnlyList<AppSessionModel> ordered,
+        IReadOnlyList<WindowTitleSegmentDataModel>? titleSegments)
     {
         var groups = new List<DailyActivityGroupModel>();
         var groupStart = 0;
@@ -307,7 +310,7 @@ public static class DailyActivityBuilder
         {
             var groupEnd = FindActivityEnd(ordered, groupStart);
             var groupSessions = ordered.Skip(groupStart).Take(groupEnd - groupStart).ToList();
-            groups.Add(CreateGroupFromSessions(groupSessions, null));
+            groups.Add(CreateGroupFromSessions(groupSessions, null, titleSegments));
             groupStart = groupEnd;
         }
 
@@ -316,9 +319,10 @@ public static class DailyActivityBuilder
 
     private static DailyActivityGroupModel CreateGroupFromSessions(
         IReadOnlyList<AppSessionModel> groupSessions,
-        ActivityEditGroupDataModel? editGroup)
+        ActivityEditGroupDataModel? editGroup,
+        IReadOnlyList<WindowTitleSegmentDataModel>? titleSegments)
     {
-        var children = BuildApplications(groupSessions);
+        var children = BuildApplications(groupSessions, titleSegments);
         var start = groupSessions[0].StartTime;
         var end = groupSessions[^1].EndTime;
         var activeSeconds = children.Sum(item => item.ActiveSeconds);
@@ -389,7 +393,9 @@ public static class DailyActivityBuilder
         }
     }
 
-    private static List<DailyActivityAppModel> BuildApplications(IReadOnlyList<AppSessionModel> sessions)
+    private static List<DailyActivityAppModel> BuildApplications(
+        IReadOnlyList<AppSessionModel> sessions,
+        IReadOnlyList<WindowTitleSegmentDataModel>? titleSegments)
     {
         var children = new List<DailyActivityAppModel>();
         var start = 0;
@@ -429,7 +435,8 @@ public static class DailyActivityBuilder
                     Interval = FormatInterval(item.StartTime, item.EndTime),
                     Duration = InsightBuilder.FormatDuration(item.Duration),
                     ApplicationName = item.AppModel?.GetDisplayName()
-                                      ?? Text(ResourceStrings.ActivityReviewUnknownApplication, "Unknown app")
+                                      ?? Text(ResourceStrings.ActivityReviewUnknownApplication, "Unknown app"),
+                    TitleHint = ResolveSessionTitleHint(item, titleSegments)
                 }).ToList()
             });
 
@@ -437,6 +444,37 @@ public static class DailyActivityBuilder
         }
 
         return children;
+    }
+
+    private static string ResolveSessionTitleHint(
+        AppSessionModel session,
+        IReadOnlyList<WindowTitleSegmentDataModel>? titleSegments)
+    {
+        if (titleSegments == null || titleSegments.Count == 0)
+            return string.Empty;
+
+        var startUtc = ToUtc(session.StartTime);
+        var endUtc = ToUtc(session.EndTime);
+        var matches = new List<string>(2);
+
+        foreach (var seg in titleSegments)
+        {
+            if (seg.AppModelId != session.AppModelID || string.IsNullOrWhiteSpace(seg.Title))
+                continue;
+            var segStart = ToUtc(seg.StartTime);
+            var segEnd = ToUtc(seg.EndTime);
+            if (segEnd < startUtc || segStart > endUtc)
+                continue;
+
+            var trimmed = seg.Title.Trim();
+            if (!matches.Contains(trimmed, StringComparer.Ordinal))
+            {
+                matches.Add(trimmed);
+                if (matches.Count >= 2) break;
+            }
+        }
+
+        return matches.Count == 0 ? string.Empty : string.Join(" · ", matches);
     }
 
     private static int FindActivityEnd(IReadOnlyList<AppSessionModel> sessions, int start)

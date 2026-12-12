@@ -89,6 +89,8 @@ pub struct BackupCounts {
     pub plugin_records: i64,
     #[serde(default)]
     pub activity_edit_sets: i64,
+    #[serde(default)]
+    pub window_title_segments: i64,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -657,6 +659,7 @@ async fn query_counts(pool: &SqlitePool) -> Result<BackupCounts, AppError> {
         merge_groups: count_table(pool, "EntityMergeGroups").await,
         plugin_records: count_table(pool, "PluginRecords").await,
         activity_edit_sets: count_table(pool, "ActivityEditSets").await,
+        window_title_segments: count_table(pool, "WindowTitleSegments").await,
     })
 }
 
@@ -852,10 +855,18 @@ async fn replace_from_stage(dst: &SqlitePool, src: &SqlitePool) -> Result<(), Ap
     .await
     .unwrap_or_default();
 
+    let window_title_segments = sqlx::query(
+        "SELECT ID, AppModelID, StartTime, EndTime, Title, CreatedAt FROM WindowTitleSegments",
+    )
+    .fetch_all(src)
+    .await
+    .unwrap_or_default();
+
     let mut tx = dst.begin().await?;
     sqlx::query("PRAGMA foreign_keys = OFF").execute(&mut *tx).await?;
 
     for table in [
+        "WindowTitleSegments",
         "ActivityEditGroups",
         "ActivityEditSets",
         "ActivityEditHistory",
@@ -1087,6 +1098,20 @@ async fn replace_from_stage(dst: &SqlitePool, src: &SqlitePool) -> Result<(), Ap
         .bind(row.get::<String, _>("TimeZone"))
         .bind(row.get::<i64, _>("Revision"))
         .bind(row.get::<String, _>("SnapshotJson"))
+        .bind(row.get::<String, _>("CreatedAt"))
+        .execute(&mut *tx)
+        .await?;
+    }
+
+    for row in window_title_segments {
+        sqlx::query(
+            "INSERT INTO WindowTitleSegments (ID, AppModelID, StartTime, EndTime, Title, CreatedAt) VALUES (?, ?, ?, ?, ?, ?)",
+        )
+        .bind(row.get::<i64, _>("ID"))
+        .bind(row.get::<i64, _>("AppModelID"))
+        .bind(row.get::<String, _>("StartTime"))
+        .bind(row.get::<String, _>("EndTime"))
+        .bind(row.get::<String, _>("Title"))
         .bind(row.get::<String, _>("CreatedAt"))
         .execute(&mut *tx)
         .await?;

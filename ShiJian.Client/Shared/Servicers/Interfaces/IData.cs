@@ -110,6 +110,9 @@ public interface IData
     Task<ActivityEditsStateDataModel> SaveActivityEditsAsync(DateTime date, long expectedRevision, List<ActivityEditGroupDataModel> groups, CancellationToken cancellationToken = default);
     Task<ActivityEditsStateDataModel> UndoActivityEditsAsync(DateTime date, long expectedRevision, CancellationToken cancellationToken = default);
     Task<ActivityEditsStateDataModel> ResetActivityEditsAsync(DateTime date, long expectedRevision, CancellationToken cancellationToken = default);
+    Task<List<WindowTitleSegmentDataModel>> GetActivityTitlesAsync(DateTime date, CancellationToken cancellationToken = default);
+    Task<WindowTitlePreviewResponse> PreviewWindowTitleRedactionAsync(WindowTitlePreviewRequest request, CancellationToken cancellationToken = default);
+    Task<ClearWindowTitlesResponse> ClearWindowTitlesAsync(DateTime? start = null, DateTime? end = null, CancellationToken cancellationToken = default);
     Task<ActivityInsightsDataModel> GetActivityInsightsAsync(DateTime endDate, int days = 7, CancellationToken cancellationToken = default);
 
     /// <summary>

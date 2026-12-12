@@ -13,4 +13,6 @@ public class ConfigModel
     public WebDavModel WebDav { get; set; } = new();
 
     public McpModel Mcp { get; set; } = new();
+
+    public WindowTitleModel WindowTitle { get; set; } = new();
 }

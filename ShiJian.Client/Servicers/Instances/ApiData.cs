@@ -193,6 +193,22 @@ public class ApiData : IData
         CancellationToken cancellationToken = default) =>
         _apiClient.ResetActivityEditsAsync(date, expectedRevision, cancellationToken);
 
+    public Task<List<WindowTitleSegmentDataModel>> GetActivityTitlesAsync(
+        DateTime date,
+        CancellationToken cancellationToken = default) =>
+        _apiClient.GetActivityTitlesAsync(date, cancellationToken);
+
+    public Task<WindowTitlePreviewResponse> PreviewWindowTitleRedactionAsync(
+        WindowTitlePreviewRequest request,
+        CancellationToken cancellationToken = default) =>
+        _apiClient.PreviewWindowTitleRedactionAsync(request, cancellationToken);
+
+    public Task<ClearWindowTitlesResponse> ClearWindowTitlesAsync(
+        DateTime? start = null,
+        DateTime? end = null,
+        CancellationToken cancellationToken = default) =>
+        _apiClient.ClearWindowTitlesAsync(start, end, cancellationToken);
+
     public Task<ActivityInsightsDataModel> GetActivityInsightsAsync(DateTime endDate, int days = 7, CancellationToken cancellationToken = default) =>
         _apiClient.GetActivityInsightsAsync(endDate, days, cancellationToken);
 

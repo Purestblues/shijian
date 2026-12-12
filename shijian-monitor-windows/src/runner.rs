@@ -58,6 +58,8 @@ pub fn run(
 
     let data_dir_opt = Some(data_dir.clone());
     let mut last_hwnd = windows::Win32::Foundation::HWND(0 as *mut _);
+    let mut last_title = String::new();
+    let mut last_title_check = std::time::Instant::now();
     info!(target: "main", "Running.");
 
     let mut is_sleeping = false;
@@ -69,12 +71,33 @@ pub fn run(
 
         // 前台窗口轮询
         if let Some(event) = app_manager.poll_foreground(&mut last_hwnd) {
+            let event_title = event.window.title.clone();
             timer.on_app_switch(event);
             // 先把上一段结算消息入队，再发新会话的 current，避免顺序反了
             timer.flush_pending(&queue);
             timer.checkpoint_now(&data_dir_opt);
             if !is_sleeping {
                 send_current(&queue, timer.active_session().as_ref());
+                if let Some(session) = timer.active_session() {
+                    let trimmed = event_title.trim();
+                    last_title = trimmed.to_string();
+                    last_title_check = std::time::Instant::now();
+                    if !trimmed.is_empty() {
+                        send_title(&queue, &session.app.process, trimmed);
+                    }
+                } else {
+                    last_title.clear();
+                }
+            }
+        } else if !is_sleeping {
+            if let Some(session) = timer.active_session() {
+                if let Some(new_title) = app_manager.poll_title_change(
+                    last_hwnd,
+                    &mut last_title,
+                    &mut last_title_check,
+                ) {
+                    send_title(&queue, &session.app.process, &new_title);
+                }
             }
         }
 
@@ -144,6 +167,21 @@ fn send_current(queue: &MessageQueue, session: Option<&ActiveSession>) {
             s: 0,
             sid: "",
         },
+    };
+    let mut json = msg.to_string();
+    json.push('\n');
+    queue.enqueue(json.into_bytes());
+}
+
+fn send_title(queue: &MessageQueue, process: &str, title: &str) {
+    let ts = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_secs() as i64;
+    let msg = MonitorMessage::Title {
+        p: process,
+        title,
+        ts,
     };
     let mut json = msg.to_string();
     json.push('\n');

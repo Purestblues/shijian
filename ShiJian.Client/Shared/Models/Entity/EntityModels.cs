@@ -197,6 +197,38 @@ public sealed class UndoActivityEditsRequest
     public long ExpectedRevision { get; set; }
 }
 
+public sealed class WindowTitleSegmentDataModel
+{
+    public long Id { get; set; }
+    public int AppModelId { get; set; }
+    public string AppName { get; set; } = string.Empty;
+    public DateTime StartTime { get; set; }
+    public DateTime EndTime { get; set; }
+    public string Title { get; set; } = string.Empty;
+}
+
+public sealed class WindowTitlePreviewRequest
+{
+    public string ProcessName { get; set; } = string.Empty;
+    public string Title { get; set; } = string.Empty;
+    public List<string> AllowedApps { get; set; } = [];
+    public List<string> SensitiveKeywords { get; set; } = [];
+    public string RedactionMode { get; set; } = "mask";
+}
+
+public sealed class WindowTitlePreviewResponse
+{
+    public bool Allowed { get; set; }
+    public string Action { get; set; } = string.Empty;
+    public List<string> MatchedKeywords { get; set; } = [];
+    public string? Result { get; set; }
+}
+
+public sealed class ClearWindowTitlesResponse
+{
+    public long Deleted { get; set; }
+}
+
 public sealed class ActivityInsightsDataModel
 {
     public string EndDate { get; set; } = string.Empty;

@@ -10,8 +10,9 @@ use std::sync::Arc;
 
 use crate::error::AppError;
 use crate::models::activity::{
-    ActivityDayModel, ActivityEditsStateModel, ActivityInsightsModel, SaveActivityEditsRequest,
-    UndoActivityEditsRequest,
+    ActivityDayModel, ActivityEditsStateModel, ActivityInsightsModel, ClearWindowTitlesResponse,
+    SaveActivityEditsRequest, UndoActivityEditsRequest, WindowTitlePreviewRequest,
+    WindowTitlePreviewResponse, WindowTitleSegmentModel,
 };
 use crate::response::ApiResponse;
 use crate::services::activity_edits::ActivityEditsService;
@@ -19,6 +20,7 @@ use crate::services::activity_insights::ActivityInsightsService;
 use crate::services::config::ConfigService;
 use crate::services::data::DataService;
 use crate::services::entity::EntityService;
+use crate::services::window_titles::WindowTitleService;
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -42,6 +44,14 @@ struct ResetActivityEditsQuery {
     expected_revision: i64,
 }
 
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ClearTitlesQuery {
+    start: Option<NaiveDate>,
+    end: Option<NaiveDate>,
+    timezone: Option<String>,
+}
+
 pub fn router() -> Router<SqlitePool> {
     Router::new()
         .route("/api/activity/day", get(get_day))
@@ -51,6 +61,8 @@ pub fn router() -> Router<SqlitePool> {
         )
         .route("/api/activity/day/{date}/edits/undo", post(undo_day_edits))
         .route("/api/activity/insights", get(get_insights))
+        .route("/api/activity/titles", get(get_day_titles).delete(clear_titles))
+        .route("/api/activity/titles/preview", post(preview_title))
 }
 
 async fn get_day(
@@ -174,6 +186,52 @@ async fn get_insights(
     .await
     {
         Ok(insights) => Json(ApiResponse::ok(insights)),
+        Err(error) => Json(ApiResponse {
+            code: 500,
+            message: error.to_string(),
+            data: None,
+        }),
+    }
+}
+
+async fn get_day_titles(
+    State(pool): State<SqlitePool>,
+    Extension(config_service): Extension<Arc<ConfigService>>,
+    Query(query): Query<ActivityDayQuery>,
+) -> Json<ApiResponse<Vec<WindowTitleSegmentModel>>> {
+    match WindowTitleService::get_day_titles(&pool, &config_service, query.date, &query.timezone)
+        .await
+    {
+        Ok(items) => Json(ApiResponse::ok(items)),
+        Err(error) => Json(ApiResponse {
+            code: 500,
+            message: error.to_string(),
+            data: None,
+        }),
+    }
+}
+
+async fn preview_title(
+    Json(req): Json<WindowTitlePreviewRequest>,
+) -> Json<ApiResponse<WindowTitlePreviewResponse>> {
+    let result = WindowTitleService::evaluate_window_title(
+        &req.process_name,
+        &req.title,
+        true,
+        &req.allowed_apps,
+        &req.sensitive_keywords,
+        &req.redaction_mode,
+    );
+    Json(ApiResponse::ok(result))
+}
+
+async fn clear_titles(
+    State(pool): State<SqlitePool>,
+    Query(query): Query<ClearTitlesQuery>,
+) -> Json<ApiResponse<ClearWindowTitlesResponse>> {
+    let tz = query.timezone.as_deref().unwrap_or("UTC");
+    match WindowTitleService::clear_titles(&pool, query.start, query.end, tz).await {
+        Ok(deleted) => Json(ApiResponse::ok(ClearWindowTitlesResponse { deleted })),
         Err(error) => Json(ApiResponse {
             code: 500,
             message: error.to_string(),

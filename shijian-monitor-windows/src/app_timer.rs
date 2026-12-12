@@ -82,8 +82,8 @@ impl AppTimer {
                 if is_statistical {
                     info!(
                         target: "app_timer",
-                        "App active: [{}] {} (title: {})",
-                        event.app.app_type, event.app.process, event.window.title
+                        "App active: [{}] {}",
+                        event.app.app_type, event.app.process
                     );
                     self.state = TimerState::Tracking {
                         app: event.app,
@@ -123,16 +123,16 @@ impl AppTimer {
                     if let Some(duration_event) = &flush {
                         info!(
                             target: "app_timer",
-                            "App switched | previous: [{}] {} (title: {}) | duration: {}s | new: [{}] {} (title: {})",
-                            duration_event.app.app_type, duration_event.app.process, window.title,
+                            "App switched | previous: [{}] {} | duration: {}s | new: [{}] {}",
+                            duration_event.app.app_type, duration_event.app.process,
                             duration_event.duration_secs,
-                            event.app.app_type, event.app.process, event.window.title
+                            event.app.app_type, event.app.process
                         );
                     } else {
                         info!(
                             target: "app_timer",
-                            "App active: [{}] {} (title: {})",
-                            event.app.app_type, event.app.process, event.window.title
+                            "App active: [{}] {}",
+                            event.app.app_type, event.app.process
                         );
                     }
 
@@ -185,8 +185,8 @@ impl AppTimer {
                     if let Some(event) = &flush {
                         info!(
                             target: "app_timer",
-                            "System sleep | flushed: [{}] {} (title: {}) | duration: {}s",
-                            event.app.app_type, event.app.process, window.title,
+                            "System sleep | flushed: [{}] {} | duration: {}s",
+                            event.app.app_type, event.app.process,
                             event.duration_secs
                         );
                         self.pending = flush;
@@ -232,8 +232,8 @@ impl AppTimer {
                             .unwrap_or_else(|| WindowInfo::new(String::new(), String::new(), 0));
                         info!(
                             target: "app_timer",
-                            "System wake | resumed: [{}] {} (title: {})",
-                            app.app_type, app.process, window.title
+                            "System wake | resumed: [{}] {}",
+                            app.app_type, app.process
                         );
                         self.state = TimerState::Tracking {
                             app,

@@ -15,7 +15,8 @@ use serde::{Deserialize, Serialize};
 /// - v6: 添加 DefaultBrowser（历史站点记录没有浏览器标识时归属给谁）
 /// - v7: 添加 WebDav 云同步配置（N15）
 /// - v8: 添加 Mcp 本地 AI 接入配置（默认关闭 + Bearer Token）
-pub const CURRENT_CONFIG_VERSION: u32 = 8;
+/// - v9: 添加 WindowTitle 窗口标题采集与脱敏配置（默认关闭）
+pub const CURRENT_CONFIG_VERSION: u32 = 9;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
@@ -32,6 +33,8 @@ pub struct ConfigModel {
     pub webdav: WebDavModel,
     #[serde(rename = "Mcp")]
     pub mcp: McpModel,
+    #[serde(rename = "WindowTitle")]
+    pub window_title: WindowTitleModel,
 }
 
 impl Default for ConfigModel {
@@ -43,6 +46,7 @@ impl Default for ConfigModel {
             shortcut: ShortcutModel::default(),
             webdav: WebDavModel::default(),
             mcp: McpModel::default(),
+            window_title: WindowTitleModel::default(),
         }
     }
 }
@@ -83,6 +87,15 @@ impl ConfigModel {
 
         if self.webdav.enabled && webdav_url.is_empty() {
             return Err("启用 WebDAV 云同步前请先填写服务器地址".to_string());
+        }
+
+        if self.window_title.retention_days < 1 || self.window_title.retention_days > 365 {
+            return Err("窗口标题保留天数必须在 1 到 365 之间".to_string());
+        }
+
+        let mode = self.window_title.redaction_mode.trim();
+        if mode != "mask" && mode != "drop" {
+            return Err("窗口标题脱敏模式仅支持 mask 或 drop".to_string());
         }
 
         Ok(())
@@ -260,6 +273,33 @@ pub struct McpModel {
     pub enabled: bool,
     #[serde(rename = "Token")]
     pub token: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct WindowTitleModel {
+    #[serde(rename = "Enabled")]
+    pub enabled: bool,
+    #[serde(rename = "AllowedApps")]
+    pub allowed_apps: Vec<String>,
+    #[serde(rename = "SensitiveKeywords")]
+    pub sensitive_keywords: Vec<String>,
+    #[serde(rename = "RedactionMode")]
+    pub redaction_mode: String,
+    #[serde(rename = "RetentionDays")]
+    pub retention_days: i32,
+}
+
+impl Default for WindowTitleModel {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            allowed_apps: Vec::new(),
+            sensitive_keywords: Vec::new(),
+            redaction_mode: "mask".to_string(),
+            retention_days: 7,
+        }
+    }
 }
 
 impl ConfigModel {

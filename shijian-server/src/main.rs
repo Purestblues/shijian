@@ -155,6 +155,7 @@ async fn run(exe_dir: &Path) -> anyhow::Result<()> {
         sentry_state,
         pool.clone(),
         plugin_state.clone(),
+        config_service.clone(),
     ));
 
     tokio::spawn(plugins::current::run_idle_watchdog(

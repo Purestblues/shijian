@@ -64,6 +64,25 @@
     <system:String x:Key="ActivityEditStaleHint">{0} edited source records are no longer present on this date; please review.</system:String>
     <system:String x:Key="ActivityEditConflictHint">Edits for this day were updated elsewhere. Reloaded the latest state.</system:String>
     <system:String x:Key="ActivityEditSaveFailed">Failed to save activity edit: {0}</system:String>
+    <system:String x:Key="WindowTitleSectionTitle">Window title capture (off by default)</system:String>
+    <system:String x:Key="WindowTitleSectionDesc">Only stores sanitized short titles for explicitly allowed apps. Titles never enter ordinary logs or external AI. Disabling stops returning stored titles immediately.</system:String>
+    <system:String x:Key="WindowTitleAllowedAppsLabel">Allowed apps (comma-separated)</system:String>
+    <system:String x:Key="WindowTitleAllowedAppsWatermark">e.g. code, devenv, rider</system:String>
+    <system:String x:Key="WindowTitleSensitiveKeywordsLabel">Sensitive keywords (comma-separated)</system:String>
+    <system:String x:Key="WindowTitleSensitiveKeywordsWatermark">e.g. token, secret, password</system:String>
+    <system:String x:Key="WindowTitleRedactionModeLabel">When a keyword matches</system:String>
+    <system:String x:Key="WindowTitleRedactionMask">Replace with [REDACTED]</system:String>
+    <system:String x:Key="WindowTitleRedactionDrop">Drop entire title</system:String>
+    <system:String x:Key="WindowTitleRetentionDaysLabel">Retention days (1–365)</system:String>
+    <system:String x:Key="WindowTitlePreviewTitle">Redaction preview</system:String>
+    <system:String x:Key="WindowTitlePreviewProcessWatermark">Process name (e.g. code)</system:String>
+    <system:String x:Key="WindowTitlePreviewInputWatermark">Sample window title</system:String>
+    <system:String x:Key="WindowTitlePreviewButton">Preview</system:String>
+    <system:String x:Key="WindowTitleClearButton">Clear stored titles</system:String>
+    <system:String x:Key="WindowTitleClearedToast">Cleared {0} stored window title records</system:String>
+    <system:String x:Key="WindowTitlePreviewBlocked">Blocked: process is not in the allowed list</system:String>
+    <system:String x:Key="WindowTitlePreviewDropped">Dropped due to sensitive keyword or empty title</system:String>
+    <system:String x:Key="WindowTitlePreviewResult">Result ({0}): {1}</system:String>
 
 
     <system:String x:Key="SideOverview">Overview</system:String>

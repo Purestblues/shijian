@@ -64,6 +64,25 @@
     <system:String x:Key="ActivityEditStaleHint">有 {0} 条已修正记录对应的原始会话已不在当日记录中，建议复核。</system:String>
     <system:String x:Key="ActivityEditConflictHint">当日修正已被其他窗口更新，已重新加载最新状态。</system:String>
     <system:String x:Key="ActivityEditSaveFailed">保存活动修正失败：{0}</system:String>
+    <system:String x:Key="WindowTitleSectionTitle">窗口标题采集（默认关闭）</system:String>
+    <system:String x:Key="WindowTitleSectionDesc">仅在开启且命中允许应用白名单时保存脱敏后的短标题，绝不进入普通日志或外部 AI。关闭后立即停止返回历史标题。</system:String>
+    <system:String x:Key="WindowTitleAllowedAppsLabel">允许应用白名单（逗号分隔）</system:String>
+    <system:String x:Key="WindowTitleAllowedAppsWatermark">例如：code, devenv, rider</system:String>
+    <system:String x:Key="WindowTitleSensitiveKeywordsLabel">敏感词过滤（逗号分隔）</system:String>
+    <system:String x:Key="WindowTitleSensitiveKeywordsWatermark">例如：token, secret, password, 工资</system:String>
+    <system:String x:Key="WindowTitleRedactionModeLabel">命中敏感词时</system:String>
+    <system:String x:Key="WindowTitleRedactionMask">替换为 [REDACTED]</system:String>
+    <system:String x:Key="WindowTitleRedactionDrop">整条丢弃不保存</system:String>
+    <system:String x:Key="WindowTitleRetentionDaysLabel">独立保留天数（1–365 天）</system:String>
+    <system:String x:Key="WindowTitlePreviewTitle">脱敏规则预览</system:String>
+    <system:String x:Key="WindowTitlePreviewProcessWatermark">进程名（如 code）</system:String>
+    <system:String x:Key="WindowTitlePreviewInputWatermark">输入示例窗口标题</system:String>
+    <system:String x:Key="WindowTitlePreviewButton">预览脱敏效果</system:String>
+    <system:String x:Key="WindowTitleClearButton">一键清除历史标题</system:String>
+    <system:String x:Key="WindowTitleClearedToast">已清除 {0} 条历史窗口标题记录</system:String>
+    <system:String x:Key="WindowTitlePreviewBlocked">未在白名单内，不会采集</system:String>
+    <system:String x:Key="WindowTitlePreviewDropped">命中敏感词或为空，已丢弃</system:String>
+    <system:String x:Key="WindowTitlePreviewResult">结果（{0}）：{1}</system:String>
 
 
     <system:String x:Key="SideOverview">概览</system:String>

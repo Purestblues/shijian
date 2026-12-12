@@ -322,17 +322,23 @@
                                                         <ItemsControl ItemsSource="{Binding Sessions}" IsVisible="{Binding IsExpanded}">
                                                             <ItemsControl.ItemTemplate>
                                                                 <DataTemplate x:DataType="activity:DailyActivitySessionModel">
-                                                                    <Grid ColumnDefinitions="72,*,Auto" ColumnSpacing="8"
-                                                                          Margin="86,2,8,2">
-                                                                        <TextBlock Text="{Binding Interval}" FontSize="11"
-                                                                                   FontFeatures="tnum"
-                                                                                   Foreground="{DynamicResource SubTextBrush}" />
-                                                                        <TextBlock Grid.Column="1" Text="{Binding ApplicationName}"
-                                                                                   FontSize="11" TextTrimming="CharacterEllipsis" />
-                                                                        <TextBlock Grid.Column="2" Text="{Binding Duration}" FontSize="11"
-                                                                                   FontFeatures="tnum"
-                                                                                   Foreground="{DynamicResource SubTextBrush}" />
-                                                                    </Grid>
+                                                                    <StackPanel Margin="86,2,8,2" Spacing="1">
+                                                                        <Grid ColumnDefinitions="72,*,Auto" ColumnSpacing="8">
+                                                                            <TextBlock Text="{Binding Interval}" FontSize="11"
+                                                                                       FontFeatures="tnum"
+                                                                                       Foreground="{DynamicResource SubTextBrush}" />
+                                                                            <TextBlock Grid.Column="1" Text="{Binding ApplicationName}"
+                                                                                       FontSize="11" TextTrimming="CharacterEllipsis" />
+                                                                            <TextBlock Grid.Column="2" Text="{Binding Duration}" FontSize="11"
+                                                                                       FontFeatures="tnum"
+                                                                                       Foreground="{DynamicResource SubTextBrush}" />
+                                                                        </Grid>
+                                                                        <TextBlock IsVisible="{Binding HasTitleHint}"
+                                                                                   Text="{Binding TitleHint}"
+                                                                                   Margin="80,0,0,2" FontSize="10"
+                                                                                   Foreground="{DynamicResource SubTextBrush}"
+                                                                                   TextTrimming="CharacterEllipsis" />
+                                                                    </StackPanel>
                                                                 </DataTemplate>
                                                             </ItemsControl.ItemTemplate>
                                                         </ItemsControl>

@@ -23,6 +23,7 @@ using ShiJian.Client.Shared.Event;
 using ShiJian.Client.Shared.Helpers;
 using ShiJian.Client.Shared.Models.Config;
 using ShiJian.Client.Shared.Models.Data;
+using ShiJian.Client.Shared.Models.Entity;
 using ShiJian.Client.Shared.Servicers.Interfaces;
 
 namespace ShiJian.Client.ViewModels;
@@ -49,7 +50,9 @@ public class SettingPageViewModel : SettingPageModel
     private bool _isLoadingBrowsers;
     private bool _isLoadingWebDav;
     private bool _isLoadingMcp;
+    private bool _isLoadingWindowTitle;
     private CancellationTokenSource? _webDavSaveDebounceCts;
+    private CancellationTokenSource? _windowTitleSaveDebounceCts;
     private readonly IToastService _toastService;
     private readonly ConfigModel _config;
     private List<MergeCandidateRow> _allMergeCandidates = [];
@@ -115,6 +118,8 @@ public class SettingPageViewModel : SettingPageModel
         ToggleMcpTokenVisibilityCommand = AsyncRelayCommand.Create<object>(_ => { McpTokenRevealed = !McpTokenRevealed; }).DisposeWith(Disposables);
         RegenerateMcpTokenCommand = AsyncRelayCommand.CreateFromTask(OnRegenerateMcpTokenAsync).DisposeWith(Disposables);
         CopyMcpPromptCommand = AsyncRelayCommand.CreateFromTask(_ => CopyMcpPromptAsync()).DisposeWith(Disposables);
+        PreviewWindowTitleCommand = AsyncRelayCommand.CreateFromTask(OnPreviewWindowTitleAsync).DisposeWith(Disposables);
+        ClearWindowTitlesCommand = AsyncRelayCommand.CreateFromTask(OnClearWindowTitlesAsync).DisposeWith(Disposables);
 
         appConfig.ConfigChanged += OnConfigChanged;
 
@@ -143,6 +148,11 @@ public class SettingPageViewModel : SettingPageModel
         WhenPropertyChanged(this, x => x.WebDavRemoteFolder, _ => OnWebDavDebouncedTextChangedAsync());
         WhenPropertyChanged(this, x => x.WebDavUsername, _ => OnWebDavDebouncedTextChangedAsync());
         WhenPropertyChanged(this, x => x.WebDavPassword, _ => OnWebDavDebouncedTextChangedAsync());
+        WhenPropertyChanged(this, x => x.WindowTitleEnabled, _ => OnWindowTitleImmediateChangedAsync());
+        WhenPropertyChanged(this, x => x.SelectedWindowTitleRedactionMode, _ => OnWindowTitleImmediateChangedAsync());
+        WhenPropertyChanged(this, x => x.WindowTitleAllowedApps, _ => OnWindowTitleDebouncedTextChangedAsync());
+        WhenPropertyChanged(this, x => x.WindowTitleSensitiveKeywords, _ => OnWindowTitleDebouncedTextChangedAsync());
+        WhenPropertyChanged(this, x => x.WindowTitleRetentionDaysText, _ => OnWindowTitleDebouncedTextChangedAsync());
     }
 
     public ICommand DissolveMergeGroupCommand { get; }
@@ -159,6 +169,8 @@ public class SettingPageViewModel : SettingPageModel
     public ICommand ToggleMcpTokenVisibilityCommand { get; }
     public ICommand RegenerateMcpTokenCommand { get; }
     public ICommand CopyMcpPromptCommand { get; }
+    public ICommand PreviewWindowTitleCommand { get; }
+    public ICommand ClearWindowTitlesCommand { get; }
 
     /// <summary>进设置页时恢复分页状态并刷新一次（应用表可能在别的页面里改过）</summary>
     public override async Task OnNavigatedToAsync()
@@ -575,6 +587,7 @@ public class SettingPageViewModel : SettingPageModel
             if (TabbarData.Count > 5) TabbarData[5] = ResourceStrings.SettingTabAiMcp;
             OnPropertyChanged(nameof(TabbarData));
             RefreshWebDavSyncModeOptions();
+            RefreshWindowTitleRedactionOptions();
             RefreshMcpDerivedViews();
         }
 
@@ -594,6 +607,16 @@ public class SettingPageViewModel : SettingPageModel
         if (e.HasAnyChange("Mcp.Enabled", "Mcp.Token"))
         {
             LoadMcpFromConfig();
+        }
+
+        if (e.HasAnyChange(
+            "WindowTitle.Enabled",
+            "WindowTitle.AllowedApps",
+            "WindowTitle.SensitiveKeywords",
+            "WindowTitle.RedactionMode",
+            "WindowTitle.RetentionDays"))
+        {
+            LoadWindowTitleFromConfig();
         }
     }
 
@@ -626,6 +649,8 @@ public class SettingPageViewModel : SettingPageModel
         RefreshWebDavSyncModeOptions();
         LoadWebDavFromConfig();
         LoadMcpFromConfig();
+        RefreshWindowTitleRedactionOptions();
+        LoadWindowTitleFromConfig();
     }
 
     private static readonly string[] WebDavSyncModes = ["manual", "startup", "hourly", "daily"];
@@ -1277,7 +1302,181 @@ public class SettingPageViewModel : SettingPageModel
     {
         _webDavSaveDebounceCts?.Cancel();
         _webDavSaveDebounceCts?.Dispose();
+        _windowTitleSaveDebounceCts?.Cancel();
+        _windowTitleSaveDebounceCts?.Dispose();
         _appConfig.ConfigChanged -= OnConfigChanged;
         base.Dispose();
+    }
+
+    private static readonly string[] WindowTitleRedactionModes = ["mask", "drop"];
+
+    private void RefreshWindowTitleRedactionOptions()
+    {
+        var current = ResolveWindowTitleRedactionMode();
+        _isLoadingWindowTitle = true;
+        try
+        {
+            var options = new List<SelectItemModel>
+            {
+                new() { Id = 0, Name = ResourceStrings.WindowTitleRedactionMask },
+                new() { Id = 1, Name = ResourceStrings.WindowTitleRedactionDrop }
+            };
+            WindowTitleRedactionOptions = options;
+            var idx = Array.FindIndex(WindowTitleRedactionModes, m => string.Equals(m, current, StringComparison.OrdinalIgnoreCase));
+            SelectedWindowTitleRedactionMode = options[idx < 0 ? 0 : idx];
+        }
+        finally
+        {
+            _isLoadingWindowTitle = false;
+        }
+    }
+
+    private string ResolveWindowTitleRedactionMode()
+    {
+        if (SelectedWindowTitleRedactionMode != null
+            && SelectedWindowTitleRedactionMode.Id >= 0
+            && SelectedWindowTitleRedactionMode.Id < WindowTitleRedactionModes.Length)
+        {
+            return WindowTitleRedactionModes[SelectedWindowTitleRedactionMode.Id];
+        }
+        return _config.WindowTitle?.RedactionMode == "drop" ? "drop" : "mask";
+    }
+
+    private void LoadWindowTitleFromConfig()
+    {
+        _isLoadingWindowTitle = true;
+        try
+        {
+            _config.WindowTitle ??= new WindowTitleModel();
+            WindowTitleEnabled = _config.WindowTitle.Enabled;
+            WindowTitleAllowedApps = string.Join(", ", _config.WindowTitle.AllowedApps ?? []);
+            WindowTitleSensitiveKeywords = string.Join(", ", _config.WindowTitle.SensitiveKeywords ?? []);
+            WindowTitleRetentionDaysText = Math.Clamp(_config.WindowTitle.RetentionDays, 1, 365).ToString(CultureInfo.InvariantCulture);
+
+            var idx = string.Equals(_config.WindowTitle.RedactionMode, "drop", StringComparison.OrdinalIgnoreCase) ? 1 : 0;
+            if (WindowTitleRedactionOptions.Count > idx)
+                SelectedWindowTitleRedactionMode = WindowTitleRedactionOptions[idx];
+        }
+        finally
+        {
+            _isLoadingWindowTitle = false;
+        }
+    }
+
+    private void ApplyWindowTitleFieldsToConfig()
+    {
+        _config.WindowTitle ??= new WindowTitleModel();
+        _config.WindowTitle.Enabled = WindowTitleEnabled;
+        _config.WindowTitle.AllowedApps = ParseCsvTokens(WindowTitleAllowedApps);
+        _config.WindowTitle.SensitiveKeywords = ParseCsvTokens(WindowTitleSensitiveKeywords);
+        _config.WindowTitle.RedactionMode = ResolveWindowTitleRedactionMode();
+        if (int.TryParse(WindowTitleRetentionDaysText?.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var days))
+        {
+            _config.WindowTitle.RetentionDays = Math.Clamp(days, 1, 365);
+        }
+    }
+
+    private static List<string> ParseCsvTokens(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw)) return [];
+        return raw.Split([',', '，', ';', '\n', '\r'], StringSplitOptions.RemoveEmptyEntries)
+            .Select(item => item.Trim())
+            .Where(item => !string.IsNullOrEmpty(item))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+    }
+
+    private async Task OnWindowTitleImmediateChangedAsync()
+    {
+        if (_isLoadingWindowTitle) return;
+        ApplyWindowTitleFieldsToConfig();
+        try
+        {
+            await _appConfig.SaveAsync();
+        }
+        catch (Exception ex)
+        {
+            Logger.Warn($"保存窗口标题隐私配置失败：{ex.Message}");
+        }
+    }
+
+    private async Task OnWindowTitleDebouncedTextChangedAsync()
+    {
+        if (_isLoadingWindowTitle) return;
+        ApplyWindowTitleFieldsToConfig();
+
+        _windowTitleSaveDebounceCts?.Cancel();
+        _windowTitleSaveDebounceCts?.Dispose();
+        var cts = new CancellationTokenSource();
+        _windowTitleSaveDebounceCts = cts;
+        try
+        {
+            await Task.Delay(450, cts.Token);
+            ApplyWindowTitleFieldsToConfig();
+            await _appConfig.SaveAsync();
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (Exception ex)
+        {
+            Logger.Warn($"保存窗口标题隐私配置失败：{ex.Message}");
+        }
+    }
+
+    private async Task OnPreviewWindowTitleAsync()
+    {
+        if (WindowTitleBusy) return;
+        WindowTitleBusy = true;
+        try
+        {
+            var res = await _dataService.PreviewWindowTitleRedactionAsync(new WindowTitlePreviewRequest
+            {
+                ProcessName = WindowTitlePreviewProcess?.Trim() ?? string.Empty,
+                Title = WindowTitlePreviewInput ?? string.Empty,
+                AllowedApps = ParseCsvTokens(WindowTitleAllowedApps),
+                SensitiveKeywords = ParseCsvTokens(WindowTitleSensitiveKeywords),
+                RedactionMode = ResolveWindowTitleRedactionMode()
+            });
+
+            WindowTitlePreviewResult = res.Action switch
+            {
+                "blocked" => ResourceStrings.WindowTitlePreviewBlocked,
+                "drop" => ResourceStrings.WindowTitlePreviewDropped,
+                _ => string.Format(
+                    CultureInfo.CurrentCulture,
+                    ResourceStrings.WindowTitlePreviewResult,
+                    res.Action,
+                    res.Result ?? string.Empty)
+            };
+        }
+        catch (Exception ex)
+        {
+            WindowTitlePreviewResult = ex.Message;
+        }
+        finally
+        {
+            WindowTitleBusy = false;
+        }
+    }
+
+    private async Task OnClearWindowTitlesAsync()
+    {
+        if (WindowTitleBusy) return;
+        WindowTitleBusy = true;
+        try
+        {
+            var res = await _dataService.ClearWindowTitlesAsync();
+            _toastService.Success(
+                string.Format(CultureInfo.CurrentCulture, ResourceStrings.WindowTitleClearedToast, res.Deleted));
+        }
+        catch (Exception ex)
+        {
+            _toastService.Toast(ex.Message, ToastType.Error, IconTypes.IncidentTriangle);
+        }
+        finally
+        {
+            WindowTitleBusy = false;
+        }
     }
 }

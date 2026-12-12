@@ -8,6 +8,8 @@ use crate::constants;
 use crate::models::request::UpdateAppDurationRequest;
 use crate::routes::web_sentry::SentryState;
 use crate::services::app_timer::AppTimerService;
+use crate::services::config::ConfigService;
+use crate::services::window_titles::WindowTitleService;
 
 #[derive(Debug, Deserialize)]
 struct PipeAppMsg {
@@ -42,6 +44,16 @@ struct PipeMsg {
     t: String,
 }
 
+#[derive(Debug, Deserialize)]
+struct PipeTitleMsg {
+    #[serde(default)]
+    p: String,
+    #[serde(default)]
+    title: String,
+    #[serde(default)]
+    ts: i64,
+}
+
 /// SHIJIAN_PIPE_PATH 可覆盖
 #[cfg(target_os = "windows")]
 fn pipe_name() -> String {
@@ -62,7 +74,12 @@ mod imp {
 
     const PIPE_NAME: &str = r"\\.\pipe\ShiJianDaemon";
 
-    pub async fn start(state: Arc<SentryState>, pool: SqlitePool, plugins: std::sync::Arc<crate::plugins::PluginState>) {
+    pub async fn start(
+        state: Arc<SentryState>,
+        pool: SqlitePool,
+        plugins: std::sync::Arc<crate::plugins::PluginState>,
+        config_service: Arc<ConfigService>,
+    ) {
         let mut server = match create_server(true) {
             Ok(s) => s,
             Err(e) => {
@@ -105,9 +122,10 @@ mod imp {
             let state = state.clone();
             let pool = pool.clone();
             let plugins = plugins.clone();
+            let config_service = config_service.clone();
             tokio::spawn(async move {
                 let Ok(_permit) = semaphore.acquire().await else { return };
-                if let Err(e) = handle_client(server, state, pool, plugins).await {
+                if let Err(e) = handle_client(server, state, pool, plugins, config_service).await {
                     tracing::warn!("[Pipe] Client handler error: {}", e);
                 }
             });
@@ -130,7 +148,12 @@ mod imp {
     use super::*;
     use tokio::net::UnixListener;
 
-    pub async fn start(state: Arc<SentryState>, pool: SqlitePool, plugins: std::sync::Arc<crate::plugins::PluginState>) {
+    pub async fn start(
+        state: Arc<SentryState>,
+        pool: SqlitePool,
+        plugins: std::sync::Arc<crate::plugins::PluginState>,
+        config_service: Arc<ConfigService>,
+    ) {
         let path = socket_path();
 
         if path.exists() {
@@ -166,9 +189,10 @@ mod imp {
             let state = state.clone();
             let pool = pool.clone();
             let plugins = plugins.clone();
+            let config_service = config_service.clone();
             tokio::spawn(async move {
                 let Ok(_permit) = semaphore.acquire().await else { return };
-                if let Err(e) = handle_client(stream, state, pool, plugins).await {
+                if let Err(e) = handle_client(stream, state, pool, plugins, config_service).await {
                     tracing::warn!("[Pipe] Client handler error: {}", e);
                 }
             });
@@ -183,6 +207,7 @@ async fn handle_client<T>(
     state: Arc<SentryState>,
     pool: SqlitePool,
     plugins: std::sync::Arc<crate::plugins::PluginState>,
+    config_service: Arc<ConfigService>,
 ) -> io::Result<()>
 where
     T: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin,
@@ -202,10 +227,10 @@ where
             continue;
         }
 
-        tracing::debug!("[Pipe] Received: {}", trimmed);
-
         match serde_json::from_str::<PipeMsg>(trimmed) {
-            Ok(msg) => match msg.t.as_str() {
+            Ok(msg) => {
+                tracing::debug!("[Pipe] Received message type={}", msg.t);
+                match msg.t.as_str() {
                 "sleep" => {
                     *state.is_sleep.write().await = true;
                     if let Err(e) = state.tx.send("sleep".to_string()) {
@@ -313,12 +338,43 @@ where
                         }
                     }
                 }
+                "title" => {
+                    match serde_json::from_str::<PipeTitleMsg>(trimmed) {
+                        Ok(title_msg) => {
+                            let now_ts = chrono::Utc::now().timestamp();
+                            let ts = if title_msg.ts >= constants::MIN_VALID_TIMESTAMP
+                                && title_msg.ts <= now_ts + constants::TIMESTAMP_FUTURE_TOLERANCE_SECS
+                            {
+                                title_msg.ts
+                            } else {
+                                now_ts
+                            };
+                            let ts_utc = chrono::DateTime::from_timestamp(ts, 0)
+                                .unwrap_or_else(chrono::Utc::now);
+                            if let Err(e) = WindowTitleService::record_title_event(
+                                &pool,
+                                &config_service,
+                                &title_msg.p,
+                                &title_msg.title,
+                                ts_utc,
+                            )
+                            .await
+                            {
+                                tracing::warn!("[Pipe] Failed to record title event: {}", e);
+                            }
+                        }
+                        Err(e) => {
+                            tracing::debug!("[Pipe] Failed to parse title msg: {}", e);
+                        }
+                    }
+                }
                 _ => {
                     tracing::debug!("[Pipe] Unknown msg type: {}", msg.t);
                 }
+            }
             },
             Err(e) => {
-                tracing::debug!("[Pipe] Failed to parse: {}, error: {}", trimmed, e);
+                tracing::debug!("[Pipe] Failed to parse pipe msg: {}", e);
             }
         }
     }

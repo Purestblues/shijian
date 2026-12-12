@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using ShiJian.Client.Librarys;
 using ShiJian.Client.Shared.Models;
+using ShiJian.Client.Shared.Models.Entity;
 using Xunit;
 
 namespace ShiJian.Tests;
@@ -106,6 +107,59 @@ public class DailyActivityEditsTests
         Assert.Equal(1, result.StaleSourceCount);
         Assert.Equal(2, result.Groups.Count);
         Assert.Equal(480, result.Groups.Sum(g => g.ActiveSeconds));
+    }
+
+    [Fact]
+    public void BuildWithEdits_AttachesMatchingTitleHintsOnlyWhenProvided()
+    {
+        var dev = new CategoryModel { ID = 1, Name = "Development" };
+        var editor = App(1, "Editor", dev);
+        var other = App(2, "Browser", dev);
+        var session1 = Session(1, editor, 0, 300);
+        var session2 = Session(2, other, 360, 120);
+
+        var titles = new List<WindowTitleSegmentDataModel>
+        {
+            new()
+            {
+                Id = 1,
+                AppModelId = 1,
+                AppName = "Editor",
+                StartTime = Day.AddSeconds(30),
+                EndTime = Day.AddSeconds(120),
+                Title = "Program.cs - Taix"
+            },
+            new()
+            {
+                Id = 2,
+                AppModelId = 1,
+                AppName = "Editor",
+                StartTime = Day.AddSeconds(150),
+                EndTime = Day.AddSeconds(240),
+                Title = "[REDACTED] - Taix"
+            },
+            new()
+            {
+                Id = 3,
+                AppModelId = 1,
+                AppName = "Editor",
+                StartTime = Day.AddSeconds(2000),
+                EndTime = Day.AddSeconds(2100),
+                Title = "Outside session"
+            }
+        };
+
+        var withTitles = DailyActivityBuilder.BuildWithEdits([session1, session2], null, titles);
+        var s1Model = withTitles.Groups[0].Children[0].Sessions[0];
+        var s2Model = withTitles.Groups[0].Children[1].Sessions[0];
+        Assert.True(s1Model.HasTitleHint);
+        Assert.Contains("Program.cs - Taix", s1Model.TitleHint);
+        Assert.Contains("[REDACTED] - Taix", s1Model.TitleHint);
+        Assert.DoesNotContain("Outside session", s1Model.TitleHint);
+        Assert.False(s2Model.HasTitleHint);
+
+        var withoutTitles = DailyActivityBuilder.BuildWithEdits([session1, session2], null, []);
+        Assert.False(withoutTitles.Groups[0].Children[0].Sessions[0].HasTitleHint);
     }
 
     private static AppModel App(int id, string name, CategoryModel? category) => new()

@@ -1,4 +1,4 @@
-use chrono::NaiveDate;
+use chrono::{DateTime, NaiveDate, Utc};
 use serde::{Deserialize, Serialize};
 
 use crate::models::entity::EntityHoursModel;
@@ -55,6 +55,43 @@ pub struct SaveActivityEditsRequest {
 pub struct UndoActivityEditsRequest {
     pub timezone: String,
     pub expected_revision: i64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WindowTitleSegmentModel {
+    pub id: i64,
+    pub app_model_id: i64,
+    pub app_name: String,
+    pub start_time: DateTime<Utc>,
+    pub end_time: DateTime<Utc>,
+    pub title: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WindowTitlePreviewRequest {
+    pub process_name: String,
+    pub title: String,
+    pub allowed_apps: Vec<String>,
+    pub sensitive_keywords: Vec<String>,
+    pub redaction_mode: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WindowTitlePreviewResponse {
+    pub allowed: bool,
+    pub action: String,
+    pub matched_keywords: Vec<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub result: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ClearWindowTitlesResponse {
+    pub deleted: u64,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

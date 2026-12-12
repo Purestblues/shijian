@@ -15,6 +15,7 @@ public class BackupCounts
     public long MergeGroups { get; set; }
     public long PluginRecords { get; set; }
     public long ActivityEditSets { get; set; }
+    public long WindowTitleSegments { get; set; }
 }
 
 public class BackupManifest

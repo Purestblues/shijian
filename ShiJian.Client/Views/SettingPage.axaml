@@ -67,6 +67,97 @@
 
                     <SettingPanel:SettingPanel Data="{Binding BehaviorSettings,Mode=TwoWay}" />
 
+                    <!-- 窗口标题采集与隐私脱敏（默认关闭） -->
+                    <Border Background="{DynamicResource CardBgBrush}"
+                            CornerRadius="{StaticResource RadiusMedium}"
+                            BorderBrush="{DynamicResource CardBorderBrush}"
+                            BorderThickness="1"
+                            Padding="16,14">
+                        <StackPanel Spacing="12">
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+                                <StackPanel Grid.Column="0" Spacing="3" VerticalAlignment="Center">
+                                    <TextBlock Text="{DynamicResource WindowTitleSectionTitle}" FontSize="14" FontWeight="Medium" />
+                                    <TextBlock Text="{DynamicResource WindowTitleSectionDesc}" FontSize="12"
+                                               Foreground="{DynamicResource SubTextBrush}" TextWrapping="Wrap" />
+                                </StackPanel>
+                                <toggle:Toggle Grid.Column="1"
+                                               IsChecked="{Binding WindowTitleEnabled, Mode=TwoWay}"
+                                               OnText="{DynamicResource ToggleOn}"
+                                               OffText="{DynamicResource ToggleOff}"
+                                               VerticalAlignment="Center" />
+                            </Grid>
+
+                            <Border Height="1" Background="{DynamicResource DividerSubtleBrush}" />
+
+                            <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+                                <StackPanel Grid.Column="0" Spacing="4">
+                                    <TextBlock Text="{DynamicResource WindowTitleAllowedAppsLabel}" FontSize="12"
+                                               Foreground="{DynamicResource SubTextBrush}" />
+                                    <TextBox Text="{Binding WindowTitleAllowedApps, Mode=TwoWay}"
+                                             Watermark="{DynamicResource WindowTitleAllowedAppsWatermark}"
+                                             FontSize="12" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Spacing="4">
+                                    <TextBlock Text="{DynamicResource WindowTitleSensitiveKeywordsLabel}" FontSize="12"
+                                               Foreground="{DynamicResource SubTextBrush}" />
+                                    <TextBox Text="{Binding WindowTitleSensitiveKeywords, Mode=TwoWay}"
+                                             Watermark="{DynamicResource WindowTitleSensitiveKeywordsWatermark}"
+                                             FontSize="12" />
+                                </StackPanel>
+                            </Grid>
+
+                            <Grid ColumnDefinitions="*,140" ColumnSpacing="12">
+                                <StackPanel Grid.Column="0" Spacing="4">
+                                    <TextBlock Text="{DynamicResource WindowTitleRedactionModeLabel}" FontSize="12"
+                                               Foreground="{DynamicResource SubTextBrush}" />
+                                    <select:Select HorizontalAlignment="Stretch" Height="30" Padding="10,0"
+                                                   Options="{Binding WindowTitleRedactionOptions}"
+                                                   SelectedItem="{Binding SelectedWindowTitleRedactionMode, Mode=TwoWay}" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Spacing="4">
+                                    <TextBlock Text="{DynamicResource WindowTitleRetentionDaysLabel}" FontSize="12"
+                                               Foreground="{DynamicResource SubTextBrush}" />
+                                    <TextBox Text="{Binding WindowTitleRetentionDaysText, Mode=TwoWay}"
+                                             FontFeatures="tnum" FontSize="12" />
+                                </StackPanel>
+                            </Grid>
+
+                            <Border Background="{DynamicResource Surface2Brush}"
+                                    BorderBrush="{DynamicResource DividerSubtleBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="8"
+                                    Padding="12,10">
+                                <StackPanel Spacing="8">
+                                    <TextBlock Text="{DynamicResource WindowTitlePreviewTitle}" FontSize="12" FontWeight="Medium" />
+                                    <Grid ColumnDefinitions="140,*,Auto,Auto" ColumnSpacing="8">
+                                        <TextBox Grid.Column="0"
+                                                 Text="{Binding WindowTitlePreviewProcess, Mode=TwoWay}"
+                                                 Watermark="{DynamicResource WindowTitlePreviewProcessWatermark}"
+                                                 FontSize="12" />
+                                        <TextBox Grid.Column="1"
+                                                 Text="{Binding WindowTitlePreviewInput, Mode=TwoWay}"
+                                                 Watermark="{DynamicResource WindowTitlePreviewInputWatermark}"
+                                                 FontSize="12" />
+                                        <Btn:Button Grid.Column="2"
+                                                    Content="{DynamicResource WindowTitlePreviewButton}"
+                                                    Height="30" Padding="10,0" FontSize="12"
+                                                    Command="{Binding PreviewWindowTitleCommand}" />
+                                        <Btn:Button Grid.Column="3"
+                                                    Content="{DynamicResource WindowTitleClearButton}"
+                                                    Height="30" Padding="10,0" FontSize="12"
+                                                    Background="{DynamicResource DangerBrush}"
+                                                    Foreground="{DynamicResource OnBrandBrush}"
+                                                    Command="{Binding ClearWindowTitlesCommand}" />
+                                    </Grid>
+                                    <TextBlock IsVisible="{Binding HasWindowTitlePreviewResult}"
+                                               Text="{Binding WindowTitlePreviewResult}"
+                                               FontSize="11" Foreground="{DynamicResource SubTextBrush}"
+                                               TextWrapping="Wrap" />
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </Border>
+
                     <!-- 全局快捷键 -->
                     <Border Background="{DynamicResource Surface2Brush}"
                             CornerRadius="{StaticResource RadiusMedium}"

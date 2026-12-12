@@ -8,7 +8,7 @@ use sqlx::SqlitePool;
 use std::collections::HashMap;
 use tracing::{info, warn};
 
-pub(crate) const MIGRATION_STEPS: [&str; 28] = [
+pub(crate) const MIGRATION_STEPS: [&str; 29] = [
     "baseline",
     "add_columns",
     "rename_columns",
@@ -37,6 +37,7 @@ pub(crate) const MIGRATION_STEPS: [&str; 28] = [
     "preset_categories",
     "builtin_auto_category",
     "activity_edits",
+    "window_title_segments",
 ];
 
 const BASELINE_SQL: &str = r#"
@@ -515,6 +516,29 @@ pub(crate) async fn run(pool: &SqlitePool, tz_id: &str) -> anyhow::Result<()> {
         .await
         .context("创建活动用户修正表")?;
         mark_done(&mut tx, "activity_edits").await?;
+    }
+
+    if !is_done(&mut tx, "window_title_segments").await? {
+        execute_batch(
+            &mut tx,
+            r#"
+            CREATE TABLE IF NOT EXISTS WindowTitleSegments (
+                ID INTEGER PRIMARY KEY AUTOINCREMENT,
+                AppModelID INTEGER NOT NULL,
+                StartTime TEXT NOT NULL,
+                EndTime TEXT NOT NULL,
+                Title TEXT NOT NULL,
+                CreatedAt TEXT NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS idx_window_title_segments_time
+                ON WindowTitleSegments(StartTime, EndTime);
+            CREATE INDEX IF NOT EXISTS idx_window_title_segments_app_time
+                ON WindowTitleSegments(AppModelID, StartTime);
+            "#,
+        )
+        .await
+        .context("创建窗口标题片段表")?;
+        mark_done(&mut tx, "window_title_segments").await?;
     }
 
     tx.commit().await.context("提交迁移事务失败")?;

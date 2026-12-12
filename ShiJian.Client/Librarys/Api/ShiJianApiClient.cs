@@ -365,6 +365,39 @@ public class ShiJianApiClient : IShiJianApiClient
         return await ReadApiDataOrThrowAsync<ActivityEditsStateDataModel>(response);
     }
 
+    public Task<List<WindowTitleSegmentDataModel>> GetActivityTitlesAsync(
+        DateTime date,
+        CancellationToken cancellationToken = default) =>
+        GetAsync<List<WindowTitleSegmentDataModel>>(
+            TzQuery($"api/activity/titles?date={Uri.EscapeDataString(date.ToString("yyyy-MM-dd"))}"),
+            cancellationToken);
+
+    [UnconditionalSuppressMessage("Trimming", "IL2026")]
+    [UnconditionalSuppressMessage("AOT", "IL3050")]
+    public async Task<WindowTitlePreviewResponse> PreviewWindowTitleRedactionAsync(
+        WindowTitlePreviewRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        var json = JsonSerializer.Serialize(request, JsonOptions);
+        using var content = new StringContent(json, Encoding.UTF8, "application/json");
+        using var response = await _httpClient.PostAsync("api/activity/titles/preview", content, cancellationToken);
+        return await ReadApiDataOrThrowAsync<WindowTitlePreviewResponse>(response);
+    }
+
+    [UnconditionalSuppressMessage("Trimming", "IL2026")]
+    [UnconditionalSuppressMessage("AOT", "IL3050")]
+    public async Task<ClearWindowTitlesResponse> ClearWindowTitlesAsync(
+        DateTime? start = null,
+        DateTime? end = null,
+        CancellationToken cancellationToken = default)
+    {
+        var baseUrl = start.HasValue && end.HasValue
+            ? TzQuery($"api/activity/titles?start={Uri.EscapeDataString(start.Value.ToString("yyyy-MM-dd"))}&end={Uri.EscapeDataString(end.Value.ToString("yyyy-MM-dd"))}")
+            : "api/activity/titles";
+        using var response = await _httpClient.DeleteAsync(baseUrl, cancellationToken);
+        return await ReadApiDataOrThrowAsync<ClearWindowTitlesResponse>(response);
+    }
+
     public Task<ActivityInsightsDataModel> GetActivityInsightsAsync(DateTime endDate, int days = 7, CancellationToken cancellationToken = default) =>
         GetAsync<ActivityInsightsDataModel>(
             TzQuery($"api/activity/insights?endDate={Uri.EscapeDataString(endDate.ToString("yyyy-MM-dd"))}&days={days}"), cancellationToken);

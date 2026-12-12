@@ -53,6 +53,7 @@ public partial class IndexPageViewModel : IndexPageModel
     private bool _activityReviewHasLoaded;
     private List<AppSessionModel> _activityReviewSessions = [];
     private List<ActivityEditGroupDataModel> _activityReviewEdits = [];
+    private List<WindowTitleSegmentDataModel> _activityTitleSegments = [];
 
     public IndexPageViewModel(
         IWebData webData,
@@ -446,6 +447,10 @@ public partial class IndexPageViewModel : IndexPageModel
         IsActivityInsightsLoading = true;
 
         var dayTask = _dataService.GetActivityDayAsync(requestedDate, cancellationToken);
+        var titlesEnabled = _appConfig.GetConfig().WindowTitle?.Enabled == true;
+        var titlesTask = titlesEnabled
+            ? LoadActivityTitlesSafeAsync(requestedDate, cancellationToken)
+            : Task.FromResult<List<WindowTitleSegmentDataModel>>([]);
         var insightsTask = LoadActivityInsightsAsync(requestedDate, cancellationToken);
 
         try
@@ -468,6 +473,7 @@ public partial class IndexPageViewModel : IndexPageModel
 
             _activityReviewSessions = data.AppSessions;
             _activityReviewEdits = data.Edits;
+            _activityTitleSegments = await titlesTask;
             ActivityReviewRevision = data.Revision;
             CanUndoActivityEdit = data.CanUndo;
             DailyWebHours = BuildDailyWebHours(data.UsageHours);
@@ -496,9 +502,30 @@ public partial class IndexPageViewModel : IndexPageModel
         await insightsTask;
     }
 
+    private async Task<List<WindowTitleSegmentDataModel>> LoadActivityTitlesSafeAsync(
+        DateTime requestedDate,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await _dataService.GetActivityTitlesAsync(requestedDate, cancellationToken);
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch
+        {
+            return [];
+        }
+    }
+
     private void RebuildActivityReviewGroups()
     {
-        var buildResult = DailyActivityBuilder.BuildWithEdits(_activityReviewSessions, _activityReviewEdits);
+        var activeTitles = _appConfig.GetConfig().WindowTitle?.Enabled == true
+            ? _activityTitleSegments
+            : [];
+        var buildResult = DailyActivityBuilder.BuildWithEdits(_activityReviewSessions, _activityReviewEdits, activeTitles);
         var categoryOptions = BuildActivityCategoryOptions();
 
         foreach (var group in buildResult.Groups)

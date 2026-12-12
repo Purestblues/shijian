@@ -126,6 +126,12 @@ pub enum MonitorMessage<'a> {
         s: i64,
         sid: &'a str,
     },
+    /// 窗口标题变更事件（服务端按用户配置决定是否丢弃/脱敏/存储）
+    Title {
+        p: &'a str,
+        title: &'a str,
+        ts: i64,
+    },
 }
 
 impl<'a> fmt::Display for MonitorMessage<'a> {
@@ -167,6 +173,15 @@ impl<'a> fmt::Display for MonitorMessage<'a> {
                     write!(f, ",\"i\":{}", json_escape(v))?;
                 }
                 write!(f, "}}")
+            }
+            MonitorMessage::Title { p, title, ts } => {
+                write!(
+                    f,
+                    "{{\"t\":\"title\",\"p\":{},\"title\":{},\"ts\":{}}}",
+                    json_escape(p),
+                    json_escape(title),
+                    ts
+                )
             }
         }
     }

@@ -403,6 +403,15 @@ impl DataService {
             .bind(utc_end)
             .execute(pool)
             .await?;
+
+            sqlx::query(
+                "DELETE FROM WindowTitleSegments WHERE AppModelID = ? AND EndTime > ? AND StartTime < ?"
+            )
+            .bind(app_id)
+            .bind(utc_start)
+            .bind(utc_end)
+            .execute(pool)
+            .await?;
         } else {
             sqlx::query("DELETE FROM DailyLogModels WHERE AppModelID = ?")
                 .bind(app_id)
@@ -410,6 +419,11 @@ impl DataService {
                 .await?;
 
             sqlx::query("DELETE FROM HoursLogModels WHERE AppModelID = ?")
+                .bind(app_id)
+                .execute(pool)
+                .await?;
+
+            sqlx::query("DELETE FROM WindowTitleSegments WHERE AppModelID = ?")
                 .bind(app_id)
                 .execute(pool)
                 .await?;
@@ -453,6 +467,12 @@ impl DataService {
             .await?;
 
         sqlx::query("DELETE FROM AppSessions WHERE StartTime >= ? AND StartTime < ?")
+            .bind(utc_start)
+            .bind(utc_end)
+            .execute(pool)
+            .await?;
+
+        sqlx::query("DELETE FROM WindowTitleSegments WHERE EndTime > ? AND StartTime < ?")
             .bind(utc_start)
             .bind(utc_end)
             .execute(pool)

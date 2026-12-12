@@ -219,11 +219,38 @@ impl AppManager {
 
         info!(
             target: "app_observer",
-            "Foreground changed -> [{}] {} | title: {} | class: {}",
-            app.app_type, app.process, window.title, window.class_name
+            "Foreground changed -> [{}] {} | class: {}",
+            app.app_type, app.process, window.class_name
         );
 
         Some(AppActiveEvent { app, window, session_id: next_session_id() })
+    }
+
+    /// 同窗口下标题变更节流检测（每 3 秒最多检查一次）
+    pub fn poll_title_change(
+        &self,
+        hwnd: HWND,
+        last_title: &mut String,
+        last_check: &mut Instant,
+    ) -> Option<String> {
+        const TITLE_POLL_INTERVAL: Duration = Duration::from_secs(3);
+        if hwnd.0.is_null() || last_check.elapsed() < TITLE_POLL_INTERVAL {
+            return None;
+        }
+        *last_check = Instant::now();
+
+        if !is_valid_visible_window(hwnd) {
+            return None;
+        }
+
+        let current = get_window_text(hwnd);
+        let trimmed = current.trim();
+        if trimmed.is_empty() || trimmed == last_title.as_str() {
+            return None;
+        }
+
+        *last_title = trimmed.to_string();
+        Some(trimmed.to_string())
     }
 
     fn evict_if_needed(&mut self) {

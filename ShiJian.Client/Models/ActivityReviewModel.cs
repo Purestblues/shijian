@@ -144,6 +144,8 @@ public sealed class DailyActivitySessionModel
     public required string Interval { get; init; }
     public required string Duration { get; init; }
     public required string ApplicationName { get; init; }
+    public string TitleHint { get; init; } = string.Empty;
+    public bool HasTitleHint => !string.IsNullOrWhiteSpace(TitleHint);
 }
 
 public sealed class DailyWebHourModel : UINotifyPropertyChanged
