@@ -49,6 +49,7 @@ public interface IShiJianApiClient
     Task<List<HoursLogModel>> GetTimeRangeLogListAsync(DateTime time, CancellationToken cancellationToken = default);
     Task<List<HoursLogModel>> GetHoursRangeLogListAsync(DateTime start, DateTime end, CancellationToken cancellationToken = default);
     Task<List<AppSessionModel>> GetAppSessionsAsync(DateTime start, DateTime end, CancellationToken cancellationToken = default);
+    Task<ActivityDayDataModel> GetActivityDayAsync(DateTime date, CancellationToken cancellationToken = default);
     Task<double[]> GetRangeTotalDataAsync(DateTime start, DateTime end, CancellationToken cancellationToken = default);
     Task<double[]> GetMonthTotalDataAsync(DateTime year, CancellationToken cancellationToken = default);
     Task<int> GetDateRangeAppCountAsync(DateTime start, DateTime end, CancellationToken cancellationToken = default);

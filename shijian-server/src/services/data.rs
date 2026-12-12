@@ -1222,6 +1222,27 @@ impl DataService {
         tz_id: &str,
         config_service: &ConfigService,
     ) -> Result<Vec<AppSessionModel>, AppError> {
+        Self::load_app_sessions(pool, start, end, tz_id, config_service, true).await
+    }
+
+    pub async fn get_activity_app_sessions(
+        pool: &SqlitePool,
+        start: NaiveDateTime,
+        end: NaiveDateTime,
+        tz_id: &str,
+        config_service: &ConfigService,
+    ) -> Result<Vec<AppSessionModel>, AppError> {
+        Self::load_app_sessions(pool, start, end, tz_id, config_service, false).await
+    }
+
+    async fn load_app_sessions(
+        pool: &SqlitePool,
+        start: NaiveDateTime,
+        end: NaiveDateTime,
+        tz_id: &str,
+        config_service: &ConfigService,
+        merge_same_app: bool,
+    ) -> Result<Vec<AppSessionModel>, AppError> {
         debug!("get_app_sessions: start={} end={}", start, end);
         let tz = parse_timezone(tz_id);
         let utc_start = tz_naive_to_utc(start, &tz);
@@ -1253,14 +1274,14 @@ impl DataService {
             })
             .collect();
 
-        // 合并相邻 session（间隔 <=30s），过滤 <3s
-        result = merge_and_filter_sessions(result);
+        // 统计继续使用原有会话合并规则；回顾保留原始会话边界但仍修正重叠。
+        result = normalize_sessions(result, merge_same_app);
 
         Ok(result)
     }
 }
 
-fn merge_and_filter_sessions(sessions: Vec<AppSessionModel>) -> Vec<AppSessionModel> {
+fn normalize_sessions(sessions: Vec<AppSessionModel>, merge_same_app: bool) -> Vec<AppSessionModel> {
     const OVERLAP_TRIM_SECS: i64 = 2;
     const SAME_APP_MERGE_GAP_SECS: i64 = 60;
     const MIN_DURATION_SECS: i64 = 3;
@@ -1314,7 +1335,7 @@ fn merge_and_filter_sessions(sessions: Vec<AppSessionModel>) -> Vec<AppSessionMo
     let mut iter = linear.into_iter();
     let mut current = iter.next().unwrap();
     for next in iter {
-        if current.app_model_id == next.app_model_id {
+        if merge_same_app && current.app_model_id == next.app_model_id {
             let gap = (next.start_time - current.end_time).num_seconds();
             if gap <= SAME_APP_MERGE_GAP_SECS {
                 if next.end_time > current.end_time {
@@ -1354,6 +1375,38 @@ fn merge_and_filter_sessions(sessions: Vec<AppSessionModel>) -> Vec<AppSessionMo
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn session(id: i64, app_model_id: i64, start: i64, duration: i64) -> AppSessionModel {
+        let start_time = DateTime::<Utc>::from_timestamp(start, 0).unwrap();
+        AppSessionModel {
+            id,
+            app_model_id,
+            start_time,
+            end_time: start_time + chrono::Duration::seconds(duration),
+            duration,
+            app_model: None,
+        }
+    }
+
+    #[test]
+    fn activity_sessions_preserve_same_app_boundaries_without_double_counting_overlaps() {
+        let sessions = vec![session(1, 7, 0, 120), session(2, 7, 125, 120)];
+
+        let activity = normalize_sessions(sessions.clone(), false);
+        let statistics = normalize_sessions(sessions, true);
+
+        assert_eq!(activity.len(), 2);
+        assert_eq!(activity.iter().map(|item| item.duration).sum::<i64>(), 240);
+        assert_eq!(statistics.len(), 1);
+
+        let overlapping = normalize_sessions(
+            vec![session(3, 7, 0, 120), session(4, 8, 118, 82)],
+            false,
+        );
+        assert_eq!(overlapping.len(), 2);
+        assert_eq!(overlapping[0].duration + overlapping[1].duration, 200);
+        assert_eq!(overlapping[1].start_time, overlapping[0].end_time);
+    }
 
     #[tokio::test]
     async fn today_summary_clips_sessions_crossing_midnight() {

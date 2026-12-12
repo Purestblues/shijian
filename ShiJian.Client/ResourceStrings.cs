@@ -10,6 +10,21 @@ public static class ResourceStrings
     public static string InvalidParameter => GetStringValue("InvalidParameter");
 
     public static string Daily => GetStringValue("Daily");
+    public static string ActivityReviewTitle => GetStringValue("ActivityReviewTitle");
+    public static string ActivityReviewToday => GetStringValue("ActivityReviewToday");
+    public static string ActivityReviewWebHourly => GetStringValue("ActivityReviewWebHourly");
+    public static string ActivityReviewWebHourlyDesc => GetStringValue("ActivityReviewWebHourlyDesc");
+    public static string ActivityReviewNoSessions => GetStringValue("ActivityReviewNoSessions");
+    public static string ActivityReviewNoWebHours => GetStringValue("ActivityReviewNoWebHours");
+    public static string ActivityReviewUnknownCategory => GetStringValue("ActivityReviewUnknownCategory");
+    public static string ActivityReviewUnknownApplication => GetStringValue("ActivityReviewUnknownApplication");
+    public static string ActivityReviewAppCount => GetStringValue("ActivityReviewAppCount");
+    public static string ActivityReviewSessionCount => GetStringValue("ActivityReviewSessionCount");
+    public static string ActivityReviewGap => GetStringValue("ActivityReviewGap");
+    public static string ActivityReviewHourlyTag => GetStringValue("ActivityReviewHourlyTag");
+    public static string ActivityReviewLoadFailed => GetStringValue("ActivityReviewLoadFailed");
+    public static string ActivityReviewTodayButton => GetStringValue("ActivityReviewTodayButton");
+    public static string ActivityReviewSummaryText => GetStringValue("ActivityReviewSummaryText");
     public static string Refresh => GetStringValue("Refresh");
     public static string Weekly => GetStringValue("Weekly");
     public static string Monthly => GetStringValue("Monthly");

@@ -105,6 +105,8 @@ namespace ShiJian.Client.Librarys.Api;
 [JsonSerializable(typeof(ApiResponse<EntityListModel>))]
 [JsonSerializable(typeof(EntityListModel))]
 [JsonSerializable(typeof(ApiResponse<EntityHoursModel>))]
+[JsonSerializable(typeof(ApiResponse<ActivityDayDataModel>))]
+[JsonSerializable(typeof(ActivityDayDataModel))]
 [JsonSerializable(typeof(EntityHoursModel))]
 [JsonSerializable(typeof(EntityHoursRow))]
 [JsonSerializable(typeof(List<EntityHoursRow>))]

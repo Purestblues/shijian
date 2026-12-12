@@ -1,4 +1,5 @@
 pub mod app_data;
+pub mod activity;
 pub mod app_timer;
 pub mod backup;
 pub mod category;

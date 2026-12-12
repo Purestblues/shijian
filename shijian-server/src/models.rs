@@ -1,4 +1,5 @@
 pub mod app;
+pub mod activity;
 pub mod category;
 pub mod category_summary;
 pub mod config;

@@ -35,6 +35,16 @@ public partial class IndexPageModel : ModelBase
     private SelectItemModel _webMergeOption;
     private bool _hasEntityError;
     private string _entityErrorText = string.Empty;
+    private DateTime _activityReviewDate = DateTime.Now.Date;
+    private string _activityReviewDateLabel = string.Empty;
+    private string _activityReviewSummary = string.Empty;
+    private string _activityReviewDuration = "0s";
+    private string _activityReviewStatus = string.Empty;
+    private bool _isActivityReviewLoading;
+    private bool _hasActivityReviewError;
+    private bool _canMoveNextActivityDay;
+    private List<DailyActivityGroupModel> _dailyActivityGroups = [];
+    private List<DailyWebHourModel> _dailyWebHours = [];
 
     /// <summary>
     /// 对比文字的周期描述（比昨日 / 比上周）
@@ -527,6 +537,124 @@ public partial class IndexPageModel : ModelBase
     }
 
     public List<SelectItemModel> WebMergeOptions { get; set; } = [];
+
+    public DateTime ActivityReviewDate
+    {
+        get => _activityReviewDate;
+        set
+        {
+            if (_activityReviewDate == value) return;
+            _activityReviewDate = value.Date;
+            OnPropertyChanged();
+        }
+    }
+
+    public string ActivityReviewDateLabel
+    {
+        get => _activityReviewDateLabel;
+        set
+        {
+            if (_activityReviewDateLabel == value) return;
+            _activityReviewDateLabel = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public string ActivityReviewSummary
+    {
+        get => _activityReviewSummary;
+        set
+        {
+            if (_activityReviewSummary == value) return;
+            _activityReviewSummary = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public string ActivityReviewDuration
+    {
+        get => _activityReviewDuration;
+        set
+        {
+            if (_activityReviewDuration == value) return;
+            _activityReviewDuration = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public string ActivityReviewStatus
+    {
+        get => _activityReviewStatus;
+        set
+        {
+            if (_activityReviewStatus == value) return;
+            _activityReviewStatus = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public bool IsActivityReviewLoading
+    {
+        get => _isActivityReviewLoading;
+        set
+        {
+            if (_isActivityReviewLoading == value) return;
+            _isActivityReviewLoading = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public bool CanMoveNextActivityDay
+    {
+        get => _canMoveNextActivityDay;
+        set
+        {
+            if (_canMoveNextActivityDay == value) return;
+            _canMoveNextActivityDay = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public bool HasActivityReviewError
+    {
+        get => _hasActivityReviewError;
+        set
+        {
+            if (_hasActivityReviewError == value) return;
+            _hasActivityReviewError = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public List<DailyActivityGroupModel> DailyActivityGroups
+    {
+        get => _dailyActivityGroups;
+        set
+        {
+            _dailyActivityGroups = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(HasDailyActivityGroups));
+            OnPropertyChanged(nameof(HasNoDailyActivityGroups));
+        }
+    }
+
+    public bool HasDailyActivityGroups => _dailyActivityGroups.Count > 0;
+    public bool HasNoDailyActivityGroups => _dailyActivityGroups.Count == 0;
+
+    public List<DailyWebHourModel> DailyWebHours
+    {
+        get => _dailyWebHours;
+        set
+        {
+            _dailyWebHours = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(HasDailyWebHours));
+            OnPropertyChanged(nameof(HasNoDailyWebHours));
+        }
+    }
+
+    public bool HasDailyWebHours => _dailyWebHours.Count > 0;
+    public bool HasNoDailyWebHours => _dailyWebHours.Count == 0;
 
     /// <summary>
     /// week data

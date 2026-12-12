@@ -7,7 +7,9 @@ using Avalonia.Animation;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Styling;
+using Avalonia.VisualTree;
 using ShiJian.Client.Librarys;
+using ShiJian.Client.Models;
 using ShiJian.Client.ViewModels;
 
 namespace ShiJian.Client.Views;
@@ -45,6 +47,7 @@ public partial class IndexPage : UserControl
 
         if (_entered) return;
         _entered = true;
+        this.GetVisualAncestors().OfType<ScrollViewer>().FirstOrDefault()?.ScrollToHome();
 
         // 首帧直接用最终状态，别在页面进场时再叠一层展开动画
         if (CustomRangeHost != null)
@@ -78,6 +81,24 @@ public partial class IndexPage : UserControl
         if (e.InitialPressMouseButton != MouseButton.Left) return;
         if (sender is Control { Tag: string filter } && DataContext is IndexPageViewModel vm)
             vm.OpenRankingCommand.Execute(filter);
+    }
+
+    private static void OnToggleActivityGroup(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        if (sender is Control { DataContext: DailyActivityGroupModel activity })
+            activity.IsExpanded = !activity.IsExpanded;
+    }
+
+    private static void OnToggleActivityApp(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        if (sender is Control { DataContext: DailyActivityAppModel application })
+            application.IsExpanded = !application.IsExpanded;
+    }
+
+    private static void OnToggleWebHour(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        if (sender is Control { DataContext: DailyWebHourModel hour })
+            hour.IsExpanded = !hour.IsExpanded;
     }
 
     /// <summary>「并入浏览器」时隐藏站点卡片并把总览网格切为 3 列等宽</summary>

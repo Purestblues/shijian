@@ -8,6 +8,22 @@
     <system:String x:Key="Piece">Piece</system:String>
     <system:String x:Key="Site">Site</system:String>
 
+    <system:String x:Key="ActivityReviewTitle">What you did today</system:String>
+    <system:String x:Key="ActivityReviewToday">Today</system:String>
+    <system:String x:Key="ActivityReviewWebHourly">Web activity (hourly totals)</system:String>
+    <system:String x:Key="ActivityReviewWebHourlyDesc">Older records contain hourly totals, not the order of individual page visits.</system:String>
+    <system:String x:Key="ActivityReviewNoSessions">No application sessions are available for this date. Hourly totals may still be available; this does not mean there was no activity.</system:String>
+    <system:String x:Key="ActivityReviewNoWebHours">No hourly web summaries are available for this date.</system:String>
+    <system:String x:Key="ActivityReviewUnknownCategory">Uncategorized</system:String>
+    <system:String x:Key="ActivityReviewUnknownApplication">Unknown app</system:String>
+    <system:String x:Key="ActivityReviewAppCount">{0} apps</system:String>
+    <system:String x:Key="ActivityReviewSessionCount">{0} source sessions</system:String>
+    <system:String x:Key="ActivityReviewGap">{0} without an activity record</system:String>
+    <system:String x:Key="ActivityReviewHourlyTag">Hourly totals only</system:String>
+    <system:String x:Key="ActivityReviewLoadFailed">Daily review is temporarily unavailable. Check the service and refresh.</system:String>
+    <system:String x:Key="ActivityReviewTodayButton">Back to today</system:String>
+    <system:String x:Key="ActivityReviewSummaryText">Mostly used {0} apps · {1} total, {2} in this category</system:String>
+
 
     <system:String x:Key="SideOverview">Overview</system:String>
     <system:String x:Key="SideStatistics">Chart</system:String>

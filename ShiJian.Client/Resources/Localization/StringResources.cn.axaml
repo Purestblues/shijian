@@ -8,6 +8,22 @@
     <system:String x:Key="Piece">个</system:String>
     <system:String x:Key="Site">站点</system:String>
 
+    <system:String x:Key="ActivityReviewTitle">今天做了什么</system:String>
+    <system:String x:Key="ActivityReviewToday">今天</system:String>
+    <system:String x:Key="ActivityReviewWebHourly">网页浏览（小时汇总）</system:String>
+    <system:String x:Key="ActivityReviewWebHourlyDesc">旧记录只有小时汇总，无法还原网页访问先后。</system:String>
+    <system:String x:Key="ActivityReviewNoSessions">这一天没有可追溯的应用会话。小时统计仍可能可用，不能据此推断没有活动。</system:String>
+    <system:String x:Key="ActivityReviewNoWebHours">这一天没有可用的网页小时汇总。</system:String>
+    <system:String x:Key="ActivityReviewUnknownCategory">未分类</system:String>
+    <system:String x:Key="ActivityReviewUnknownApplication">未知应用</system:String>
+    <system:String x:Key="ActivityReviewAppCount">{0} 个应用</system:String>
+    <system:String x:Key="ActivityReviewSessionCount">{0} 条原始会话</system:String>
+    <system:String x:Key="ActivityReviewGap">其间有 {0} 未记录时间</system:String>
+    <system:String x:Key="ActivityReviewHourlyTag">仅小时汇总</system:String>
+    <system:String x:Key="ActivityReviewLoadFailed">每日回顾暂时无法加载。请检查服务并刷新。</system:String>
+    <system:String x:Key="ActivityReviewTodayButton">回到今天</system:String>
+    <system:String x:Key="ActivityReviewSummaryText">主要使用 {0} 类应用 · 共 {1}，其中 {2}</system:String>
+
 
     <system:String x:Key="SideOverview">概览</system:String>
     <system:String x:Key="SideStatistics">统计</system:String>

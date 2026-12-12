@@ -14,6 +14,7 @@
              xmlns:toggle="using:ShiJian.Client.Controls.Toggle"
              xmlns:conv="using:ShiJian.Client.Controls.Converters"
              xmlns:platform="clr-namespace:ShiJian.Client.Platform"
+             xmlns:activity="using:ShiJian.Client.Models"
              x:Class="ShiJian.Client.Views.IndexPage">
 
     <!--https://github.com/AvaloniaUI/Avalonia/issues/2441-->
@@ -131,6 +132,187 @@
                            FontSize="12" Foreground="{DynamicResource SubTextBrush}" />
                 <select:DateSelect Date="{Binding CustomEnd,Mode=TwoWay}" VerticalAlignment="Center" />
             </StackPanel>
+            </Border>
+
+            <Border Classes="card" Padding="18,14" Margin="0,0,0,16">
+                <StackPanel Spacing="12">
+                    <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="12">
+                        <TextBlock Text="{DynamicResource ActivityReviewTitle}" FontSize="16" FontWeight="SemiBold" />
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="3">
+                            <Button Classes="subtle" Width="30" Height="30" Padding="0"
+                                    Command="{Binding PreviousActivityDayCommand}"
+                                    ToolTip.Tip="{DynamicResource PreviousPeriod}"
+                                    AutomationProperties.Name="{DynamicResource PreviousPeriod}">
+                                <base:Icon IconType="ChevronLeft" FontSize="11" Foreground="{DynamicResource DefaultTextBrush}" />
+                            </Button>
+                            <TextBlock Text="{Binding ActivityReviewDateLabel}" FontFeatures="tnum"
+                                       VerticalAlignment="Center" FontSize="12" MinWidth="112"
+                                       TextAlignment="Center" />
+                            <Button Classes="subtle" Width="30" Height="30" Padding="0"
+                                    Command="{Binding NextActivityDayCommand}"
+                                    IsEnabled="{Binding CanMoveNextActivityDay}"
+                                    ToolTip.Tip="{DynamicResource NextPeriod}"
+                                    AutomationProperties.Name="{DynamicResource NextPeriod}">
+                                <base:Icon IconType="ChevronRight" FontSize="11" Foreground="{DynamicResource DefaultTextBrush}" />
+                            </Button>
+                            <Button Classes="subtle" Padding="8,2"
+                                    IsVisible="{Binding CanMoveNextActivityDay}"
+                                    Command="{Binding TodayActivityDayCommand}"
+                                    Content="{DynamicResource ActivityReviewTodayButton}" />
+                        </StackPanel>
+                        <TextBlock Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="2"
+                                   Text="{Binding ActivityReviewSummary}" FontSize="17"
+                                   TextWrapping="Wrap" Margin="0,6,0,0" />
+                        <TextBlock Grid.Row="2" Grid.Column="0" Grid.ColumnSpan="2"
+                                   Text="{Binding ActivityReviewStatus}" FontSize="12"
+                                   Foreground="{DynamicResource SubTextBrush}"
+                                   TextWrapping="Wrap" Margin="0,4,0,0" />
+                    </Grid>
+
+                    <TextBlock IsVisible="{Binding IsActivityReviewLoading}"
+                               Text="{DynamicResource Loading}" FontSize="12"
+                               Foreground="{DynamicResource SubTextBrush}" />
+
+                    <ItemsControl ItemsSource="{Binding DailyActivityGroups}"
+                                  IsVisible="{Binding HasDailyActivityGroups}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="activity:DailyActivityGroupModel">
+                                <Border BorderBrush="{DynamicResource CardBorderBrush}"
+                                        BorderThickness="0,1,0,0" Padding="0,6,0,0" Margin="0,0,0,4">
+                                    <StackPanel>
+                                        <Button Classes="subtle" Padding="4,6" HorizontalContentAlignment="Stretch"
+                                                Click="OnToggleActivityGroup">
+                                            <Grid ColumnDefinitions="58,*,Auto,Auto" ColumnSpacing="12">
+                                                <StackPanel Spacing="2" VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding StartTime, StringFormat='{}{0:HH:mm}'}"
+                                                               FontFeatures="tnum" FontWeight="SemiBold" />
+                                                    <TextBlock Text="{Binding EndTime, StringFormat='{}{0:HH:mm}'}"
+                                                               FontFeatures="tnum" FontSize="11"
+                                                               Foreground="{DynamicResource SubTextBrush}" />
+                                                </StackPanel>
+                                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
+                                                    <TextBlock Text="{Binding ActivityCountText}"
+                                                               FontSize="11" Foreground="{DynamicResource SubTextBrush}" />
+                                                </StackPanel>
+                                                <TextBlock Grid.Column="2" Text="{Binding DurationText}"
+                                                           FontFeatures="tnum" FontWeight="SemiBold"
+                                                           VerticalAlignment="Center" />
+                                                <TextBlock Grid.Column="3" Text="{Binding ExpandGlyph}"
+                                                           Foreground="{DynamicResource SubTextBrush}"
+                                                           VerticalAlignment="Center" />
+                                            </Grid>
+                                        </Button>
+
+                                        <TextBlock IsVisible="{Binding IsGapVisible}"
+                                                   Text="{Binding GapText}" FontSize="11" Margin="76,0,0,4"
+                                                   Foreground="{DynamicResource SubTextBrush}" />
+                                        <ItemsControl ItemsSource="{Binding Children}" IsVisible="{Binding IsExpanded}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate x:DataType="activity:DailyActivityAppModel">
+                                                    <StackPanel>
+                                                        <Button Classes="subtle" Padding="8,6" Margin="66,0,0,2"
+                                                                HorizontalContentAlignment="Stretch"
+                                                                Click="OnToggleActivityApp">
+                                                            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="12">
+                                                                <StackPanel Spacing="2">
+                                                                    <TextBlock Text="{Binding Name}" FontSize="13" />
+                                                                    <TextBlock Text="{Binding StartTime, StringFormat='{}{0:HH:mm}'}"
+                                                                               FontSize="11" FontFeatures="tnum"
+                                                                               Foreground="{DynamicResource SubTextBrush}" />
+                                                                </StackPanel>
+                                                                <TextBlock Grid.Column="1" Text="{Binding DurationText}"
+                                                                           VerticalAlignment="Center" FontSize="12"
+                                                                           FontFeatures="tnum" />
+                                                                <TextBlock Grid.Column="2" Text="{Binding ExpandGlyph}" FontSize="16"
+                                                                           Foreground="{DynamicResource SubTextBrush}"
+                                                                           VerticalAlignment="Center" />
+                                                            </Grid>
+                                                        </Button>
+                                                        <TextBlock IsVisible="{Binding IsGapVisible}"
+                                                                   Text="{Binding GapText}"
+                                                                   Margin="82,0,0,4" FontSize="10"
+                                                                   Foreground="{DynamicResource SubTextBrush}" />
+                                                        <ItemsControl ItemsSource="{Binding Sessions}" IsVisible="{Binding IsExpanded}">
+                                                            <ItemsControl.ItemTemplate>
+                                                                <DataTemplate x:DataType="activity:DailyActivitySessionModel">
+                                                                    <Grid ColumnDefinitions="72,*,Auto" ColumnSpacing="8"
+                                                                          Margin="86,2,8,2">
+                                                                        <TextBlock Text="{Binding Interval}" FontSize="11"
+                                                                                   FontFeatures="tnum"
+                                                                                   Foreground="{DynamicResource SubTextBrush}" />
+                                                                        <TextBlock Grid.Column="1" Text="{Binding ApplicationName}"
+                                                                                   FontSize="11" TextTrimming="CharacterEllipsis" />
+                                                                        <TextBlock Grid.Column="2" Text="{Binding Duration}" FontSize="11"
+                                                                                   FontFeatures="tnum"
+                                                                                   Foreground="{DynamicResource SubTextBrush}" />
+                                                                    </Grid>
+                                                                </DataTemplate>
+                                                            </ItemsControl.ItemTemplate>
+                                                        </ItemsControl>
+                                                    </StackPanel>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                    <TextBlock IsVisible="{Binding HasNoDailyActivityGroups}"
+                               Text="{Binding ActivityReviewStatus}" TextWrapping="Wrap" FontSize="12"
+                               Foreground="{DynamicResource SubTextBrush}" />
+
+                    <StackPanel Spacing="8" Margin="0,8,0,0">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                            <TextBlock Text="{DynamicResource ActivityReviewWebHourly}" FontWeight="SemiBold" />
+                            <TextBlock Grid.Column="1" Text="{DynamicResource ActivityReviewHourlyTag}"
+                                       FontSize="11" Foreground="{DynamicResource SubTextBrush}" />
+                        </Grid>
+                        <TextBlock Text="{DynamicResource ActivityReviewWebHourlyDesc}" FontSize="11"
+                                   TextWrapping="Wrap" Foreground="{DynamicResource SubTextBrush}" />
+                        <ItemsControl ItemsSource="{Binding DailyWebHours}" IsVisible="{Binding HasDailyWebHours}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="activity:DailyWebHourModel">
+                                    <StackPanel>
+                                        <Button Classes="subtle" Padding="8,6" HorizontalContentAlignment="Stretch"
+                                                Click="OnToggleWebHour">
+                                            <Grid ColumnDefinitions="60,*,Auto,Auto" ColumnSpacing="12">
+                                                <TextBlock Text="{Binding Hour}" FontFeatures="tnum"
+                                                           VerticalAlignment="Center" />
+                                                <TextBlock Grid.Column="1" Text="{Binding SiteName}"
+                                                           TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                                <TextBlock Grid.Column="2" Text="{Binding Duration}"
+                                                           FontFeatures="tnum" VerticalAlignment="Center" />
+                                                <TextBlock Grid.Column="3" Text="{Binding ExpandGlyph}" FontSize="16"
+                                                           Foreground="{DynamicResource SubTextBrush}"
+                                                           VerticalAlignment="Center" />
+                                            </Grid>
+                                        </Button>
+                                        <ItemsControl ItemsSource="{Binding Sites}" IsVisible="{Binding IsExpanded}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate x:DataType="activity:DailyWebSiteHourModel">
+                                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12"
+                                                          Margin="82,2,8,2">
+                                                        <TextBlock Text="{Binding Name}" FontSize="11"
+                                                                   TextTrimming="CharacterEllipsis" />
+                                                        <TextBlock Grid.Column="1" Text="{Binding Duration}" FontSize="11"
+                                                                   FontFeatures="tnum"
+                                                                   Foreground="{DynamicResource SubTextBrush}" />
+                                                    </Grid>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock Text="{DynamicResource ActivityReviewNoWebHours}"
+                                   IsVisible="{Binding HasNoDailyWebHours}"
+                                   FontSize="11" Foreground="{DynamicResource SubTextBrush}" />
+                    </StackPanel>
+                </StackPanel>
             </Border>
 
             <!-- ═══ 总览卡片 ═══ -->

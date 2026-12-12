@@ -10,6 +10,7 @@ using ShiJian.Client.Shared.Helpers;
 using ShiJian.Client.Shared.Librarys;
 using ShiJian.Client.Shared.Models;
 using ShiJian.Client.Shared.Models.Data;
+using ShiJian.Client.Shared.Models.Entity;
 using ShiJian.Client.Shared.Servicers.Interfaces;
 
 namespace ShiJian.Client.Servicers.Instances;
@@ -169,6 +170,9 @@ public class ApiData : IData
     {
         return await _apiClient.GetAppSessionsAsync(start, end, cancellationToken);
     }
+
+    public Task<ActivityDayDataModel> GetActivityDayAsync(DateTime date, CancellationToken cancellationToken = default) =>
+        _apiClient.GetActivityDayAsync(date, cancellationToken);
 
     public async Task<double[]> GetRangeTotalDataAsync(DateTime start, DateTime end, CancellationToken cancellationToken = default)
     {

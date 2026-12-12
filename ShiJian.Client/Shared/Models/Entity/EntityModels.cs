@@ -153,6 +153,14 @@ public class EntityHoursModel
     public int BucketCount { get; set; }
 }
 
+public sealed class ActivityDayDataModel
+{
+    public string Date { get; set; } = string.Empty;
+    public string Timezone { get; set; } = string.Empty;
+    public List<AppSessionModel> AppSessions { get; set; } = [];
+    public EntityHoursModel UsageHours { get; set; } = new();
+}
+
 /// <summary>`/api/entity/summary`：指标卡所需的区间聚合统计</summary>
 public class EntitySummaryModel
 {

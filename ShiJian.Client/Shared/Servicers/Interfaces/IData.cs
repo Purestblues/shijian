@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using ShiJian.Client.Shared.Models;
+using ShiJian.Client.Shared.Models.Entity;
 using ShiJian.Client.Shared.Models.Data;
 
 namespace ShiJian.Client.Shared.Servicers.Interfaces;
@@ -105,6 +106,7 @@ public interface IData
 
     Task<IEnumerable<HoursLogModel>> GetHoursRangeLogListAsync(DateTime start, DateTime end, CancellationToken cancellationToken = default);
     Task<IEnumerable<AppSessionModel>> GetAppSessionsAsync(DateTime start, DateTime end, CancellationToken cancellationToken = default);
+    Task<ActivityDayDataModel> GetActivityDayAsync(DateTime date, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// 获取指定时间范围内的汇总数据
