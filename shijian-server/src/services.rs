@@ -1,6 +1,8 @@
 pub mod activity_cache;
 pub mod activity_edits;
 pub mod activity_insights;
+pub mod ai_features;
+pub mod ai_reports;
 pub mod app_data;
 pub mod app_timer;
 pub mod auto_category;

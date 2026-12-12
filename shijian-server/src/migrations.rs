@@ -8,7 +8,7 @@ use sqlx::SqlitePool;
 use std::collections::HashMap;
 use tracing::{info, warn};
 
-pub(crate) const MIGRATION_STEPS: [&str; 31] = [
+pub(crate) const MIGRATION_STEPS: [&str; 32] = [
     "baseline",
     "add_columns",
     "rename_columns",
@@ -40,6 +40,7 @@ pub(crate) const MIGRATION_STEPS: [&str; 31] = [
     "window_title_segments",
     "web_activity_segments",
     "appsessions_end_start_index",
+    "ai_insight_reports",
 ];
 
 const BASELINE_SQL: &str = r#"
@@ -587,6 +588,36 @@ pub(crate) async fn run(pool: &SqlitePool, tz_id: &str) -> anyhow::Result<()> {
         .await
         .context("创建 AppSessions 复合区间索引")?;
         mark_done(&mut tx, "appsessions_end_start_index").await?;
+    }
+
+    if !is_done(&mut tx, "ai_insight_reports").await? {
+        execute_batch(
+            &mut tx,
+            r#"
+            CREATE TABLE IF NOT EXISTS AiInsightReports (
+                ID INTEGER PRIMARY KEY AUTOINCREMENT,
+                ReportKey TEXT NOT NULL UNIQUE,
+                ReportKind TEXT NOT NULL,
+                StartDate TEXT NOT NULL,
+                EndDate TEXT NOT NULL,
+                TimeZone TEXT NOT NULL,
+                SourceFingerprint TEXT NOT NULL,
+                SourceActiveSeconds INTEGER NOT NULL DEFAULT 0,
+                EngineId TEXT NOT NULL DEFAULT '',
+                EngineName TEXT NOT NULL DEFAULT '',
+                EngineKind TEXT NOT NULL DEFAULT '',
+                SchemaVersion INTEGER NOT NULL DEFAULT 1,
+                ContentJson TEXT NOT NULL,
+                GeneratedAtUtc TEXT NOT NULL,
+                UpdatedAtUtc TEXT NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS idx_ai_reports_kind_dates
+                ON AiInsightReports (ReportKind, EndDate DESC, StartDate DESC);
+            "#,
+        )
+        .await
+        .context("创建 AI 洞察与深度报告缓存表")?;
+        mark_done(&mut tx, "ai_insight_reports").await?;
     }
 
     tx.commit().await.context("提交迁移事务失败")?;

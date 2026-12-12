@@ -6,6 +6,7 @@ using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Threading;
 using ShiJian.Client.Platform.Abstractions.Primitives;
 using ShiJian.Client.Servicers.Instances;
+using ShiJian.Client.Servicers.Interfaces;
 using ShiJian.Client.Shared.Servicers.Interfaces;
 using ShiJian.Client.ViewModels;
 using ShiJian.Client.Views;
@@ -22,6 +23,7 @@ public class MainServicer : IMainServicer
     private readonly IMotionServicer _motionServicer;
     private readonly IWebData _webData;
     private readonly WindowStateTracker _windowStateTracker;
+    private readonly IAiInsightScheduler? _aiInsightScheduler;
 
     public MainServicer(
         IThemeServicer themeServicer,
@@ -31,7 +33,8 @@ public class MainServicer : IMainServicer
         IAppConfig config,
         IShutdownService shutdownService,
         ICategorys categorys,
-        IWebData webData)
+        IWebData webData,
+        IAiInsightScheduler? aiInsightScheduler = null)
     {
         _themeServicer = themeServicer;
         _motionServicer = motionServicer;
@@ -41,6 +44,7 @@ public class MainServicer : IMainServicer
         _shutdownService = shutdownService;
         _categorys = categorys;
         _webData = webData;
+        _aiInsightScheduler = aiInsightScheduler;
     }
 
     public async Task Start()
@@ -71,6 +75,8 @@ public class MainServicer : IMainServicer
         {
             _contextMenuServicer.Init();
         });
+
+        _aiInsightScheduler?.Start();
     }
 
     private async Task PreloadCategoriesAsync()
@@ -119,6 +125,7 @@ public class MainServicer : IMainServicer
 
     private async Task OnShuttingDown()
     {
+        _aiInsightScheduler?.Stop();
         await _config.SaveAsync();
     }
 }

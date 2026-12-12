@@ -57,6 +57,10 @@ public interface IShiJianApiClient
     Task<WindowTitlePreviewResponse> PreviewWindowTitleRedactionAsync(WindowTitlePreviewRequest request, CancellationToken cancellationToken = default);
     Task<ClearWindowTitlesResponse> ClearWindowTitlesAsync(DateTime? start = null, DateTime? end = null, CancellationToken cancellationToken = default);
     Task<ActivityInsightsDataModel> GetActivityInsightsAsync(DateTime endDate, int days = 7, CancellationToken cancellationToken = default);
+    Task<AiBehaviorFeaturePackModel> GetAiFeaturePackAsync(string kind, DateTime date, int days = 7, CancellationToken cancellationToken = default);
+    Task<AiInsightReportDataModel?> GetAiReportAsync(string reportKey, CancellationToken cancellationToken = default);
+    Task<List<AiInsightReportDataModel>> ListAiReportsAsync(string? kind = null, int limit = 20, CancellationToken cancellationToken = default);
+    Task<AiInsightReportDataModel> SaveAiReportAsync(SaveAiInsightReportRequest request, CancellationToken cancellationToken = default);
     Task<double[]> GetRangeTotalDataAsync(DateTime start, DateTime end, CancellationToken cancellationToken = default);
     Task<double[]> GetMonthTotalDataAsync(DateTime year, CancellationToken cancellationToken = default);
     Task<int> GetDateRangeAppCountAsync(DateTime start, DateTime end, CancellationToken cancellationToken = default);

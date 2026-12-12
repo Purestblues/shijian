@@ -402,6 +402,49 @@ public class ShiJianApiClient : IShiJianApiClient
         GetAsync<ActivityInsightsDataModel>(
             TzQuery($"api/activity/insights?endDate={Uri.EscapeDataString(endDate.ToString("yyyy-MM-dd"))}&days={days}"), cancellationToken);
 
+    public Task<AiBehaviorFeaturePackModel> GetAiFeaturePackAsync(
+        string kind,
+        DateTime date,
+        int days = 7,
+        CancellationToken cancellationToken = default) =>
+        GetAsync<AiBehaviorFeaturePackModel>(
+            TzQuery($"api/activity/ai/features?kind={Uri.EscapeDataString(kind)}&date={Uri.EscapeDataString(date.ToString("yyyy-MM-dd"))}&days={days}"),
+            cancellationToken);
+
+    [UnconditionalSuppressMessage("Trimming", "IL2026")]
+    [UnconditionalSuppressMessage("AOT", "IL3050")]
+    public async Task<AiInsightReportDataModel?> GetAiReportAsync(
+        string reportKey,
+        CancellationToken cancellationToken = default)
+    {
+        var url = $"api/activity/ai/report?key={Uri.EscapeDataString(reportKey)}";
+        using var response = await _httpClient.GetAsync(url, cancellationToken);
+        return await ReadApiDataOrThrowAsync<AiInsightReportDataModel?>(response);
+    }
+
+    public Task<List<AiInsightReportDataModel>> ListAiReportsAsync(
+        string? kind = null,
+        int limit = 20,
+        CancellationToken cancellationToken = default)
+    {
+        var query = string.IsNullOrWhiteSpace(kind)
+            ? $"api/activity/ai/reports?limit={limit}"
+            : $"api/activity/ai/reports?kind={Uri.EscapeDataString(kind.Trim())}&limit={limit}";
+        return GetAsync<List<AiInsightReportDataModel>>(query, cancellationToken);
+    }
+
+    [UnconditionalSuppressMessage("Trimming", "IL2026")]
+    [UnconditionalSuppressMessage("AOT", "IL3050")]
+    public async Task<AiInsightReportDataModel> SaveAiReportAsync(
+        SaveAiInsightReportRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        var json = JsonSerializer.Serialize(request, JsonOptions);
+        using var content = new StringContent(json, Encoding.UTF8, "application/json");
+        using var response = await _httpClient.PutAsync("api/activity/ai/report", content, cancellationToken);
+        return await ReadApiDataOrThrowAsync<AiInsightReportDataModel>(response);
+    }
+
     public Task<double[]> GetRangeTotalDataAsync(DateTime start, DateTime end, CancellationToken cancellationToken = default) =>
         GetAsync<double[]>(TzQuery($"api/data/range-total?start={Uri.EscapeDataString(start.ToString("yyyy-MM-ddTHH:mm:ss"))}&end={Uri.EscapeDataString(end.ToString("yyyy-MM-ddTHH:mm:ss"))}"), cancellationToken);
 

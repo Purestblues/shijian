@@ -11,7 +11,8 @@ use std::sync::Arc;
 use crate::error::AppError;
 use crate::models::activity::{
     ActivityCoverageModel, ActivityDayModel, ActivityEditsStateModel, ActivityInsightsModel,
-    ClearWindowTitlesResponse, SaveActivityEditsRequest, UndoActivityEditsRequest,
+    AiBehaviorFeaturePackModel, AiInsightReportModel, ClearWindowTitlesResponse,
+    SaveActivityEditsRequest, SaveAiInsightReportRequest, UndoActivityEditsRequest,
     WindowTitlePreviewRequest, WindowTitlePreviewResponse, WindowTitleSegmentModel,
 };
 use crate::plugins::{current, PluginState};
@@ -19,6 +20,8 @@ use crate::response::ApiResponse;
 use crate::services::activity_cache;
 use crate::services::activity_edits::ActivityEditsService;
 use crate::services::activity_insights::ActivityInsightsService;
+use crate::services::ai_features::AiFeaturesService;
+use crate::services::ai_reports::AiReportsService;
 use crate::services::config::ConfigService;
 use crate::services::data::DataService;
 use crate::services::entity::EntityService;
@@ -56,6 +59,28 @@ struct ClearTitlesQuery {
     timezone: Option<String>,
 }
 
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct AiFeaturesQuery {
+    kind: Option<String>,
+    date: NaiveDate,
+    days: Option<i64>,
+    timezone: String,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct AiReportsListQuery {
+    kind: Option<String>,
+    limit: Option<i64>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct AiReportKeyQuery {
+    key: String,
+}
+
 pub fn router() -> Router<SqlitePool> {
     Router::new()
         .route("/api/activity/day", get(get_day))
@@ -67,6 +92,12 @@ pub fn router() -> Router<SqlitePool> {
         .route("/api/activity/insights", get(get_insights))
         .route("/api/activity/titles", get(get_day_titles).delete(clear_titles))
         .route("/api/activity/titles/preview", post(preview_title))
+        .route("/api/activity/ai/features", get(get_ai_features))
+        .route("/api/activity/ai/reports", get(list_ai_reports))
+        .route(
+            "/api/activity/ai/report",
+            get(get_ai_report).put(save_ai_report).delete(delete_ai_report),
+        )
 }
 
 async fn get_day(
@@ -424,6 +455,114 @@ pub fn compute_coverage(
         has_web_hourly,
         recorded_through,
         reasons,
+    }
+}
+
+async fn get_ai_features(
+    State(pool): State<SqlitePool>,
+    Extension(config_service): Extension<Arc<ConfigService>>,
+    Query(query): Query<AiFeaturesQuery>,
+) -> Json<ApiResponse<AiBehaviorFeaturePackModel>> {
+    let kind = query.kind.as_deref().unwrap_or("daily");
+    match AiFeaturesService::get_feature_pack(
+        &pool,
+        &config_service,
+        kind,
+        query.date,
+        &query.timezone,
+        query.days,
+    )
+    .await
+    {
+        Ok(pack) => Json(ApiResponse::ok(pack)),
+        Err(AppError::Business(msg)) => Json(ApiResponse {
+            code: 400,
+            message: msg,
+            data: None,
+        }),
+        Err(error) => Json(ApiResponse {
+            code: 500,
+            message: error.to_string(),
+            data: None,
+        }),
+    }
+}
+
+async fn list_ai_reports(
+    State(pool): State<SqlitePool>,
+    Query(query): Query<AiReportsListQuery>,
+) -> Json<ApiResponse<Vec<AiInsightReportModel>>> {
+    match AiReportsService::list_reports(&pool, query.kind.as_deref(), query.limit.unwrap_or(20))
+        .await
+    {
+        Ok(items) => Json(ApiResponse::ok(items)),
+        Err(AppError::Business(msg)) => Json(ApiResponse {
+            code: 400,
+            message: msg,
+            data: None,
+        }),
+        Err(error) => Json(ApiResponse {
+            code: 500,
+            message: error.to_string(),
+            data: None,
+        }),
+    }
+}
+
+async fn get_ai_report(
+    State(pool): State<SqlitePool>,
+    Query(query): Query<AiReportKeyQuery>,
+) -> Json<ApiResponse<Option<AiInsightReportModel>>> {
+    match AiReportsService::get_report(&pool, &query.key).await {
+        Ok(item) => Json(ApiResponse::ok(item)),
+        Err(AppError::Business(msg)) => Json(ApiResponse {
+            code: 400,
+            message: msg,
+            data: None,
+        }),
+        Err(error) => Json(ApiResponse {
+            code: 500,
+            message: error.to_string(),
+            data: None,
+        }),
+    }
+}
+
+async fn save_ai_report(
+    State(pool): State<SqlitePool>,
+    Json(req): Json<SaveAiInsightReportRequest>,
+) -> Json<ApiResponse<AiInsightReportModel>> {
+    match AiReportsService::upsert_report(&pool, &req).await {
+        Ok(item) => Json(ApiResponse::ok(item)),
+        Err(AppError::Business(msg)) => Json(ApiResponse {
+            code: 400,
+            message: msg,
+            data: None,
+        }),
+        Err(error) => Json(ApiResponse {
+            code: 500,
+            message: error.to_string(),
+            data: None,
+        }),
+    }
+}
+
+async fn delete_ai_report(
+    State(pool): State<SqlitePool>,
+    Query(query): Query<AiReportKeyQuery>,
+) -> Json<ApiResponse<bool>> {
+    match AiReportsService::delete_report(&pool, &query.key).await {
+        Ok(deleted) => Json(ApiResponse::ok(deleted)),
+        Err(AppError::Business(msg)) => Json(ApiResponse {
+            code: 400,
+            message: msg,
+            data: None,
+        }),
+        Err(error) => Json(ApiResponse {
+            code: 500,
+            message: error.to_string(),
+            data: None,
+        }),
     }
 }
 

@@ -48,6 +48,7 @@ namespace ShiJian.Client;
 [Singleton(typeof(ICredentialStore), typeof(OsCredentialStore))]
 [Singleton(typeof(IAcpAgentDetector), typeof(AcpAgentDetector))]
 [Singleton(typeof(IAiReviewService), typeof(AiReviewService))]
+[Singleton(typeof(IAiInsightScheduler), typeof(AiInsightScheduler))]
 [Transient(typeof(UpdateCheckerService))]
 [Transient(typeof(IndexPage))]
 [Transient(typeof(IndexPageViewModel))]

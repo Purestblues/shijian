@@ -201,3 +201,153 @@ pub struct ActivityInsightEvidenceDayModel {
     pub baseline_value: Option<f64>,
     pub session_count: usize,
 }
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AiInsightReportModel {
+    pub id: i64,
+    pub report_key: String,
+    pub report_kind: String,
+    pub start_date: String,
+    pub end_date: String,
+    pub timezone: String,
+    pub source_fingerprint: String,
+    pub source_active_seconds: i64,
+    pub engine_id: String,
+    pub engine_name: String,
+    pub engine_kind: String,
+    pub schema_version: i32,
+    pub content_json: String,
+    pub generated_at_utc: String,
+    pub updated_at_utc: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SaveAiInsightReportRequest {
+    pub report_key: String,
+    pub report_kind: String,
+    pub start_date: String,
+    pub end_date: String,
+    pub timezone: String,
+    pub source_fingerprint: String,
+    pub source_active_seconds: i64,
+    #[serde(default)]
+    pub engine_id: String,
+    #[serde(default)]
+    pub engine_name: String,
+    #[serde(default)]
+    pub engine_kind: String,
+    #[serde(default = "default_ai_report_schema_version")]
+    pub schema_version: i32,
+    pub content_json: String,
+}
+
+fn default_ai_report_schema_version() -> i32 {
+    1
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AiBehaviorFeaturePackModel {
+    pub report_kind: String,
+    pub start_date: String,
+    pub end_date: String,
+    pub timezone: String,
+    pub source_fingerprint: String,
+    pub total_active_seconds: i64,
+    pub active_days: i32,
+    pub avg_daily_seconds: i64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub first_active_local_time: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub last_active_local_time: Option<String>,
+    pub focus_score: i32,
+    pub deep_focus_block_count: i32,
+    pub deep_focus_seconds: i64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub longest_focus_block: Option<AiFocusBlockModel>,
+    pub context_switch_count: i32,
+    pub switches_per_active_hour: f64,
+    pub short_burst_count: i32,
+    pub slot_distribution: Vec<AiTimeSlotFeatureModel>,
+    pub hourly_seconds: Vec<i64>,
+    pub daily_series: Vec<AiDailyPointFeatureModel>,
+    pub category_comparisons: Vec<AiCategoryComparisonModel>,
+    pub top_apps: Vec<AiEntityFeatureModel>,
+    pub top_domains: Vec<AiEntityFeatureModel>,
+    pub baseline_comparison: AiBaselineComparisonModel,
+    pub title_cues: Vec<AiTitleCueModel>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AiFocusBlockModel {
+    pub start: String,
+    pub end: String,
+    pub duration_seconds: i64,
+    pub category: String,
+    pub top_app: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AiTimeSlotFeatureModel {
+    pub slot: String,
+    pub active_seconds: i64,
+    pub top_category: String,
+    pub switch_count: i32,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AiDailyPointFeatureModel {
+    pub date: String,
+    pub total_seconds: i64,
+    pub deep_focus_seconds: i64,
+    pub switch_count: i32,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub first_active_minute: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub last_active_minute: Option<i32>,
+    pub top_category: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AiCategoryComparisonModel {
+    pub name: String,
+    pub active_seconds: i64,
+    pub share_percent: f64,
+    pub baseline_avg_seconds: i64,
+    pub delta_percent: f64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AiEntityFeatureModel {
+    pub name: String,
+    pub category: String,
+    pub seconds: i64,
+    pub sessions: i32,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AiBaselineComparisonModel {
+    pub baseline_days: i32,
+    pub baseline_avg_daily_seconds: i64,
+    pub total_delta_percent: f64,
+    pub first_active_shift_minutes: i32,
+    pub last_active_shift_minutes: i32,
+    pub focus_score_delta: i32,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AiTitleCueModel {
+    pub source_type: String,
+    pub app_or_domain: String,
+    pub title: String,
+    pub seconds: i64,
+}

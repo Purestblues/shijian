@@ -93,6 +93,8 @@ pub struct BackupCounts {
     pub window_title_segments: i64,
     #[serde(default)]
     pub web_activity_segments: i64,
+    #[serde(default)]
+    pub ai_insight_reports: i64,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -663,6 +665,7 @@ async fn query_counts(pool: &SqlitePool) -> Result<BackupCounts, AppError> {
         activity_edit_sets: count_table(pool, "ActivityEditSets").await,
         window_title_segments: count_table(pool, "WindowTitleSegments").await,
         web_activity_segments: count_table(pool, "WebActivitySegments").await,
+        ai_insight_reports: count_table(pool, "AiInsightReports").await,
     })
 }
 
@@ -872,10 +875,18 @@ async fn replace_from_stage(dst: &SqlitePool, src: &SqlitePool) -> Result<(), Ap
     .await
     .unwrap_or_default();
 
+    let ai_insight_reports = sqlx::query(
+        "SELECT ID, ReportKey, ReportKind, StartDate, EndDate, TimeZone, SourceFingerprint, SourceActiveSeconds, EngineId, EngineName, EngineKind, SchemaVersion, ContentJson, GeneratedAtUtc, UpdatedAtUtc FROM AiInsightReports",
+    )
+    .fetch_all(src)
+    .await
+    .unwrap_or_default();
+
     let mut tx = dst.begin().await?;
     sqlx::query("PRAGMA foreign_keys = OFF").execute(&mut *tx).await?;
 
     for table in [
+        "AiInsightReports",
         "WebActivitySegments",
         "WindowTitleSegments",
         "ActivityEditGroups",
@@ -1146,6 +1157,29 @@ async fn replace_from_stage(dst: &SqlitePool, src: &SqlitePool) -> Result<(), Ap
         .await?;
     }
 
+    for row in ai_insight_reports {
+        sqlx::query(
+            "INSERT INTO AiInsightReports (ID, ReportKey, ReportKind, StartDate, EndDate, TimeZone, SourceFingerprint, SourceActiveSeconds, EngineId, EngineName, EngineKind, SchemaVersion, ContentJson, GeneratedAtUtc, UpdatedAtUtc) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        )
+        .bind(row.get::<i64, _>("ID"))
+        .bind(row.get::<String, _>("ReportKey"))
+        .bind(row.get::<String, _>("ReportKind"))
+        .bind(row.get::<String, _>("StartDate"))
+        .bind(row.get::<String, _>("EndDate"))
+        .bind(row.get::<String, _>("TimeZone"))
+        .bind(row.get::<String, _>("SourceFingerprint"))
+        .bind(row.get::<i64, _>("SourceActiveSeconds"))
+        .bind(row.get::<String, _>("EngineId"))
+        .bind(row.get::<String, _>("EngineName"))
+        .bind(row.get::<String, _>("EngineKind"))
+        .bind(row.get::<i64, _>("SchemaVersion"))
+        .bind(row.get::<String, _>("ContentJson"))
+        .bind(row.get::<String, _>("GeneratedAtUtc"))
+        .bind(row.get::<String, _>("UpdatedAtUtc"))
+        .execute(&mut *tx)
+        .await?;
+    }
+
     sqlx::query("PRAGMA foreign_keys = ON").execute(&mut *tx).await?;
     tx.commit().await?;
     crate::services::activity_cache::invalidate_activity_cache();
@@ -1224,6 +1258,12 @@ async fn merge_from_stage(dst: &SqlitePool, src: &SqlitePool) -> Result<(), AppE
     .unwrap_or_default();
     let src_web_segments = sqlx::query(
         "SELECT SegmentId, BrowserRef, UrlId, SiteId, StartTime, EndTime, Duration, SchemaVersion, CreatedAt FROM WebActivitySegments",
+    )
+    .fetch_all(src)
+    .await
+    .unwrap_or_default();
+    let src_ai_reports = sqlx::query(
+        "SELECT ReportKey, ReportKind, StartDate, EndDate, TimeZone, SourceFingerprint, SourceActiveSeconds, EngineId, EngineName, EngineKind, SchemaVersion, ContentJson, GeneratedAtUtc, UpdatedAtUtc FROM AiInsightReports",
     )
     .fetch_all(src)
     .await
@@ -1770,6 +1810,64 @@ async fn merge_from_stage(dst: &SqlitePool, src: &SqlitePool) -> Result<(), AppE
                 .await?;
             }
         }
+    }
+
+    // 6.6 合并 AiInsightReports（按 ReportKey 去重，UpdatedAtUtc 更新者胜出）
+    for r in src_ai_reports {
+        let report_key: String = r.get("ReportKey");
+        let src_updated: String = r.get("UpdatedAtUtc");
+        let local_updated: Option<String> = sqlx::query_scalar(
+            "SELECT UpdatedAtUtc FROM AiInsightReports WHERE ReportKey = ?",
+        )
+        .bind(&report_key)
+        .fetch_optional(&mut *tx)
+        .await?;
+
+        if let Some(existing) = local_updated {
+            if src_updated <= existing {
+                continue;
+            }
+        }
+
+        sqlx::query(
+            r#"
+            INSERT INTO AiInsightReports (
+                ReportKey, ReportKind, StartDate, EndDate, TimeZone,
+                SourceFingerprint, SourceActiveSeconds, EngineId, EngineName, EngineKind,
+                SchemaVersion, ContentJson, GeneratedAtUtc, UpdatedAtUtc
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(ReportKey) DO UPDATE SET
+                ReportKind = excluded.ReportKind,
+                StartDate = excluded.StartDate,
+                EndDate = excluded.EndDate,
+                TimeZone = excluded.TimeZone,
+                SourceFingerprint = excluded.SourceFingerprint,
+                SourceActiveSeconds = excluded.SourceActiveSeconds,
+                EngineId = excluded.EngineId,
+                EngineName = excluded.EngineName,
+                EngineKind = excluded.EngineKind,
+                SchemaVersion = excluded.SchemaVersion,
+                ContentJson = excluded.ContentJson,
+                GeneratedAtUtc = excluded.GeneratedAtUtc,
+                UpdatedAtUtc = excluded.UpdatedAtUtc
+            "#,
+        )
+        .bind(&report_key)
+        .bind(r.get::<String, _>("ReportKind"))
+        .bind(r.get::<String, _>("StartDate"))
+        .bind(r.get::<String, _>("EndDate"))
+        .bind(r.get::<String, _>("TimeZone"))
+        .bind(r.get::<String, _>("SourceFingerprint"))
+        .bind(r.get::<i64, _>("SourceActiveSeconds"))
+        .bind(r.get::<String, _>("EngineId"))
+        .bind(r.get::<String, _>("EngineName"))
+        .bind(r.get::<String, _>("EngineKind"))
+        .bind(r.get::<i64, _>("SchemaVersion"))
+        .bind(r.get::<String, _>("ContentJson"))
+        .bind(r.get::<String, _>("GeneratedAtUtc"))
+        .bind(&src_updated)
+        .execute(&mut *tx)
+        .await?;
     }
 
     // 7. 重算汇总总时长，保持幂等且一致

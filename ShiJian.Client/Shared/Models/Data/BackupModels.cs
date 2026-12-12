@@ -17,6 +17,7 @@ public class BackupCounts
     public long ActivityEditSets { get; set; }
     public long WindowTitleSegments { get; set; }
     public long WebActivitySegments { get; set; }
+    public long AiInsightReports { get; set; }
 }
 
 public class BackupManifest
