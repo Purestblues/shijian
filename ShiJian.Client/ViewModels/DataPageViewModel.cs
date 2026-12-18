@@ -71,6 +71,7 @@ public partial class DataPageViewModel : DataPageModel
 
         ToDetailCommand = AsyncRelayCommand.CreateFromTask<object>(OnToDetailAsync).DisposeWith(Disposables);
         ClockLegendClickCommand = AsyncRelayCommand.CreateFromTask<object>(OnClockLegendClickAsync).DisposeWith(Disposables);
+        CategoryClickCommand = AsyncRelayCommand.Create<object>(OnCategoryClick).DisposeWith(Disposables);
         RefreshCommand = AsyncRelayCommand.CreateFromTask<object>(OnRefreshAsync).DisposeWith(Disposables);
         ToggleHeaderCommand = AsyncRelayCommand.Create(() => { IsHeaderExpanded = !IsHeaderExpanded; })
             .DisposeWith(Disposables);
@@ -93,6 +94,7 @@ public partial class DataPageViewModel : DataPageModel
 
     public ICommand ToDetailCommand { get; }
     public ICommand ClockLegendClickCommand { get; }
+    public ICommand CategoryClickCommand { get; }
     public ICommand RefreshCommand { get; }
     public ICommand ToggleHeaderCommand { get; }
 
@@ -159,9 +161,11 @@ public partial class DataPageViewModel : DataPageModel
                 return;
             }
 
-            // 已缓存时立即切换避免等待；首次加载新周期时保留当前看板并靠 IsLoading 抑制「暂时没有数据」闪烁
-            if (InsightAt(index) is { HasData: true } cached)
-                CurrentInsight = cached;
+            // 已缓存时立即切换避免等待；首次加载新周期时清掉旧周期看板并靠 IsLoading 抑制「暂时没有数据」闪烁
+            CurrentInsight = InsightAt(index) is { HasData: true } cached
+                ? cached
+                : DataPageInsight.Empty;
+            RebuildMultiDayList();
             await LoadDataAsync(date, dataType);
         }, skipInitial: false);
 
@@ -169,14 +173,23 @@ public partial class DataPageViewModel : DataPageModel
         WhenPropertyChanged(this, x => x.UseCategoryColor, _ =>
         {
             DayClock = RebuildLegend(DayClock);
-            WeekClock = RebuildLegend(WeekClock);
-            MonthClock = RebuildLegend(MonthClock);
-            YearClock = RebuildLegend(YearClock);
             return Task.CompletedTask;
         });
 
         SelectedPeriod = PeriodOptions[0];
         SelectedColorMode = ColorModeOptions[0];
+        SelectedMultiDayFilter = MultiDayFilterOptions[0];
+        SelectedMultiDayLayout = MultiDayLayoutOptions[0];
+        WhenPropertyChanged(this, x => x.SelectedMultiDayFilter, _ =>
+        {
+            RebuildMultiDayList();
+            return Task.CompletedTask;
+        });
+        WhenPropertyChanged(this, x => x.MultiDaySearchText, _ =>
+        {
+            RebuildMultiDayList();
+            return Task.CompletedTask;
+        });
         TabbarSelectedIndex = 0;
     }
 
@@ -186,6 +199,7 @@ public partial class DataPageViewModel : DataPageModel
         var restored = TryRestoreState(_navigationService, _stateService);
         // 状态恢复只还原了数据，当前看板指针要手动指过去
         CurrentInsight = InsightAt(TabbarSelectedIndex);
+        RebuildMultiDayList();
         return RestoreCachedDataOrLoadAsync(
             restored,
             _stateService,
@@ -288,6 +302,82 @@ public partial class DataPageViewModel : DataPageModel
         }
     }
 
+    private void OnCategoryClick(object? obj)
+    {
+        if (obj is not ChartBadgeModel badge || badge.CategoryId <= 0) return;
+
+        _navigationService.NavigateTo(
+            nameof(CategorySummaryPage),
+            CategorySummaryNavigationContext.Create(CategorySummaryKind.Unified, badge.CategoryId, badge.Name));
+    }
+
+    private void RebuildMultiDayList()
+    {
+        if (TabbarSelectedIndex == 0)
+        {
+            MultiDayFilteredData = [];
+            MultiDayCountSummary = "0";
+            return;
+        }
+
+        IReadOnlyList<ChartsDataModel>? source = TabbarSelectedIndex switch
+        {
+            1 => WeekData,
+            2 => MonthData,
+            3 => YearData,
+            _ => null
+        };
+
+        var totalCount = source?.Count ?? 0;
+        if (totalCount == 0)
+        {
+            MultiDayFilteredData = [];
+            MultiDayCountSummary = "0";
+            return;
+        }
+
+        var filterMode = SelectedMultiDayFilter?.Id ?? 0;
+        var filtered = FilterMultiDayEntities(source, filterMode, MultiDaySearchText);
+        MultiDayFilteredData = filtered;
+        MultiDayCountSummary = filtered.Count == totalCount
+            ? totalCount.ToString()
+            : $"{filtered.Count}/{totalCount}";
+    }
+
+    internal static List<ChartsDataModel> FilterMultiDayEntities(
+        IReadOnlyList<ChartsDataModel>? source,
+        int filterMode,
+        string? keyword)
+    {
+        if (source == null || source.Count == 0) return [];
+
+        IEnumerable<ChartsDataModel> query = source;
+        if (filterMode == 1)
+        {
+            query = query.Where(item => item.Data is EntityModel e
+                ? e.Kind != "site" && !e.Key.StartsWith("site:", StringComparison.Ordinal)
+                : item.Data is not WebSiteModel);
+        }
+        else if (filterMode == 2)
+        {
+            query = query.Where(item => item.Data is EntityModel e
+                ? e.Kind == "site" || e.Key.StartsWith("site:", StringComparison.Ordinal)
+                : item.Data is WebSiteModel);
+        }
+
+        var trimmed = keyword?.Trim();
+        if (!string.IsNullOrEmpty(trimmed))
+        {
+            query = query.Where(item =>
+                (item.Name?.Contains(trimmed, StringComparison.OrdinalIgnoreCase) ?? false) ||
+                (item.CategoryName?.Contains(trimmed, StringComparison.OrdinalIgnoreCase) ?? false) ||
+                (item.PopupText?.Contains(trimmed, StringComparison.OrdinalIgnoreCase) ?? false) ||
+                (item.BadgeList?.Any(b => b.Name?.Contains(trimmed, StringComparison.OrdinalIgnoreCase) ?? false) ?? false));
+        }
+
+        return query.ToList();
+    }
+
     private Task LoadDataAsync(DateTime date, int dataType)
     {
         return ExecuteAsync(async ct =>
@@ -312,7 +402,10 @@ public partial class DataPageViewModel : DataPageModel
             ct.ThrowIfCancellationRequested();
 
             var rows = (entityList?.Rows ?? []).OrderByDescending(r => r.Seconds).ToList();
+            var totalRowSeconds = rows.Sum(r => (double)r.Seconds);
             var chartData = ChartDataMapper.MapFromEntities(rows, includeBadges: true);
+            foreach (var item in chartData)
+                item.ShareText = IndexPageViewModel.FormatSharePercent(item.Value, totalRowSeconds);
 
             switch (dataType)
             {
@@ -322,19 +415,17 @@ public partial class DataPageViewModel : DataPageModel
                     break;
                 case 1:
                     WeekData = chartData;
-                    WeekClock = await BuildHourlyClockAsync(start, end, ClockTickMode.Day,
-                        FormatClockCaption(1, start, end), ct);
                     break;
                 case 2:
                     MonthData = chartData;
-                    MonthClock = await BuildHourlyClockAsync(start, end, ClockTickMode.Day,
-                        FormatClockCaption(2, start, end), ct);
                     break;
                 case 3:
                     YearData = chartData;
-                    YearClock = await BuildMonthlyClockAsync(start, end, ct);
                     break;
             }
+
+            if (dataType == TabbarSelectedIndex)
+                RebuildMultiDayList();
 
             ct.ThrowIfCancellationRequested();
 

@@ -8,6 +8,7 @@ public class ChartsDataModel : UINotifyPropertyChanged
 {
     private List<ChartBadgeModel> BadgeList_;
     private string Name_;
+    private bool _isSelected;
 
     /// <summary>
     /// 名称
@@ -33,6 +34,11 @@ public class ChartsDataModel : UINotifyPropertyChanged
     public string Tag { get; set; }
 
     /// <summary>
+    /// 占比文本（例如 18.6%，用于列表末尾展示）
+    /// </summary>
+    public string? ShareText { get; set; }
+
+    /// <summary>
     /// 悬浮文本
     /// </summary>
     public string PopupText { get; set; }
@@ -40,7 +46,16 @@ public class ChartsDataModel : UINotifyPropertyChanged
     /// <summary>
     /// 是否选中
     /// </summary>
-    public bool IsSelected { get; set; }
+    public bool IsSelected
+    {
+        get => _isSelected;
+        set
+        {
+            if (_isSelected == value) return;
+            _isSelected = value;
+            OnPropertyChanged();
+        }
+    }
 
     /// <summary>
     /// 图标文件

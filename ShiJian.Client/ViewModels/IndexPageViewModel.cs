@@ -8,6 +8,8 @@ using System.Threading.Tasks;
 using System.Windows.Input;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Styling;
+using ShiJian.Client.Base.Color;
 using ShiJian.Client.Controls.Charts.Model;
 using ShiJian.Client.Controls.Select;
 using ShiJian.Client.Events;
@@ -45,6 +47,7 @@ public partial class IndexPageViewModel : IndexPageModel
     private EntityHoursModel? _prevEntityHours;
     private double[] _compareTotalsAll = [];
     private IReadOnlyList<CategoryModel>? _columnCategories;
+    private List<EntityModel> _entityRows = [];
     private DateTime _activeStart = DateTime.Now.Date;
     private DateTime _activeEnd = DateTime.Now.Date;
     private bool _suppressCustomRangeReload;
@@ -74,6 +77,9 @@ public partial class IndexPageViewModel : IndexPageModel
         PreviousPeriodCommand = AsyncRelayCommand.CreateFromTask<object>(_ => ShiftPeriodAsync(-1)).DisposeWith(Disposables);
         NextPeriodCommand = AsyncRelayCommand.CreateFromTask<object>(_ => ShiftPeriodAsync(1)).DisposeWith(Disposables);
         OpenRankingCommand = AsyncRelayCommand.Create<object>(OnOpenRanking).DisposeWith(Disposables);
+        TreemapClickCommand = AsyncRelayCommand.Create<object?>(OnTreemapClick).DisposeWith(Disposables);
+        TreemapDoubleClickCommand = AsyncRelayCommand.CreateFromTask<object?>(OnTreemapDoubleClickAsync).DisposeWith(Disposables);
+        ClearTreemapSelectionCommand = AsyncRelayCommand.Create(ClearTreemapSelection).DisposeWith(Disposables);
 
         InitializeStaticData();
 
@@ -91,6 +97,9 @@ public partial class IndexPageViewModel : IndexPageModel
     public ICommand PreviousPeriodCommand { get; }
     public ICommand NextPeriodCommand { get; }
     public ICommand OpenRankingCommand { get; }
+    public ICommand TreemapClickCommand { get; }
+    public ICommand TreemapDoubleClickCommand { get; }
+    public ICommand ClearTreemapSelectionCommand { get; }
 
 
     private void InitializeStaticData()
@@ -141,6 +150,18 @@ public partial class IndexPageViewModel : IndexPageModel
         WhenPropertyChanged(this, x => x.IsWebBrowserMerged, OnWebBrowserMergedChangedAsync);
         WhenPropertyChanged(this, x => x.CustomStart, _ => OnCustomRangeChangedAsync());
         WhenPropertyChanged(this, x => x.CustomEnd, _ => OnCustomRangeChangedAsync());
+        SelectedTreemapColorMode = TreemapColorModeOptions[0];
+        WhenPropertyChanged(this, x => x.SelectedTreemapColorMode, _ =>
+        {
+            ClearTreemapSelection();
+            RebuildTreemap();
+            return Task.CompletedTask;
+        });
+        WhenPropertyChanged(this, x => x.EntitySearchText, _ =>
+        {
+            ApplyUnifiedEntityFilter();
+            return Task.CompletedTask;
+        });
         PeriodLabel = ResourceStrings.Today;
         CanPageForward = false;
     }
@@ -160,6 +181,12 @@ public partial class IndexPageViewModel : IndexPageModel
             _activeEnd = range.End;
             PeriodLabel = range.PeriodLabel;
             CanPageForward = range.CanPageForward;
+
+            if (UnifiedEntities.Count > 0)
+            {
+                ApplyUnifiedEntityFilter();
+                if (TreemapItems.Count == 0) RebuildTreemap();
+            }
         }
         return RestoreCachedDataOrLoadAsync(
             restored, _stateService, _appEventService, LoadDataAsync);
@@ -497,11 +524,13 @@ public partial class IndexPageViewModel : IndexPageModel
         LastWebPageCount = await prevPageCountTask;
 
         // 缓存原始矩阵，换主题时本地重建即可
+        _entityRows = rows.OrderByDescending(r => r.Seconds).ToList();
         _entityHours = hours;
         _prevEntityHours = prevHours;
         _columnCategories = await categoriesTask;
         _compareTotalsAll = ChartDataMapper.SumAllBuckets(prevHours, labels.Length);
 
+        RebuildUnifiedOverview();
         ApplyChartSeries();
     }
 
@@ -591,8 +620,277 @@ public partial class IndexPageViewModel : IndexPageModel
     /// <summary>主题切换后按新背景重算分类色，数据本身不用重新请求</summary>
     private void OnThemeChanged()
     {
+        if (_entityRows.Count > 0) RebuildTreemap();
         if (_entityHours == null) return;
         ApplyChartSeries();
+    }
+
+    private void RebuildUnifiedOverview()
+    {
+        var totalSeconds = _entityRows.Sum(r => (double)r.Seconds);
+        var mapped = _entityRows
+            .Select(entity =>
+            {
+                var model = ChartDataMapper.MapFromEntity(entity, includeBadges: true);
+                model.ShareText = FormatSharePercent(entity.Seconds, totalSeconds);
+                return model;
+            })
+            .ToList();
+
+        UnifiedEntities = mapped;
+        SelectedTreemapKey = null;
+        SelectedTreemapChipText = string.Empty;
+        ApplyUnifiedEntityFilter();
+        RebuildTreemap();
+    }
+
+    private void RebuildTreemap()
+    {
+        var categoryMap = (_columnCategories ?? []).ToDictionary(c => c.ID);
+        var isDark = Application.Current?.ActualThemeVariant == ThemeVariant.Dark;
+        TreemapItems = BuildTreemapItems(_entityRows, categoryMap, UseCategoryTreemap, isDark);
+    }
+
+    internal static List<TreemapItem> BuildTreemapItems(
+        IReadOnlyList<EntityModel>? rows,
+        IReadOnlyDictionary<int, CategoryModel> categoryMap,
+        bool useCategoryMode,
+        bool isDark,
+        int maxIndividualTiles = 11)
+    {
+        if (rows == null || rows.Count == 0) return [];
+
+        var positive = rows.Where(r => r.Seconds > 0).OrderByDescending(r => r.Seconds).ToList();
+        var total = positive.Sum(r => (double)r.Seconds);
+        if (total <= 0) return [];
+
+        if (useCategoryMode)
+        {
+            var grouped = positive
+                .GroupBy(r =>
+                {
+                    if (r.CategoryId > 0 && categoryMap.TryGetValue(r.CategoryId, out var cat))
+                        return (Id: cat.ID, Name: cat.Name, Color: cat.Color, IsSystem: cat.IsSystem, HasCat: true);
+                    if (r.CategoryId > 0 && !string.IsNullOrWhiteSpace(r.CategoryName))
+                        return (Id: r.CategoryId, Name: r.CategoryName!, Color: r.CategoryColor, IsSystem: false, HasCat: true);
+                    return (Id: 0, Name: ResourceStrings.Uncategorized, Color: (string?)null, IsSystem: true, HasCat: false);
+                })
+                .Select(g => new
+                {
+                    g.Key.Id,
+                    g.Key.Name,
+                    g.Key.Color,
+                    g.Key.IsSystem,
+                    g.Key.HasCat,
+                    Seconds = g.Sum(r => (double)r.Seconds)
+                })
+                .OrderByDescending(g => g.Seconds)
+                .ToList();
+
+            const int maxCatTiles = 8;
+            var result = new List<TreemapItem>();
+            foreach (var g in grouped.Take(maxCatTiles))
+            {
+                var hex = g.HasCat
+                    ? ChartColorHelper.Resolve(g.Color, g.IsSystem)
+                    : ChartColorHelper.Resolve(null, true);
+                var catName = g.Name ?? ResourceStrings.Uncategorized;
+                result.Add(new TreemapItem
+                {
+                    Key = $"cat:{g.Id}:{catName}",
+                    Name = catName,
+                    CategoryName = catName,
+                    Value = g.Seconds,
+                    DurationText = Time.ToString((int)Math.Round(g.Seconds)),
+                    ShareText = FormatSharePercent(g.Seconds, total),
+                    Color = hex,
+                    CategoryId = g.Id,
+                    Data = g.Id > 0
+                        ? new ChartBadgeModel { CategoryId = g.Id, Name = catName, Type = ChartBadgeType.Category }
+                        : null
+                });
+            }
+
+            var restCats = grouped.Skip(maxCatTiles).ToList();
+            if (restCats.Count > 0)
+            {
+                var restSeconds = restCats.Sum(g => g.Seconds);
+                if (restSeconds > 0)
+                {
+                    var otherName = string.Format(ResourceStrings.TreemapOtherFormat, restCats.Count);
+                    result.Add(new TreemapItem
+                    {
+                        Key = "cat:other",
+                        Name = otherName,
+                        CategoryName = ResourceStrings.Uncategorized,
+                        Value = restSeconds,
+                        DurationText = Time.ToString((int)Math.Round(restSeconds)),
+                        ShareText = FormatSharePercent(restSeconds, total),
+                        Color = "#8B949E",
+                        IsOther = true
+                    });
+                }
+            }
+
+            return result;
+        }
+
+        var items = new List<TreemapItem>();
+        foreach (var row in positive.Take(maxIndividualTiles))
+        {
+            items.Add(new TreemapItem
+            {
+                Key = row.Key,
+                Name = row.Name,
+                CategoryName = string.IsNullOrWhiteSpace(row.CategoryName) ? ResourceStrings.Uncategorized : row.CategoryName,
+                Value = row.Seconds,
+                DurationText = Time.ToString(row.Seconds),
+                ShareText = FormatSharePercent(row.Seconds, total),
+                Color = TimelineColorService.GetColor(row.Name, isDark),
+                CategoryId = row.CategoryId,
+                Data = row
+            });
+        }
+
+        var restRows = positive.Skip(maxIndividualTiles).ToList();
+        if (restRows.Count > 0)
+        {
+            var restSeconds = restRows.Sum(r => (double)r.Seconds);
+            if (restSeconds > 0)
+            {
+                var otherName = string.Format(ResourceStrings.TreemapOtherFormat, restRows.Count);
+                items.Add(new TreemapItem
+                {
+                    Key = "entity:other",
+                    Name = otherName,
+                    CategoryName = ResourceStrings.ClockLegendOther,
+                    Value = restSeconds,
+                    DurationText = Time.ToString((int)Math.Round(restSeconds)),
+                    ShareText = FormatSharePercent(restSeconds, total),
+                    Color = "#8B949E",
+                    IsOther = true
+                });
+            }
+        }
+
+        return items;
+    }
+
+    internal static string FormatSharePercent(double value, double total)
+    {
+        if (total <= 0 || value <= 0) return "0%";
+        var pct = value / total * 100d;
+        if (pct < 0.1) return "<0.1%";
+        if (pct >= 10) return $"{Math.Round(pct, 1):0.#}%";
+        return $"{Math.Round(pct, 1):0.0}%";
+    }
+
+    private void ApplyUnifiedEntityFilter()
+    {
+        var source = UnifiedEntities;
+        if (source.Count == 0)
+        {
+            FilteredUnifiedEntities = [];
+            UnifiedEntityCountText = "0";
+            return;
+        }
+
+        var keyword = EntitySearchText?.Trim() ?? string.Empty;
+        if (string.IsNullOrEmpty(keyword))
+        {
+            FilteredUnifiedEntities = source;
+            UnifiedEntityCountText = source.Count.ToString();
+            return;
+        }
+
+        var filtered = source
+            .Where(item =>
+                (item.Name?.Contains(keyword, StringComparison.OrdinalIgnoreCase) ?? false) ||
+                (item.CategoryName?.Contains(keyword, StringComparison.OrdinalIgnoreCase) ?? false) ||
+                (item.PopupText?.Contains(keyword, StringComparison.OrdinalIgnoreCase) ?? false))
+            .ToList();
+
+        FilteredUnifiedEntities = filtered;
+        UnifiedEntityCountText = $"{filtered.Count}/{source.Count}";
+    }
+
+    private void ClearTreemapSelection()
+    {
+        SelectedTreemapKey = null;
+        SelectedTreemapChipText = string.Empty;
+        foreach (var item in UnifiedEntities)
+            item.IsSelected = false;
+    }
+
+    private void OnTreemapClick(object? param)
+    {
+        if (param is not TreemapItem tile)
+        {
+            ClearTreemapSelection();
+            return;
+        }
+
+        SelectedTreemapChipText = string.Format(ResourceStrings.TreemapSelectedFormat, tile.Name);
+
+        if (tile.IsOther)
+        {
+            foreach (var item in UnifiedEntities) item.IsSelected = false;
+            return;
+        }
+
+        ChartsDataModel? scrollTarget = null;
+        if (UseCategoryTreemap)
+        {
+            var isUncategorized = tile.CategoryId <= 0;
+            foreach (var item in UnifiedEntities)
+            {
+                var matched = item.Data is EntityModel entity && (isUncategorized
+                    ? entity.CategoryId <= 0
+                    : entity.CategoryId == tile.CategoryId);
+                item.IsSelected = matched;
+                if (matched && scrollTarget == null)
+                    scrollTarget = item;
+            }
+        }
+        else
+        {
+            foreach (var item in UnifiedEntities)
+            {
+                var matched = item.Data is EntityModel entity &&
+                              string.Equals(entity.Key, tile.Key, StringComparison.Ordinal);
+                item.IsSelected = matched;
+                if (matched) scrollTarget = item;
+            }
+        }
+
+        if (scrollTarget != null)
+        {
+            if (!FilteredUnifiedEntities.Contains(scrollTarget))
+                EntitySearchText = string.Empty;
+            ScrollTargetEntity = scrollTarget;
+        }
+    }
+
+    private async Task OnTreemapDoubleClickAsync(object? param)
+    {
+        if (param is not TreemapItem tile) return;
+
+        if (tile.IsOther)
+        {
+            OnOpenRanking("all");
+            return;
+        }
+
+        if (tile.Data is ChartBadgeModel badge && badge.CategoryId > 0)
+        {
+            OnCategoryClick(badge);
+            return;
+        }
+
+        if (tile.Data is EntityModel entity)
+        {
+            await OnToDetailAsync(new ChartsDataModel { Data = entity });
+        }
     }
 
     private static string[] HourLabels24()
@@ -704,6 +1002,10 @@ public partial class IndexPageViewModel : IndexPageModel
         AppFrequentUseData = [];
         WebFrequentUseData = [];
         MoreData = [];
+        TreemapItems = [];
+        UnifiedEntities = [];
+        FilteredUnifiedEntities = [];
+        _entityRows = [];
         HourSeries = [];
         HourLabels = [];
         CategorySeries = [];

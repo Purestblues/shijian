@@ -92,8 +92,10 @@ public class ChartsItemTypeList : TemplatedControl
     private bool IsAddEvent;
 
     private TextBlock NameTextObj, ValueTextObj;
+    private TextBlock? ShareTextObj;
     private RatioBar ValueBlockObj;
     private StackPanel ValueContainer;
+    private ChartsDataModel? _subscribedData;
 
     public ChartsDataModel Data
     {
@@ -143,6 +145,7 @@ public class ChartsItemTypeList : TemplatedControl
     protected override void OnUnloaded(RoutedEventArgs e)
     {
         base.OnUnloaded(e);
+        UnsubscribeData();
         PointerPressed -= OnPointerPressed;
         Loaded -= ChartsItemTypeList_Loaded;
     }
@@ -152,8 +155,15 @@ public class ChartsItemTypeList : TemplatedControl
         base.OnPropertyChanged(change);
 
         // 虚拟化会把同一个行容器复用给别的数据：数据或最大值变了要立刻重算进度条
-        if (change.Property == DataProperty || change.Property == MaxValueProperty)
+        if (change.Property == DataProperty)
+        {
+            SubscribeData(Data);
             Render();
+        }
+        else if (change.Property == MaxValueProperty)
+        {
+            Render();
+        }
     }
 
     protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
@@ -161,6 +171,7 @@ public class ChartsItemTypeList : TemplatedControl
         base.OnApplyTemplate(e);
         NameTextObj = e.NameScope.Get<TextBlock>("NameTextObj");
         ValueTextObj = e.NameScope.Get<TextBlock>("ValueTextObj");
+        ShareTextObj = e.NameScope.Find<TextBlock>("ShareTextObj");
         ValueBlockObj = e.NameScope.Get<RatioBar>("ValueBlockObj");
         ValueContainer = e.NameScope.Get<StackPanel>("ValueContainer");
         IconObj = e.NameScope.Get<Img>("IconObj");
@@ -180,13 +191,44 @@ public class ChartsItemTypeList : TemplatedControl
             IsAddEvent = true;
         }
 
+        SubscribeData(Data);
+        Render();
     }
 
 
     private void ChartsItemTypeList_Loaded(object? sender, RoutedEventArgs e)
     {
         // 虚拟化会把行卸载再装载：重新挂一次数据，比例随之更新
+        SubscribeData(Data);
         Render();
+    }
+
+    private void SubscribeData(ChartsDataModel? data)
+    {
+        if (ReferenceEquals(_subscribedData, data)) return;
+        UnsubscribeData();
+        _subscribedData = data;
+        if (_subscribedData != null)
+            _subscribedData.PropertyChanged += OnDataPropertyChanged;
+        UpdateSelectionState();
+    }
+
+    private void UnsubscribeData()
+    {
+        if (_subscribedData == null) return;
+        _subscribedData.PropertyChanged -= OnDataPropertyChanged;
+        _subscribedData = null;
+    }
+
+    private void OnDataPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(ChartsDataModel.IsSelected))
+            UpdateSelectionState();
+    }
+
+    private void UpdateSelectionState()
+    {
+        PseudoClasses.Set(":treemap-selected", Data?.IsSelected == true);
     }
 
     private void Render()
@@ -194,6 +236,13 @@ public class ChartsItemTypeList : TemplatedControl
         if (Data == null || ValueTextObj == null) return;
 
         ValueTextObj.Text = Data.Tag;
+        if (ShareTextObj != null)
+        {
+            var hasShare = !string.IsNullOrEmpty(Data.ShareText);
+            ShareTextObj.Text = Data.ShareText ?? string.Empty;
+            ShareTextObj.IsVisible = hasShare;
+        }
+        UpdateSelectionState();
         UpdateValueRatio();
     }
 

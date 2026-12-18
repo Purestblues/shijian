@@ -5,6 +5,7 @@
                mc:Ignorable="d" d:DesignWidth="1200" d:DesignHeight="800"
                xmlns:Charts="using:ShiJian.Client.Controls.Charts"
                xmlns:select="using:ShiJian.Client.Controls.Select"
+               xmlns:input="using:ShiJian.Client.Controls.Input"
                xmlns:base="using:ShiJian.Client.Controls.Base"
                xmlns:Button="using:ShiJian.Client.Controls.Button"
                xmlns:timeline="using:ShiJian.Client.Controls.Timeline"
@@ -12,6 +13,7 @@
                xmlns:converters="using:ShiJian.Client.Controls.Converters"
                xmlns:models="using:ShiJian.Client.Models"
                xmlns:chartModels="using:ShiJian.Client.Controls.Charts.Model"
+               xmlns:platform="clr-namespace:ShiJian.Client.Platform"
                xmlns:vm="using:ShiJian.Client.ViewModels"
                x:DataType="vm:DataPageViewModel"
                IsFillPage="True"
@@ -86,6 +88,10 @@
                     <Setter Property="Padding" Value="10,3" />
                     <Setter Property="FontSize" Value="11" />
                 </Style>
+                <Style Selector="select|TabSwitch.compactSwitch select|TabOption">
+                    <Setter Property="Padding" Value="9,3" />
+                    <Setter Property="FontSize" Value="11" />
+                </Style>
             </Grid.Styles>
             <Grid.RowDefinitions>
                 <RowDefinition Height="auto" />
@@ -154,8 +160,9 @@
 
                 <Grid Grid.Column="0" RowDefinitions="Auto,Auto,*,Auto">
 
-                    <!-- 配色模式 -->
-                    <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,8">
+                    <!-- 配色模式（仅单日表盘显示） -->
+                    <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,8"
+                          IsVisible="{Binding IsDayPeriod}">
                         <TextBlock FontSize="11"
                                    Text="{DynamicResource ClockHint}"
                                    Foreground="{DynamicResource SubTextBrush}"
@@ -287,200 +294,150 @@
                         </Grid>
                     </StackPanel>
 
-                    <!-- 主图：环形时钟 + 图例 / 榜单 -->
-                    <TabControl Grid.Row="2"
-                                SelectedIndex="{Binding TabbarSelectedIndex}"
-                                BorderThickness="0"
-                                Margin="0,0,0,12"
-                                Padding="0"
-                                Background="Transparent">
-                        <TabControl.Styles>
-                            <Style Selector="TabItem">
-                                <Setter Property="Template">
-                                    <Setter.Value>
-                                        <ControlTemplate />
-                                    </Setter.Value>
-                                </Setter>
-                            </Style>
-                        </TabControl.Styles>
-                        <TabItem>
-                            <!-- 环形时钟 + 图例 -->
-                            <Grid ColumnDefinitions="*,Auto">
-                                    <timeline:ClockRing HorizontalAlignment="Center"
-                                                        VerticalAlignment="Center"
-                                                        MaxWidth="420"
-                                                        MaxHeight="420"
-                                                        Thickness="42"
-                                                        Margin="0,4,14,4"
-                                                        IsLoading="{Binding IsLoading}"
-                                                        Segments="{Binding DayClock.Segments}"
-                                                        TickMode="{Binding DayClock.TickMode}"
-                                                        RangeStart="{Binding DayClock.RangeStart}"
-                                                        RangeEnd="{Binding DayClock.RangeEnd}"
-                                                        UseCategoryColor="{Binding UseCategoryColor}"
-                                                        CenterText="{Binding DayClock.CenterText}"
-                                                        CenterCaption="{Binding DayClock.CenterCaption}"
-                                                        EmptyText="{DynamicResource NoData}"
-                                                        TextBrush="{DynamicResource StandardTextBrush}"
-                                                        MutedTextBrush="{DynamicResource SubTextBrush}"
-                                                        TrackBrush="{DynamicResource MultiTrackRowBorderBrush}"
-                                                        ClickCommand="{Binding ToDetailCommand}" />
+                    <!-- 主图：单日保留 24h 环形时钟 + 图例；周/月/年切换为全宽应用与网站列表 -->
+                    <Grid Grid.Row="2" Margin="0,0,0,12">
+                        <!-- 单日：环形时钟 + 图例 -->
+                        <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding IsDayPeriod}">
+                            <timeline:ClockRing HorizontalAlignment="Center"
+                                                VerticalAlignment="Center"
+                                                MaxWidth="420"
+                                                MaxHeight="420"
+                                                Thickness="42"
+                                                Margin="0,4,14,4"
+                                                IsLoading="{Binding IsLoading}"
+                                                Segments="{Binding DayClock.Segments}"
+                                                TickMode="{Binding DayClock.TickMode}"
+                                                RangeStart="{Binding DayClock.RangeStart}"
+                                                RangeEnd="{Binding DayClock.RangeEnd}"
+                                                UseCategoryColor="{Binding UseCategoryColor}"
+                                                CenterText="{Binding DayClock.CenterText}"
+                                                CenterCaption="{Binding DayClock.CenterCaption}"
+                                                EmptyText="{DynamicResource NoData}"
+                                                TextBrush="{DynamicResource StandardTextBrush}"
+                                                MutedTextBrush="{DynamicResource SubTextBrush}"
+                                                TrackBrush="{DynamicResource MultiTrackRowBorderBrush}"
+                                                ClickCommand="{Binding ToDetailCommand}" />
 
-                                    <Border Grid.Column="1"
-                                            Width="230"
-                                            Padding="12,10"
-                                            VerticalAlignment="Center"
-                                            Background="{DynamicResource CardBgBrush}"
-                                            BorderBrush="{DynamicResource CardBorderBrush}"
-                                            BorderThickness="1"
-                                            CornerRadius="{StaticResource RadiusMedium}">
-                                        <StackPanel Spacing="2">
-                                            <TextBlock Text="{DynamicResource ClockLegendTitle}"
-                                                       FontSize="11"
-                                                       Margin="2,0,0,6"
-                                                       Foreground="{DynamicResource SubTextBrush}" />
-                                            <ScrollViewer MaxHeight="165" VerticalScrollBarVisibility="Auto">
-                                            <ItemsControl ItemsSource="{Binding DayClock.Legend}">
-                                                <ItemsControl.ItemTemplate>
-                                                    <DataTemplate>
-                                                        <Button Background="Transparent"
-                                                                BorderThickness="0"
-                                                                Padding="2,3"
-                                                                HorizontalAlignment="Stretch"
-                                                                HorizontalContentAlignment="Stretch"
-                                                                Command="{Binding $parent[UserControl].((vm:DataPageViewModel)DataContext).ClockLegendClickCommand}"
-                                                                CommandParameter="{Binding}">
-                                                            <Grid ColumnDefinitions="Auto,*,Auto,Auto">
-                                                                <Ellipse Width="9" Height="9"
-                                                                         VerticalAlignment="Center"
-                                                                         Margin="0,0,8,0"
-                                                                         Fill="{Binding Color, Converter={StaticResource HextoColorConverter}}" />
-                                                                <TextBlock Grid.Column="1"
-                                                                           Text="{Binding Name}"
-                                                                           FontSize="12"
-                                                                           TextTrimming="CharacterEllipsis"
-                                                                           VerticalAlignment="Center"
-                                                                           Foreground="{DynamicResource StandardTextBrush}" />
-                                                                <TextBlock Grid.Column="2"
-                                                                           Text="{Binding DurationText}"
-                                                                           FontSize="12"
-                                                                           FontFeatures="tnum"
-                                                                           Margin="8,0,0,0"
-                                                                           VerticalAlignment="Center"
-                                                                           Foreground="{DynamicResource StandardTextBrush}" />
-                                                                <TextBlock Grid.Column="3"
-                                                                           Text="{Binding ShareText}"
-                                                                           FontSize="11"
-                                                                           FontFeatures="tnum"
-                                                                           Width="36"
-                                                                           TextAlignment="Right"
-                                                                           Margin="8,0,0,0"
-                                                                           VerticalAlignment="Center"
-                                                                           Foreground="{DynamicResource SubTextBrush}" />
-                                                            </Grid>
-                                                        </Button>
-                                                    </DataTemplate>
-                                                </ItemsControl.ItemTemplate>
-                                            </ItemsControl>
-                                            </ScrollViewer>
-                                        </StackPanel>
-                                    </Border>
-                            </Grid>
-                        </TabItem>
-                        <TabItem>
-                            <Grid ColumnDefinitions="*,420">
-                                <timeline:ClockRing HorizontalAlignment="Center"
-                                                    VerticalAlignment="Center"
-                                                    MaxWidth="420"
-                                                    MaxHeight="420"
-                                                    Thickness="42"
-                                                    Margin="0,0,14,0"
-                                                    IsLoading="{Binding IsLoading}"
-                                                    Segments="{Binding WeekClock.Segments}"
-                                                    TickMode="{Binding WeekClock.TickMode}"
-                                                    RangeStart="{Binding WeekClock.RangeStart}"
-                                                    RangeEnd="{Binding WeekClock.RangeEnd}"
-                                                    UseCategoryColor="{Binding UseCategoryColor}"
-                                                    CenterText="{Binding WeekClock.CenterText}"
-                                                    CenterCaption="{Binding WeekClock.CenterCaption}"
-                                                    EmptyText="{DynamicResource NoData}"
-                                                    TextBrush="{DynamicResource StandardTextBrush}"
-                                                    MutedTextBrush="{DynamicResource SubTextBrush}"
-                                                    TrackBrush="{DynamicResource MultiTrackRowBorderBrush}"
-                                                    ClickCommand="{Binding ToDetailCommand}" />
-                                <Charts:ListChart IsLoading="{Binding IsLoading}" Grid.Column="1"
-                                                  MaxWidth="720"
-                                                  HorizontalAlignment="Stretch"
+                            <Border Grid.Column="1"
+                                    Width="230"
+                                    Padding="12,10"
+                                    VerticalAlignment="Center"
+                                    Background="{DynamicResource CardBgBrush}"
+                                    BorderBrush="{DynamicResource CardBorderBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="{StaticResource RadiusMedium}">
+                                <StackPanel Spacing="2">
+                                    <TextBlock Text="{DynamicResource ClockLegendTitle}"
+                                               FontSize="11"
+                                               Margin="2,0,0,6"
+                                               Foreground="{DynamicResource SubTextBrush}" />
+                                    <ScrollViewer MaxHeight="165" VerticalScrollBarVisibility="Auto">
+                                        <ItemsControl ItemsSource="{Binding DayClock.Legend}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Button Background="Transparent"
+                                                            BorderThickness="0"
+                                                            Padding="2,3"
+                                                            HorizontalAlignment="Stretch"
+                                                            HorizontalContentAlignment="Stretch"
+                                                            Command="{Binding $parent[UserControl].((vm:DataPageViewModel)DataContext).ClockLegendClickCommand}"
+                                                            CommandParameter="{Binding}">
+                                                        <Grid ColumnDefinitions="Auto,*,Auto,Auto">
+                                                            <Ellipse Width="9" Height="9"
+                                                                     VerticalAlignment="Center"
+                                                                     Margin="0,0,8,0"
+                                                                     Fill="{Binding Color, Converter={StaticResource HextoColorConverter}}" />
+                                                            <TextBlock Grid.Column="1"
+                                                                       Text="{Binding Name}"
+                                                                       FontSize="12"
+                                                                       TextTrimming="CharacterEllipsis"
+                                                                       VerticalAlignment="Center"
+                                                                       Foreground="{DynamicResource StandardTextBrush}" />
+                                                            <TextBlock Grid.Column="2"
+                                                                       Text="{Binding DurationText}"
+                                                                       FontSize="12"
+                                                                       FontFeatures="tnum"
+                                                                       Margin="8,0,0,0"
+                                                                       VerticalAlignment="Center"
+                                                                       Foreground="{DynamicResource StandardTextBrush}" />
+                                                            <TextBlock Grid.Column="3"
+                                                                       Text="{Binding ShareText}"
+                                                                       FontSize="11"
+                                                                       FontFeatures="tnum"
+                                                                       Width="36"
+                                                                       TextAlignment="Right"
+                                                                       Margin="8,0,0,0"
+                                                                       VerticalAlignment="Center"
+                                                                       Foreground="{DynamicResource SubTextBrush}" />
+                                                        </Grid>
+                                                    </Button>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </ScrollViewer>
+                                </StackPanel>
+                            </Border>
+                        </Grid>
+
+                        <!-- 周 / 月 / 年：全宽应用与网站列表（方案 A） -->
+                        <Border Classes="insightCard"
+                                Padding="14,12"
+                                IsVisible="{Binding !IsDayPeriod}">
+                            <Grid RowDefinitions="Auto,*">
+                                <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto" Margin="0,0,0,10">
+                                    <TextBlock Grid.Column="0"
+                                               FontSize="12.5"
+                                               FontWeight="SemiBold"
+                                               FontFeatures="tnum"
+                                               Foreground="{DynamicResource DefaultTextBrush}"
+                                               VerticalAlignment="Center">
+                                        <Run Text="{DynamicResource Aggregate}" />
+                                        <Run Text="{Binding MultiDayCountSummary}" />
+                                        <Run Text="{DynamicResource Piece}" />
+                                    </TextBlock>
+
+                                    <select:TabSwitch Grid.Column="1"
+                                                      Classes="compactSwitch"
+                                                      Margin="12,0,0,0"
+                                                      VerticalAlignment="Center"
+                                                      IsShowIcon="False"
+                                                      SelectedItem="{Binding SelectedMultiDayFilter, Mode=TwoWay}"
+                                                      Options="{Binding MultiDayFilterOptions}" />
+
+                                    <select:TabSwitch Grid.Column="2"
+                                                      Classes="compactSwitch"
+                                                      Margin="8,0,0,0"
+                                                      VerticalAlignment="Center"
+                                                      IsShowIcon="False"
+                                                      IsVisible="{Binding CanUseDoubleColumn}"
+                                                      SelectedItem="{Binding SelectedMultiDayLayout, Mode=TwoWay}"
+                                                      Options="{Binding MultiDayLayoutOptions}" />
+
+                                    <input:InputBox Grid.Column="4"
+                                                    Width="220"
+                                                    Height="28"
+                                                    BoxPadding="6,0"
+                                                    Icon="Search"
+                                                    IconColor="{DynamicResource SubTextBrush}"
+                                                    Placeholder="{DynamicResource SearchUsagePlaceholder}"
+                                                    Text="{Binding MultiDaySearchText, Mode=TwoWay}" />
+                                </Grid>
+
+                                <Charts:ListChart Grid.Row="1"
+                                                  IsLoading="{Binding IsLoading}"
+                                                  IsSearch="False"
+                                                  IsCanScroll="True"
+                                                  Columns="{Binding EffectiveMultiDayColumns}"
+                                                  IconSize="{x:Static platform:PlatformConstants.SmallListIconSize}"
+                                                  BarBrush="{DynamicResource ThemeBrush}"
+                                                  Data="{Binding MultiDayFilteredData}"
                                                   IsShowBadge="True"
-                                                  IsSearch="True"
-                                                  MenuType="App"
-                                                  Data="{Binding WeekData}"
-                                                  ClickCommand="{Binding ToDetailCommand}" />
+                                                  BadgeClickCommand="{Binding CategoryClickCommand}"
+                                                  ClickCommand="{Binding ToDetailCommand}"
+                                                  MenuType="App" />
                             </Grid>
-                        </TabItem>
-                        <TabItem>
-                            <Grid ColumnDefinitions="*,420">
-                                <timeline:ClockRing HorizontalAlignment="Center"
-                                                    VerticalAlignment="Center"
-                                                    MaxWidth="420"
-                                                    MaxHeight="420"
-                                                    Thickness="42"
-                                                    Margin="0,0,14,0"
-                                                    IsLoading="{Binding IsLoading}"
-                                                    Segments="{Binding MonthClock.Segments}"
-                                                    TickMode="{Binding MonthClock.TickMode}"
-                                                    RangeStart="{Binding MonthClock.RangeStart}"
-                                                    RangeEnd="{Binding MonthClock.RangeEnd}"
-                                                    UseCategoryColor="{Binding UseCategoryColor}"
-                                                    CenterText="{Binding MonthClock.CenterText}"
-                                                    CenterCaption="{Binding MonthClock.CenterCaption}"
-                                                    EmptyText="{DynamicResource NoData}"
-                                                    TextBrush="{DynamicResource StandardTextBrush}"
-                                                    MutedTextBrush="{DynamicResource SubTextBrush}"
-                                                    TrackBrush="{DynamicResource MultiTrackRowBorderBrush}"
-                                                    ClickCommand="{Binding ToDetailCommand}" />
-                                <Charts:ListChart IsLoading="{Binding IsLoading}" Grid.Column="1"
-                                                  MaxWidth="720"
-                                                  HorizontalAlignment="Stretch"
-                                                  IsShowBadge="True"
-                                                  IsSearch="True"
-                                                  MenuType="App"
-                                                  Data="{Binding MonthData}"
-                                                  ClickCommand="{Binding ToDetailCommand}" />
-                            </Grid>
-                        </TabItem>
-                        <TabItem>
-                            <Grid ColumnDefinitions="*,420">
-                                <timeline:ClockRing HorizontalAlignment="Center"
-                                                    VerticalAlignment="Center"
-                                                    MaxWidth="420"
-                                                    MaxHeight="420"
-                                                    Thickness="42"
-                                                    Margin="0,0,14,0"
-                                                    IsLoading="{Binding IsLoading}"
-                                                    Segments="{Binding YearClock.Segments}"
-                                                    TickMode="{Binding YearClock.TickMode}"
-                                                    RangeStart="{Binding YearClock.RangeStart}"
-                                                    RangeEnd="{Binding YearClock.RangeEnd}"
-                                                    UseCategoryColor="{Binding UseCategoryColor}"
-                                                    CenterText="{Binding YearClock.CenterText}"
-                                                    CenterCaption="{Binding YearClock.CenterCaption}"
-                                                    EmptyText="{DynamicResource NoData}"
-                                                    TextBrush="{DynamicResource StandardTextBrush}"
-                                                    MutedTextBrush="{DynamicResource SubTextBrush}"
-                                                    TrackBrush="{DynamicResource MultiTrackRowBorderBrush}"
-                                                    ClickCommand="{Binding ToDetailCommand}" />
-                                <Charts:ListChart IsLoading="{Binding IsLoading}" Grid.Column="1"
-                                                  MaxWidth="720"
-                                                  HorizontalAlignment="Stretch"
-                                                  IsShowBadge="True"
-                                                  IsSearch="True"
-                                                  MenuType="App"
-                                                  Data="{Binding YearData}"
-                                                  ClickCommand="{Binding ToDetailCommand}" />
-                            </Grid>
-                        </TabItem>
-                    </TabControl>
+                        </Border>
+                    </Grid>
 
                     <!-- B：时段分布柱图 -->
                     <Border Grid.Row="3" Classes="insightCard" Height="176"

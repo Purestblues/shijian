@@ -658,4 +658,13 @@ Choose restore mode (an automatic local rollback point is saved before import):<
     <system:String x:Key="ChartPerMonthUnit">/mo</system:String>
     <system:String x:Key="ChartActiveHoursSummary">Active {0} slots · Avg {1}</system:String>
     <system:String x:Key="ChartComparedToFormat">vs {0}</system:String>
+
+    <!-- Overview Treemap & Detail full-width list -->
+    <system:String x:Key="TreemapAppShareTitle">App &amp; Site Time Share</system:String>
+    <system:String x:Key="TreemapCategoryShareTitle">Category Time Share</system:String>
+    <system:String x:Key="TreemapHint">Click to highlight · Double-click for details</system:String>
+    <system:String x:Key="TreemapOtherFormat">Other ({0})</system:String>
+    <system:String x:Key="TreemapSelectedFormat">Selected: {0}</system:String>
+    <system:String x:Key="LayoutSingleColumn">1-Col</system:String>
+    <system:String x:Key="LayoutDoubleColumn">2-Col</system:String>
 </ResourceDictionary>

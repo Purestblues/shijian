@@ -7,8 +7,10 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Documents;
 using Avalonia.Controls.Primitives;
+using Avalonia.Controls.Templates;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
 using ShiJian.Client.Controls.Base;
@@ -85,6 +87,14 @@ public class ListChart : TemplatedControl
     /// </summary>
     public static readonly StyledProperty<IBrush?> BarBrushProperty =
         AvaloniaProperty.Register<ListChart, IBrush?>(nameof(BarBrush));
+
+    /// <summary>列表列数（1 = 默认单列虚拟化列表；>= 2 = 多列等宽网格）</summary>
+    public static readonly StyledProperty<int> ColumnsProperty =
+        AvaloniaProperty.Register<ListChart, int>(nameof(Columns), 1);
+
+    /// <summary>设置后自动将对应条目滚入可视区</summary>
+    public static readonly StyledProperty<ChartsDataModel?> ScrollTargetProperty =
+        AvaloniaProperty.Register<ListChart, ChartsDataModel?>(nameof(ScrollTarget));
 
     private static readonly TimeSpan SearchDebounceDelay = TimeSpan.FromMilliseconds(150);
 
@@ -205,6 +215,18 @@ public class ListChart : TemplatedControl
         set => SetValue(BarBrushProperty, value);
     }
 
+    public int Columns
+    {
+        get => GetValue(ColumnsProperty);
+        set => SetValue(ColumnsProperty, value);
+    }
+
+    public ChartsDataModel? ScrollTarget
+    {
+        get => GetValue(ScrollTargetProperty);
+        set => SetValue(ScrollTargetProperty, value);
+    }
+
     protected override Type StyleKeyOverride => typeof(ListChart);
 
     /// <summary>列表项用方向键选中后，Enter / Space 等同于点击</summary>
@@ -242,6 +264,7 @@ public class ListChart : TemplatedControl
         }
 
         UpdateScrollability();
+        UpdateItemsPanel();
         RefreshDisplayData();
 
         _templateApplied = true;
@@ -256,6 +279,10 @@ public class ListChart : TemplatedControl
             RefreshDisplayData();
         else if (change.Property == IsCanScrollProperty)
             UpdateScrollability();
+        else if (change.Property == ColumnsProperty)
+            UpdateItemsPanel();
+        else if (change.Property == ScrollTargetProperty && change.NewValue is ChartsDataModel target)
+            ScrollIntoViewAsync(target);
     }
 
     protected override void OnLoaded(RoutedEventArgs e)
@@ -357,6 +384,35 @@ public class ListChart : TemplatedControl
             _listView.Classes.Add("noScroll");
         else
             _listView.Classes.Remove("noScroll");
+    }
+
+    private void UpdateItemsPanel()
+    {
+        if (_listView == null) return;
+
+        var cols = Math.Max(1, Columns);
+        if (cols <= 1)
+        {
+            _listView.ItemsPanel = new FuncTemplate<Panel?>(() => new VirtualizingStackPanel());
+        }
+        else
+        {
+            _listView.ItemsPanel = new FuncTemplate<Panel?>(() => new UniformGrid
+            {
+                Columns = cols,
+                VerticalAlignment = VerticalAlignment.Top
+            });
+        }
+    }
+
+    private void ScrollIntoViewAsync(ChartsDataModel target)
+    {
+        if (_listView == null) return;
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (_listView == null) return;
+            _listView.ScrollIntoView(target);
+        }, DispatcherPriority.Loaded);
     }
 
     #region Search

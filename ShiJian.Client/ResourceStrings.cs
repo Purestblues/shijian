@@ -355,6 +355,13 @@ public static class ResourceStrings
     public static string ChartPerMonthUnit => GetStringValue("ChartPerMonthUnit");
     public static string ChartActiveHoursSummary => GetStringValue("ChartActiveHoursSummary");
     public static string ChartComparedToFormat => GetStringValue("ChartComparedToFormat");
+    public static string TreemapAppShareTitle => GetStringValue("TreemapAppShareTitle");
+    public static string TreemapCategoryShareTitle => GetStringValue("TreemapCategoryShareTitle");
+    public static string TreemapHint => GetStringValue("TreemapHint");
+    public static string TreemapOtherFormat => GetStringValue("TreemapOtherFormat");
+    public static string TreemapSelectedFormat => GetStringValue("TreemapSelectedFormat");
+    public static string LayoutSingleColumn => GetStringValue("LayoutSingleColumn");
+    public static string LayoutDoubleColumn => GetStringValue("LayoutDoubleColumn");
 
     private static string GetStringValue(string key)
     {

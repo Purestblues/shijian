@@ -31,5 +31,6 @@ public partial class DataPage : TPage
 
         _viewModel.IsInsightVisible = Bounds.Width >= InsightMinWidth;
         _viewModel.IsDistributionVisible = Bounds.Height >= DistributionMinHeight;
+        _viewModel.CanUseDoubleColumn = Bounds.Width >= 960;
     }
 }

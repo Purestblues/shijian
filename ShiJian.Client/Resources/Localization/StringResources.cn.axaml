@@ -672,4 +672,13 @@
     <system:String x:Key="ChartPerMonthUnit">/月</system:String>
     <system:String x:Key="ChartActiveHoursSummary">活跃 {0} 个时段 · 均 {1}</system:String>
     <system:String x:Key="ChartComparedToFormat">较{0}对比</system:String>
+
+    <!-- 概览 Treemap 与详细页全宽列表 -->
+    <system:String x:Key="TreemapAppShareTitle">应用与网站时长占比</system:String>
+    <system:String x:Key="TreemapCategoryShareTitle">分类时长占比</system:String>
+    <system:String x:Key="TreemapHint">单击联动列表 · 双击查看详情</system:String>
+    <system:String x:Key="TreemapOtherFormat">其他 ({0} 项)</system:String>
+    <system:String x:Key="TreemapSelectedFormat">已选：{0}</system:String>
+    <system:String x:Key="LayoutSingleColumn">单列</system:String>
+    <system:String x:Key="LayoutDoubleColumn">双列</system:String>
 </ResourceDictionary>

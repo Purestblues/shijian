@@ -609,4 +609,144 @@ public partial class IndexPageModel : ModelBase
             OnPropertyChanged();
         }
     }
+
+    #region 概览矩形树图 + 统一榜单
+
+    private List<TreemapItem> _treemapItems = [];
+    private List<ChartsDataModel> _unifiedEntities = [];
+    private List<ChartsDataModel> _filteredUnifiedEntities = [];
+    private string _entitySearchText = string.Empty;
+    private string? _selectedTreemapKey;
+    private ChartsDataModel? _scrollTargetEntity;
+    private SelectItemModel? _selectedTreemapColorMode;
+    private string _treemapTitle = ResourceStrings.TreemapAppShareTitle;
+    private string _unifiedEntityCountText = "0";
+    private string _selectedTreemapChipText = string.Empty;
+
+    public List<SelectItemModel> TreemapColorModeOptions { get; } =
+    [
+        new() { Id = 0, Name = ResourceStrings.TimelineAppColor },
+        new() { Id = 1, Name = ResourceStrings.TimelineCategoryColor }
+    ];
+
+    [PageState(LookupFrom = nameof(TreemapColorModeOptions))]
+    public SelectItemModel? SelectedTreemapColorMode
+    {
+        get => _selectedTreemapColorMode;
+        set
+        {
+            if (ReferenceEquals(_selectedTreemapColorMode, value)) return;
+            _selectedTreemapColorMode = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(UseCategoryTreemap));
+            TreemapTitle = UseCategoryTreemap
+                ? ResourceStrings.TreemapCategoryShareTitle
+                : ResourceStrings.TreemapAppShareTitle;
+        }
+    }
+
+    public bool UseCategoryTreemap => _selectedTreemapColorMode?.Id == 1;
+
+    public string TreemapTitle
+    {
+        get => _treemapTitle;
+        set
+        {
+            if (_treemapTitle == value) return;
+            _treemapTitle = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public List<TreemapItem> TreemapItems
+    {
+        get => _treemapItems;
+        set
+        {
+            _treemapItems = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public List<ChartsDataModel> UnifiedEntities
+    {
+        get => _unifiedEntities;
+        set
+        {
+            _unifiedEntities = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public List<ChartsDataModel> FilteredUnifiedEntities
+    {
+        get => _filteredUnifiedEntities;
+        set
+        {
+            _filteredUnifiedEntities = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public string EntitySearchText
+    {
+        get => _entitySearchText;
+        set
+        {
+            if (_entitySearchText == value) return;
+            _entitySearchText = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public string? SelectedTreemapKey
+    {
+        get => _selectedTreemapKey;
+        set
+        {
+            if (_selectedTreemapKey == value) return;
+            _selectedTreemapKey = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(HasSelectedTreemapTile));
+            SelectedTreemapChipText = string.IsNullOrEmpty(value)
+                ? string.Empty
+                : _selectedTreemapChipText;
+        }
+    }
+
+    public bool HasSelectedTreemapTile => !string.IsNullOrEmpty(_selectedTreemapKey);
+
+    public string SelectedTreemapChipText
+    {
+        get => _selectedTreemapChipText;
+        set
+        {
+            if (_selectedTreemapChipText == value) return;
+            _selectedTreemapChipText = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public ChartsDataModel? ScrollTargetEntity
+    {
+        get => _scrollTargetEntity;
+        set
+        {
+            _scrollTargetEntity = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public string UnifiedEntityCountText
+    {
+        get => _unifiedEntityCountText;
+        set
+        {
+            if (_unifiedEntityCountText == value) return;
+            _unifiedEntityCountText = value;
+            OnPropertyChanged();
+        }
+    }
+
+    #endregion
 }

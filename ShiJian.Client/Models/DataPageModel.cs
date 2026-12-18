@@ -200,8 +200,12 @@ public partial class DataPageModel : ModelBase
         {
             _tabbarSelectedIndex = value;
             OnPropertyChanged();
+            OnPropertyChanged(nameof(IsDayPeriod));
         }
     }
+
+    /// <summary>是否为单日视图（只有单日才显示 24 小时表盘和「应用 | 分类」切换）</summary>
+    public bool IsDayPeriod => _tabbarSelectedIndex == 0;
 
     /// <summary>
     /// 头部筛选栏是否展开
@@ -353,4 +357,101 @@ public partial class DataPageModel : ModelBase
             OnPropertyChanged();
         }
     }
+
+    #region 周/月/年全宽列表
+
+    private List<ChartsDataModel> _multiDayFilteredData = [];
+    private string _multiDaySearchText = string.Empty;
+    private string _multiDayCountSummary = "0";
+    private SelectItemModel? _selectedMultiDayFilter;
+    private SelectItemModel? _selectedMultiDayLayout;
+    private bool _canUseDoubleColumn = true;
+
+    public List<SelectItemModel> MultiDayFilterOptions { get; } =
+    [
+        new() { Id = 0, Name = ResourceStrings.ChartFilterAll },
+        new() { Id = 1, Name = ResourceStrings.ChartFilterApps },
+        new() { Id = 2, Name = ResourceStrings.ChartFilterSites }
+    ];
+
+    public List<SelectItemModel> MultiDayLayoutOptions { get; } =
+    [
+        new() { Id = 0, Name = ResourceStrings.LayoutSingleColumn },
+        new() { Id = 1, Name = ResourceStrings.LayoutDoubleColumn }
+    ];
+
+    [PageState(LookupFrom = nameof(MultiDayFilterOptions))]
+    public SelectItemModel? SelectedMultiDayFilter
+    {
+        get => _selectedMultiDayFilter;
+        set
+        {
+            if (ReferenceEquals(_selectedMultiDayFilter, value)) return;
+            _selectedMultiDayFilter = value;
+            OnPropertyChanged();
+        }
+    }
+
+    [PageState(LookupFrom = nameof(MultiDayLayoutOptions))]
+    public SelectItemModel? SelectedMultiDayLayout
+    {
+        get => _selectedMultiDayLayout;
+        set
+        {
+            if (ReferenceEquals(_selectedMultiDayLayout, value)) return;
+            _selectedMultiDayLayout = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(EffectiveMultiDayColumns));
+        }
+    }
+
+    public bool CanUseDoubleColumn
+    {
+        get => _canUseDoubleColumn;
+        set
+        {
+            if (_canUseDoubleColumn == value) return;
+            _canUseDoubleColumn = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(EffectiveMultiDayColumns));
+        }
+    }
+
+    /// <summary>默认单列（Id=0）；切换到双列（Id=1）且宽度充足时返回 2</summary>
+    public int EffectiveMultiDayColumns =>
+        _selectedMultiDayLayout?.Id == 1 && _canUseDoubleColumn ? 2 : 1;
+
+    public List<ChartsDataModel> MultiDayFilteredData
+    {
+        get => _multiDayFilteredData;
+        set
+        {
+            _multiDayFilteredData = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public string MultiDaySearchText
+    {
+        get => _multiDaySearchText;
+        set
+        {
+            if (_multiDaySearchText == value) return;
+            _multiDaySearchText = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public string MultiDayCountSummary
+    {
+        get => _multiDayCountSummary;
+        set
+        {
+            if (_multiDayCountSummary == value) return;
+            _multiDayCountSummary = value;
+            OnPropertyChanged();
+        }
+    }
+
+    #endregion
 }
