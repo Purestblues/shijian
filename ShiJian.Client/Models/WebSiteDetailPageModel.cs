@@ -246,4 +246,14 @@ public class WebSiteDetailPageModel : ModelBase
     public string LifetimeLongestDayDateText { get => _lifetimeLongestDayDateText; set { _lifetimeLongestDayDateText = value; OnPropertyChanged(); } }
     public string LifetimeFirstDateText { get => _lifetimeFirstDateText; set { _lifetimeFirstDateText = value; OnPropertyChanged(); } }
     public string LifetimeLastActiveText { get => _lifetimeLastActiveText; set { _lifetimeLastActiveText = value; OnPropertyChanged(); } }
+
+    private string _entityAccentColor = "#527CE6";
+    private string _selectedEntityColor = "#527CE6";
+    private bool _isCustomEntityColor;
+    private string _entityColorSourceText = string.Empty;
+
+    public string EntityAccentColor { get => _entityAccentColor; set { _entityAccentColor = value; OnPropertyChanged(); } }
+    public string SelectedEntityColor { get => _selectedEntityColor; set { _selectedEntityColor = value; OnPropertyChanged(); } }
+    public bool IsCustomEntityColor { get => _isCustomEntityColor; set { _isCustomEntityColor = value; OnPropertyChanged(); } }
+    public string EntityColorSourceText { get => _entityColorSourceText; set { _entityColorSourceText = value; OnPropertyChanged(); } }
 }

@@ -1,6 +1,7 @@
 <ResourceDictionary xmlns="https://github.com/avaloniaui"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:base="using:ShiJian.Client.Controls.Base"
+                    xmlns:conv="using:ShiJian.Client.Controls.Converters"
                     xmlns:controls="using:ShiJian.Client.Controls.Select"
                     xmlns:behaviors="using:ShiJian.Client.Behaviors">
 
@@ -47,6 +48,9 @@
                                 <base:Img x:Name="Img"
                                           URL="{Binding RelativeSource={RelativeSource AncestorType={x:Type controls:Select}}, 
 										  Path=SelectedItem.Img}"
+                                          Foreground="{Binding RelativeSource={RelativeSource AncestorType={x:Type controls:Select}},
+                                          Path=SelectedItem.IconColor, Converter={x:Static conv:OptionalHexToBrushConverter.Instance}}"
+                                          MinWidth="0" MinHeight="0"
                                           DecodeWidth="16"
                                           Width="16" Height="16"
                                           VerticalAlignment="Center" />

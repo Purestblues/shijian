@@ -25,7 +25,10 @@
 
                     <Grid>
                         <controls:Img HorizontalAlignment="Center"
-                                      VerticalAlignment="Center" URL="{TemplateBinding URL}" Width="30" Height="30" DecodeWidth="30" />
+                                      VerticalAlignment="Center"
+                                      URL="{TemplateBinding URL}"
+                                      Foreground="{Binding EffectiveIconBrush, RelativeSource={RelativeSource TemplatedParent}}"
+                                      Width="30" Height="30" DecodeWidth="30" />
 
                         <Popup
                             x:Name="Popup"
@@ -121,12 +124,13 @@
                                                     <Style Selector="^:selected">
                                                         <Style Selector="^ /template/ Border#Border">
                                                             <Setter Property="Background"
+                                                                    Value="{DynamicResource ThemeTintBrush}" />
+                                                            <Setter Property="BorderBrush"
                                                                     Value="{DynamicResource ThemeBrush}" />
                                                         </Style>
 
                                                         <Style Selector="^ /template/ Border ContentPresenter">
                                                             <Setter Property="Background" Value="Transparent" />
-                                                            <Setter Property="TextElement.Foreground" Value="White" />
                                                             <Setter Property="RenderTransform" Value="scale(1)" />
                                                         </Style>
                                                     </Style>
@@ -143,7 +147,8 @@
                                                 <DataTemplate>
                                                     <WrapPanel Orientation="Horizontal">
                                                         <Border>
-                                                            <controls:Img URL="{Binding}" Width="25" Height="25" NoCache="True" />
+                                                            <controls:Img URL="{Binding}" Width="25" Height="25" NoCache="True"
+                                                                          Foreground="{Binding EffectiveIconBrush, RelativeSource={RelativeSource AncestorType={x:Type controls:IconSelect}}}" />
                                                         </Border>
                                                     </WrapPanel>
                                                 </DataTemplate>

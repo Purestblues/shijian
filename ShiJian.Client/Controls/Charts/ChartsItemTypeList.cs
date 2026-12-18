@@ -76,7 +76,13 @@ public class ChartsItemTypeList : TemplatedControl
     public static readonly StyledProperty<IBrush?> BarBrushProperty =
         AvaloniaProperty.Register<ChartsItemTypeList, IBrush?>(nameof(BarBrush));
 
+    public static readonly DirectProperty<ChartsItemTypeList, IBrush?> EffectiveBarBrushProperty =
+        AvaloniaProperty.RegisterDirect<ChartsItemTypeList, IBrush?>(
+            nameof(EffectiveBarBrush),
+            o => o.EffectiveBarBrush);
+
     private ChartsDataModel _data;
+    private IBrush? _effectiveBarBrush;
 
     private double _iconSize;
 
@@ -139,6 +145,12 @@ public class ChartsItemTypeList : TemplatedControl
         set => SetValue(BarBrushProperty, value);
     }
 
+    public IBrush? EffectiveBarBrush
+    {
+        get => _effectiveBarBrush;
+        private set => SetAndRaise(EffectiveBarBrushProperty, ref _effectiveBarBrush, value);
+    }
+
     protected override Type StyleKeyOverride => typeof(ChartsItemTypeList);
 
 
@@ -163,6 +175,10 @@ public class ChartsItemTypeList : TemplatedControl
         else if (change.Property == MaxValueProperty)
         {
             Render();
+        }
+        else if (change.Property == BarBrushProperty)
+        {
+            UpdateEffectiveBarBrush();
         }
     }
 
@@ -243,7 +259,19 @@ public class ChartsItemTypeList : TemplatedControl
             ShareTextObj.IsVisible = hasShare;
         }
         UpdateSelectionState();
+        UpdateEffectiveBarBrush();
         UpdateValueRatio();
+    }
+
+    private void UpdateEffectiveBarBrush()
+    {
+        if (!string.IsNullOrWhiteSpace(Data?.BarColor) && Color.TryParse(Data.BarColor, out var parsed))
+        {
+            EffectiveBarBrush = new SolidColorBrush(parsed);
+            return;
+        }
+
+        EffectiveBarBrush = BarBrush;
     }
 
     private void OnBadgePointerPressed(object? sender, PointerPressedEventArgs e)

@@ -1,27 +1,84 @@
 using System;
 using System.Collections.Generic;
 using Avalonia;
-using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.Styling;
+using ShiJian.Client.Librarys.Image;
+using ShiJian.Client.Servicers.Interfaces;
 
 namespace ShiJian.Client.Librarys;
 
+public enum EntityColorSource
+{
+    ManualOverride,
+    IconExtracted,
+    StableFallback
+}
+
+public readonly record struct ResolvedEntityColor(string Hex, string RawHex, EntityColorSource Source);
+
 /// <summary>
-/// 实体视觉色彩统一入口。
+/// 实体视觉色彩统一入口（分类色 + App 色双轨色彩体系）。
 ///
-/// 当前阶段：统一由分类色解析高对比度视觉色（供应用卡片折线图、详情页生涯卡等使用），
-/// 未分类或缺失时回退到主题强调色。
-///
-/// 阶段 2 扩展约定（分类色 + App 色双轨色彩体系）：
-/// 1. Category：图标与标签主色按分类主题色着色，不再在图标旁重复画颜色方块。
-/// 2. App / Site：支持单独的主题色/从图标提取主色，折线图与明细强调优先读取
-///    EntityColorResolver.ResolveSeriesColor(categoryColor, entityKey, isDark) 的输出。
+/// 1. 分类色（Category Accent）：<see cref="ResolveCategoryAccent"/> 按分类主色 + 主题背景自动校准对比度。
+/// 2. App/站点色（Entity Color）：<see cref="ResolveEntityColor"/> 与 <see cref="ResolveEntityColorDetailed"/>
+///    按「手动自定义覆盖 → 图标主色提取 → 确定性 FNV-1a 色板兜底」三级优先级解析，
+///    再经 WCAG ≥ 3:1 对比度校准输出到折线图、时钟环、树图、榜单进度条与详情高亮。
 /// </summary>
 public static class EntityColorResolver
 {
     private const string FallbackLightAccent = "#5E81AC";
     private const string FallbackDarkAccent = "#88C0D0";
+
+    private static readonly Color LightBackgroundFallback = Color.Parse("#ECEFF4");
+    private static readonly Color DarkBackgroundFallback = Color.Parse("#181A20");
+
+    /// <summary>Nord / Everforest 协调色板（用于无图标或单色黑白图标时的确定性兜底）</summary>
+    private static readonly string[] EntityFallbackPalette =
+    [
+        "#527CE6",
+        "#5E81AC",
+        "#4D968E",
+        "#689D6A",
+        "#8DA101",
+        "#C8834B",
+        "#D08770",
+        "#BF616A",
+        "#B85D82",
+        "#9D7298",
+        "#7E6BC4",
+        "#4A8FE7",
+        "#3B9B96",
+        "#529A74",
+        "#78A55A",
+        "#B89B4D",
+        "#D99B52",
+        "#C97A63",
+        "#C46D7A",
+        "#6F7BB5"
+    ];
+
+    private static IEntityColorStore? _overrideStore;
+    private static readonly object StoreLock = new();
+
+    /// <summary>当用户修改/重置某实体的自定义颜色时触发（参数：entityKey, rawHexOrNull）</summary>
+    public static event Action<string, string?>? EntityColorChanged;
+
+    public static void ConfigureOverrideStore(IEntityColorStore? store)
+    {
+        lock (StoreLock)
+        {
+            if (_overrideStore != null)
+                _overrideStore.ColorChanged -= OnStoreColorChanged;
+
+            _overrideStore = store;
+            if (_overrideStore != null)
+                _overrideStore.ColorChanged += OnStoreColorChanged;
+        }
+    }
+
+    private static void OnStoreColorChanged(string key, string? hex) =>
+        EntityColorChanged?.Invoke(key, hex);
 
     /// <summary>
     /// 解析分类主色（自动适配浅色/暗色主题背景对比度）。
@@ -33,12 +90,51 @@ public static class EntityColorResolver
             return isDark ? FallbackDarkAccent : FallbackLightAccent;
         }
 
-        return ChartColorHelper.Resolve(categoryColor, isSystem: false);
+        return ResolveCalibrated(categoryColor, isDark);
     }
 
     /// <summary>
-    /// 解析实体级图表/折线颜色（如应用页过去 7 天折线图）。
-    /// 现阶段按分类色走统一语义接口；阶段 2 引入独立 App 色板后只改此方法即可全局生效。
+    /// 解析实体的双轨代表色（带来源信息，供详情页高亮与颜色状态标签使用）。
+    /// </summary>
+    public static ResolvedEntityColor ResolveEntityColorDetailed(
+        string? entityKey,
+        string? entityName,
+        string? iconFile,
+        bool isDark,
+        IReadOnlyDictionary<string, string>? explicitOverrides = null)
+    {
+        var rawOverride = ResolveOverrideRaw(entityKey, explicitOverrides);
+        if (!string.IsNullOrWhiteSpace(rawOverride))
+        {
+            var calibrated = ResolveCalibrated(rawOverride, isDark);
+            return new ResolvedEntityColor(calibrated, NormalizeRawHex(rawOverride), EntityColorSource.ManualOverride);
+        }
+
+        if (Imager.TryGetDominantColor(iconFile, out var extracted) && !string.IsNullOrWhiteSpace(extracted))
+        {
+            var calibrated = ResolveCalibrated(extracted, isDark);
+            return new ResolvedEntityColor(calibrated, NormalizeRawHex(extracted), EntityColorSource.IconExtracted);
+        }
+
+        var seed = !string.IsNullOrWhiteSpace(entityKey) ? entityKey! : (entityName ?? string.Empty);
+        var fallbackRaw = GetDeterministicFallbackHex(seed);
+        var calibratedFallback = ResolveCalibrated(fallbackRaw, isDark);
+        return new ResolvedEntityColor(calibratedFallback, fallbackRaw, EntityColorSource.StableFallback);
+    }
+
+    /// <summary>
+    /// 解析实体的代表色 Hex（用于折线图、时钟环、树图、榜单进度条）。
+    /// </summary>
+    public static string ResolveEntityColor(
+        string? entityKey,
+        string? entityName,
+        string? iconFile,
+        bool isDark,
+        IReadOnlyDictionary<string, string>? explicitOverrides = null) =>
+        ResolveEntityColorDetailed(entityKey, entityName, iconFile, isDark, explicitOverrides).Hex;
+
+    /// <summary>
+    /// 兼容调用入口：在未指定图标信息时优先读取手动覆盖，否则按实体代表色或分类色回退。
     /// </summary>
     public static string ResolveSeriesColor(
         string? categoryColor,
@@ -47,15 +143,66 @@ public static class EntityColorResolver
         bool isUncategorized = false,
         IReadOnlyDictionary<string, string>? appColorOverrides = null)
     {
-        if (!string.IsNullOrWhiteSpace(entityKey)
-            && appColorOverrides != null
-            && appColorOverrides.TryGetValue(entityKey, out var customHex)
-            && !string.IsNullOrWhiteSpace(customHex))
+        var rawOverride = ResolveOverrideRaw(entityKey, appColorOverrides);
+        if (!string.IsNullOrWhiteSpace(rawOverride))
         {
-            return ChartColorHelper.Resolve(customHex, isSystem: false);
+            return ResolveCalibrated(rawOverride, isDark);
         }
 
         return ResolveCategoryAccent(categoryColor, isDark, isUncategorized);
+    }
+
+    internal static string GetDeterministicFallbackHex(string? seed)
+    {
+        if (string.IsNullOrWhiteSpace(seed))
+            return EntityFallbackPalette[0];
+
+        unchecked
+        {
+            var hash = 2166136261u;
+            foreach (var ch in seed.Trim())
+            {
+                hash ^= char.ToUpperInvariant(ch);
+                hash *= 16777619u;
+            }
+            var idx = (int)(hash % (uint)EntityFallbackPalette.Length);
+            return EntityFallbackPalette[idx];
+        }
+    }
+
+    private static string? ResolveOverrideRaw(string? entityKey, IReadOnlyDictionary<string, string>? explicitOverrides)
+    {
+        if (string.IsNullOrWhiteSpace(entityKey)) return null;
+        var key = entityKey.Trim();
+
+        if (explicitOverrides != null
+            && explicitOverrides.TryGetValue(key, out var customHex)
+            && !string.IsNullOrWhiteSpace(customHex)
+            && Color.TryParse(customHex, out _))
+        {
+            return customHex;
+        }
+
+        IEntityColorStore? store;
+        lock (StoreLock) store = _overrideStore;
+        var stored = store?.GetOverride(key);
+        return !string.IsNullOrWhiteSpace(stored) && Color.TryParse(stored, out _) ? stored : null;
+    }
+
+    private static string ResolveCalibrated(string rawHex, bool isDark)
+    {
+        if (Application.Current != null)
+            return ChartColorHelper.Resolve(rawHex, isSystem: false);
+
+        var bg = isDark ? DarkBackgroundFallback : LightBackgroundFallback;
+        return ChartColorHelper.ResolveFor(rawHex, isSystem: false, bg);
+    }
+
+    private static string NormalizeRawHex(string raw)
+    {
+        if (Color.TryParse(raw, out var c))
+            return $"#{c.R:X2}{c.G:X2}{c.B:X2}";
+        return raw;
     }
 
     public static bool IsDarkTheme() =>

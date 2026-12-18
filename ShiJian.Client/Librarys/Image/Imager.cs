@@ -3,6 +3,7 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
@@ -29,7 +30,11 @@ public class Imager
 
     private static readonly SimpleLruCache Cache = new(capacity: 256);
     private static readonly ConcurrentDictionary<string, IconTone> ToneCache = new();
+    private static readonly ConcurrentDictionary<string, string?> DominantColorCache = new();
     private static readonly SemaphoreSlim DecodeSemaphore = new(4, 4);
+
+    /// <summary>当异步加载或预热新提取出图标主色时触发（参数：规范化路径、Hex 颜色）</summary>
+    public static event Action<string, string>? IconColorExtracted;
 
     public static bool TryGetFromCache(string filePath, out Bitmap? bitmap, int decodeWidth = 0, int decodeHeight = 0)
     {
@@ -114,8 +119,7 @@ public class Imager
             }
 
             cancellationToken.ThrowIfCancellationRequested();
-            if (!ToneCache.ContainsKey(failureKey))
-                ToneCache.TryAdd(failureKey, ClassifyIconTone(bitmap));
+            RecordBitmapAnalysis(failureKey, bitmap);
 
             if (noCache)
             {
@@ -149,7 +153,111 @@ public class Imager
             : IconTone.Neutral;
     }
 
-    internal static IconTone ClassifyIconTone(Bitmap bitmap)
+    public static bool TryGetDominantColor(string? filePath, out string? hex)
+    {
+        hex = null;
+        if (string.IsNullOrWhiteSpace(filePath)) return false;
+        if (CategoryIconCatalog.IsSvgIcon(filePath)) return false;
+
+        return DominantColorCache.TryGetValue(NormalizeFailureKey(filePath), out hex);
+    }
+
+    internal static void SetDominantColorForTest(string filePath, string? hex)
+    {
+        if (string.IsNullOrWhiteSpace(filePath)) return;
+        DominantColorCache[NormalizeFailureKey(filePath)] = hex;
+    }
+
+    internal static void ClearDominantColorCache() => DominantColorCache.Clear();
+
+    /// <summary>
+    /// 在视图构建阶段按小尺寸（32px）异步预热图标主色提取，避免图表/折线首屏先落入色板再闪烁。
+    /// 仅解析并缓存主色与明暗基调，不占用大图 UI LRU 缓存。
+    /// </summary>
+    public static async Task EnsureDominantColorsAsync(IEnumerable<string?> filePaths, CancellationToken cancellationToken = default)
+    {
+        if (filePaths == null) return;
+
+        var pending = new List<(string RawPath, string Key)>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var raw in filePaths)
+        {
+            if (string.IsNullOrWhiteSpace(raw)) continue;
+            if (string.Equals(raw.Trim(), DefaultAssetPath, StringComparison.OrdinalIgnoreCase)) continue;
+            if (CategoryIconCatalog.IsSvgIcon(raw)) continue;
+
+            var key = NormalizeFailureKey(raw);
+            if (!seen.Add(key)) continue;
+            if (DominantColorCache.ContainsKey(key)) continue;
+            if (Cache.IsFailed(key))
+            {
+                DominantColorCache.TryAdd(key, null);
+                continue;
+            }
+
+            pending.Add((raw, key));
+        }
+
+        if (pending.Count == 0) return;
+
+        await Task.WhenAll(pending.Select(item => PrewarmSingleIconAsync(item.RawPath, item.Key, cancellationToken)));
+    }
+
+    private static async Task PrewarmSingleIconAsync(string rawPath, string failureKey, CancellationToken cancellationToken)
+    {
+        if (DominantColorCache.ContainsKey(failureKey)) return;
+
+        try
+        {
+            var bytes = await Task.Run(() => TryReadFileBytes(rawPath), cancellationToken);
+            if (bytes == null || bytes.Length == 0 || !IsSupportedImageHeader(bytes))
+            {
+                DominantColorCache.TryAdd(failureKey, null);
+                return;
+            }
+
+            await DecodeSemaphore.WaitAsync(cancellationToken);
+            try
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                using var bitmap = await Task.Run(() => BytesToBitmap(bytes, 32, 0, cancellationToken), cancellationToken);
+                RecordBitmapAnalysis(failureKey, bitmap);
+            }
+            finally
+            {
+                DecodeSemaphore.Release();
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch
+        {
+            DominantColorCache.TryAdd(failureKey, null);
+        }
+    }
+
+    private static void RecordBitmapAnalysis(string failureKey, Bitmap bitmap)
+    {
+        var needTone = !ToneCache.ContainsKey(failureKey);
+        var needDominant = !DominantColorCache.ContainsKey(failureKey)
+            && !string.Equals(failureKey, DefaultAssetPath, StringComparison.OrdinalIgnoreCase);
+
+        if (!needTone && !needDominant) return;
+
+        var (tone, dominantHex) = AnalyzeBitmap(bitmap);
+        if (needTone)
+            ToneCache.TryAdd(failureKey, tone);
+
+        if (needDominant && DominantColorCache.TryAdd(failureKey, dominantHex) && !string.IsNullOrWhiteSpace(dominantHex))
+            IconColorExtracted?.Invoke(failureKey, dominantHex);
+    }
+
+    internal static IconTone ClassifyIconTone(Bitmap bitmap) => AnalyzeBitmap(bitmap).Tone;
+
+    internal static (IconTone Tone, string? DominantHex) AnalyzeBitmap(Bitmap bitmap)
     {
         try
         {
@@ -158,40 +266,38 @@ public class Imager
                 using var fb = wb.Lock();
                 var fbFormat = fb.Format;
                 if (fbFormat != PixelFormat.Bgra8888 && fbFormat != PixelFormat.Rgba8888)
-                    return IconTone.Neutral;
+                    return (IconTone.Neutral, null);
 
                 var fbW = fb.Size.Width;
                 var fbH = fb.Size.Height;
                 var fbStride = fb.RowBytes;
-                if (fbW <= 0 || fbH <= 0 || fbStride <= 0) return IconTone.Neutral;
+                if (fbW <= 0 || fbH <= 0 || fbStride <= 0) return (IconTone.Neutral, null);
 
                 var fbBytes = fbStride * fbH;
                 if (fbBytes <= 0 || fbBytes > 1024 * 1024)
-                    return IconTone.Neutral;
+                    return (IconTone.Neutral, null);
 
                 var fbBuffer = new byte[fbBytes];
                 Marshal.Copy(fb.Address, fbBuffer, 0, fbBytes);
-                return ClassifyPixelBuffer(
-                    fbBuffer,
-                    fbW,
-                    fbH,
-                    fbStride,
-                    fbFormat == PixelFormat.Bgra8888,
-                    wb.AlphaFormat == AlphaFormat.Premul);
+                var isBgra = fbFormat == PixelFormat.Bgra8888;
+                var premul = wb.AlphaFormat == AlphaFormat.Premul;
+                return (
+                    ClassifyPixelBuffer(fbBuffer, fbW, fbH, fbStride, isBgra, premul),
+                    IconColorExtractor.ExtractDominantHex(fbBuffer, fbW, fbH, fbStride, isBgra, premul));
             }
 
             var format = bitmap.Format;
             if (format != PixelFormat.Bgra8888 && format != PixelFormat.Rgba8888)
-                return IconTone.Neutral;
+                return (IconTone.Neutral, null);
 
             var w = bitmap.PixelSize.Width;
             var h = bitmap.PixelSize.Height;
-            if (w <= 0 || h <= 0) return IconTone.Neutral;
+            if (w <= 0 || h <= 0) return (IconTone.Neutral, null);
 
             var stride = w * 4;
             var totalBytes = stride * h;
             if (totalBytes <= 0 || totalBytes > 1024 * 1024)
-                return IconTone.Neutral;
+                return (IconTone.Neutral, null);
 
             var buffer = new byte[totalBytes];
             var ptr = Marshal.AllocHGlobal(totalBytes);
@@ -205,17 +311,15 @@ public class Imager
                 Marshal.FreeHGlobal(ptr);
             }
 
-            return ClassifyPixelBuffer(
-                buffer,
-                w,
-                h,
-                stride,
-                format == PixelFormat.Bgra8888,
-                bitmap.AlphaFormat == AlphaFormat.Premul);
+            var bgra = format == PixelFormat.Bgra8888;
+            var isPremul = bitmap.AlphaFormat == AlphaFormat.Premul;
+            return (
+                ClassifyPixelBuffer(buffer, w, h, stride, bgra, isPremul),
+                IconColorExtractor.ExtractDominantHex(buffer, w, h, stride, bgra, isPremul));
         }
         catch
         {
-            return IconTone.Neutral;
+            return (IconTone.Neutral, null);
         }
     }
 

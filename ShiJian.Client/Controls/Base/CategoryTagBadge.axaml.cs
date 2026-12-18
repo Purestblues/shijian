@@ -1,12 +1,17 @@
+using System;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
+using Avalonia.Threading;
+using ShiJian.Client.Librarys;
+using ShiJian.Client.Librarys.Image;
 
 namespace ShiJian.Client.Controls.Base;
 
 /// <summary>
 /// 轻量分类标签展示组件（只展示归属，不带下拉框）。
-/// 阶段 2 将支持 <see cref="UseTintedIcon"/>：图标直接吃分类主题色，届时可隐藏颜色块。
+/// 内置 SVG 图标直接吃校准后的分类主题色并隐藏冗余色块；
+/// 自定义图片保留原色并旁挂极小色点；无图标回退圆点。
 /// </summary>
 public partial class CategoryTagBadge : UserControl
 {
@@ -20,7 +25,7 @@ public partial class CategoryTagBadge : UserControl
         AvaloniaProperty.Register<CategoryTagBadge, string?>(nameof(IconFile));
 
     public static readonly StyledProperty<bool> UseTintedIconProperty =
-        AvaloniaProperty.Register<CategoryTagBadge, bool>(nameof(UseTintedIcon), false);
+        AvaloniaProperty.Register<CategoryTagBadge, bool>(nameof(UseTintedIcon), true);
 
     public CategoryTagBadge()
     {
@@ -46,11 +51,32 @@ public partial class CategoryTagBadge : UserControl
         set => SetValue(IconFileProperty, value);
     }
 
-    /// <summary>预留给阶段 2「图标直接吃分类主题色，不再额外画颜色方块」的开关</summary>
+    /// <summary>内置 SVG 图标是否直接吃分类主题色并隐藏冗余色块</summary>
     public bool UseTintedIcon
     {
         get => GetValue(UseTintedIconProperty);
         set => SetValue(UseTintedIconProperty, value);
+    }
+
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        ChartColorHelper.ThemeChanged += OnThemeChanged;
+        SyncVisuals();
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnDetachedFromVisualTree(e);
+        ChartColorHelper.ThemeChanged -= OnThemeChanged;
+    }
+
+    private void OnThemeChanged()
+    {
+        if (Dispatcher.UIThread.CheckAccess())
+            SyncVisuals();
+        else
+            Dispatcher.UIThread.Post(SyncVisuals);
     }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
@@ -71,21 +97,38 @@ public partial class CategoryTagBadge : UserControl
 
         CategoryLabel.Text = Label ?? string.Empty;
 
-        Color parsed;
-        if (!Color.TryParse(ColorHex, out parsed))
-        {
-            parsed = Color.Parse("#8A8A8A");
-        }
-        ColorSwatch.Background = new SolidColorBrush(parsed);
-
+        var brush = CategoryIndicator.ResolveCategoryBrush(ColorHex);
         var hasIcon = !string.IsNullOrWhiteSpace(IconFile);
-        CategoryIcon.IsVisible = hasIcon;
+        var isSvg = hasIcon && CategoryIconCatalog.IsSvgIcon(IconFile);
+
+        if (UseTintedIcon && isSvg)
+        {
+            ColorSwatch.IsVisible = false;
+            CategoryIcon.IsVisible = true;
+            CategoryIcon.URL = IconFile!;
+            CategoryIcon.Foreground = brush;
+            return;
+        }
+
         if (hasIcon)
         {
+            ColorSwatch.IsVisible = true;
+            ColorSwatch.Width = 6;
+            ColorSwatch.Height = 6;
+            ColorSwatch.CornerRadius = new CornerRadius(3);
+            ColorSwatch.Background = brush;
+
+            CategoryIcon.IsVisible = true;
             CategoryIcon.URL = IconFile!;
+            CategoryIcon.ClearValue(ForegroundProperty);
+            return;
         }
 
-        // 现行形态保留色块+可选图标；阶段 2 开启 UseTintedIcon 后隐藏冗余色块
-        ColorSwatch.IsVisible = !UseTintedIcon || !hasIcon;
+        CategoryIcon.IsVisible = false;
+        ColorSwatch.IsVisible = true;
+        ColorSwatch.Width = 7;
+        ColorSwatch.Height = 7;
+        ColorSwatch.CornerRadius = new CornerRadius(3.5);
+        ColorSwatch.Background = brush;
     }
 }

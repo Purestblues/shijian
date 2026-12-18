@@ -710,4 +710,12 @@
     <system:String x:Key="ChartActiveSpanMultiSubFormat">首次 {0} · 末次 {1}</system:String>
     <system:String x:Key="ChartActiveDaysValueFormat">活跃 {0} 天</system:String>
     <system:String x:Key="AppsWeightedFormulaHint">默认排序：今日×0.6 + 昨日×0.25 + 前天×0.15</system:String>
+
+    <!-- 双轨色彩：App 主题色控制 -->
+    <system:String x:Key="EntityThemeColor">应用色</system:String>
+    <system:String x:Key="EntityColorAutoIcon">自动取色自图标</system:String>
+    <system:String x:Key="EntityColorAutoFallback">自动默认色板</system:String>
+    <system:String x:Key="EntityColorCustom">已自定义</system:String>
+    <system:String x:Key="EntityColorResetAuto">恢复自动</system:String>
+    <system:String x:Key="EntityColorTip">自定义该应用或网站在 7 天折线图、时钟环、树图与榜单中的代表色</system:String>
 </ResourceDictionary>

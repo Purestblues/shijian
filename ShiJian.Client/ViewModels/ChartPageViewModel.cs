@@ -13,6 +13,7 @@ using ShiJian.Client.Events;
 using ShiJian.Client.Foundation;
 using ShiJian.Client.Foundation.Rx;
 using ShiJian.Client.Librarys;
+using ShiJian.Client.Librarys.Image;
 using ShiJian.Client.Logging;
 using ShiJian.Client.Models;
 using ShiJian.Client.Models.Navigation;
@@ -83,6 +84,7 @@ public partial class ChartPageViewModel : ChartPageModel
         Initialize();
 
         ChartColorHelper.ThemeChanged += OnThemeChanged;
+        EntityColorResolver.EntityColorChanged += OnEntityColorChanged;
 
         RefreshOnChange(
             _appEventService.AppChanged,
@@ -443,6 +445,11 @@ public partial class ChartPageViewModel : ChartPageModel
         _activeStart = start;
         _activeEnd = end;
 
+        var prewarmIcons = (entityList?.Rows.Select(r => r.Icon) ?? [])
+            .Concat(entityHours?.Rows.Select(r => r.Icon) ?? []);
+        await Imager.EnsureDominantColorsAsync(prewarmIcons, cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
+
         var culture = SystemLanguage.CurrentCultureInfo;
         var compareLabel = TabbarSelectedIndex switch
         {
@@ -680,9 +687,17 @@ public partial class ChartPageViewModel : ChartPageModel
             _cachedPrevEntityList,
             filterId,
             take: 8,
-            ResourceStrings.ChartNewLabel);
+            ResourceStrings.ChartNewLabel,
+            EntityColorResolver.IsDarkTheme());
         RankingRows = rows;
         HasRankingRows = rows.Count > 0;
+    }
+
+    private void OnEntityColorChanged(string _, string? __)
+    {
+        RebuildRankingFromCache();
+        if (HasSelectedColumn)
+            DayHoursData = SliceBucketEntities(_cachedEntityHours, ColumnSelectedIndex, EntityColorResolver.IsDarkTheme());
     }
 
     private void ApplyDiffData(EntitySummaryModel? prevSummary, EntityListModel? prevEntityList, string compareLabel)
@@ -724,7 +739,7 @@ public partial class ChartPageViewModel : ChartPageModel
         }
 
         DayHoursSelectedTime = FormatSelectedColumnTime(ColumnSelectedIndex);
-        DayHoursData = SliceBucketEntities(_cachedEntityHours, ColumnSelectedIndex);
+        DayHoursData = SliceBucketEntities(_cachedEntityHours, ColumnSelectedIndex, EntityColorResolver.IsDarkTheme());
 
         var curSec = ColumnSelectedIndex < _cachedBucketTotals.Length ? (int)_cachedBucketTotals[ColumnSelectedIndex] : 0;
         var prevSec = ColumnSelectedIndex < _cachedCompareTotals.Length ? (int)_cachedCompareTotals[ColumnSelectedIndex] : 0;
@@ -757,7 +772,7 @@ public partial class ChartPageViewModel : ChartPageModel
         return monthStart.ToString(culture.DateTimeFormat.YearMonthPattern, culture);
     }
 
-    private static List<ChartsDataModel> SliceBucketEntities(EntityHoursModel? hours, int bucketIndex)
+    private static List<ChartsDataModel> SliceBucketEntities(EntityHoursModel? hours, int bucketIndex, bool isDark)
     {
         if (hours == null || bucketIndex < 0) return [];
 
@@ -765,7 +780,13 @@ public partial class ChartPageViewModel : ChartPageModel
             .Where(r => bucketIndex < r.Values.Length && r.Values[bucketIndex] > 0)
             .Select(r => r.ToEntityModel((int)r.Values[bucketIndex]));
 
-        return ChartDataMapper.MapFromEntities(entities, includeBadges: true);
+        var mapped = ChartDataMapper.MapFromEntities(entities, includeBadges: true);
+        foreach (var item in mapped)
+        {
+            if (item.Data is EntityModel entity)
+                item.BarColor = EntityColorResolver.ResolveEntityColor(entity.Key, entity.Name, entity.Icon, isDark);
+        }
+        return mapped;
     }
 
     private static (DateTime Start, DateTime End) GetWeekRange(DateTime date)
@@ -811,12 +832,12 @@ public partial class ChartPageViewModel : ChartPageModel
         return ($"{Math.Max(-100, rounded)}%", -1);
     }
 
-    private static Dictionary<int, (int CategoryId, string Name, string Color, double Total)> AggregateCategoryTotals(
+    private static Dictionary<int, (int CategoryId, string Name, string? Icon, string Color, double Total)> AggregateCategoryTotals(
         EntityHoursModel? hours,
         IReadOnlyDictionary<int, ChartDataMapper.CategoryVisualInfo> visualMap,
         string uncategorizedName)
     {
-        var result = new Dictionary<int, (int CategoryId, string Name, string Color, double Total)>();
+        var result = new Dictionary<int, (int CategoryId, string Name, string? Icon, string Color, double Total)>();
         if (hours == null || hours.Rows.Count == 0) return result;
 
         foreach (var row in hours.Rows)
@@ -830,16 +851,21 @@ public partial class ChartPageViewModel : ChartPageModel
 
             if (result.TryGetValue(bucketId, out var entry))
             {
-                result[bucketId] = (entry.CategoryId, entry.Name, entry.Color, entry.Total + sum);
+                result[bucketId] = (entry.CategoryId, entry.Name, entry.Icon, entry.Color, entry.Total + sum);
             }
             else
             {
                 var visual = isUncategorized
-                    ? new ChartDataMapper.CategoryVisualInfo(hasVisual ? found.Name : uncategorizedName, null, null, true)
+                    ? new ChartDataMapper.CategoryVisualInfo(
+                        hasVisual ? found.Name : uncategorizedName,
+                        hasVisual ? found.Icon : null,
+                        null,
+                        true)
                     : found;
                 result[bucketId] = (
                     isUncategorized ? 0 : row.CategoryId,
                     visual.Name,
+                    visual.Icon,
                     ChartColorHelper.Resolve(visual.Color, visual.IsSystem),
                     sum);
             }
@@ -887,6 +913,7 @@ public partial class ChartPageViewModel : ChartPageModel
             {
                 CategoryId = item.CategoryId,
                 Name = item.Name,
+                Icon = item.Icon,
                 Color = item.Color,
                 CompareColor = ChartColorHelper.WithAlpha(item.Color, 0x4D),
                 CurrentSeconds = curSec,
@@ -920,7 +947,8 @@ public partial class ChartPageViewModel : ChartPageModel
         EntityListModel? previous,
         int filterId,
         int take,
-        string newLabel)
+        string newLabel,
+        bool isDark = false)
     {
         if (current == null || current.Rows.Count == 0) return [];
 
@@ -959,6 +987,7 @@ public partial class ChartPageViewModel : ChartPageModel
                 CategoryColor = catColor,
                 CategoryBgColor = catColor != null ? ChartColorHelper.WithAlpha(catColor, 0x2E) : null,
                 CategoryId = row.CategoryId,
+                BarColor = EntityColorResolver.ResolveEntityColor(row.Key, row.Name, row.Icon, isDark),
                 Seconds = row.Seconds,
                 BarRatio = maxSeconds > 0 ? Math.Clamp(row.Seconds / maxSeconds, 0, 1) : 0,
                 DurationText = Time.ToString(row.Seconds),
@@ -1219,6 +1248,7 @@ public partial class ChartPageViewModel : ChartPageModel
     public override void Dispose()
     {
         ChartColorHelper.ThemeChanged -= OnThemeChanged;
+        EntityColorResolver.EntityColorChanged -= OnEntityColorChanged;
         _cachedEntityHours = null;
         _cachedPrevEntityHours = null;
         _cachedEntityList = null;

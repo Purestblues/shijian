@@ -16,6 +16,7 @@ namespace ShiJian.Client;
 [JsonSerializable(typeof(WebDavModel))]
 [JsonSerializable(typeof(McpModel))]
 [JsonSerializable(typeof(List<string>))]
+[JsonSerializable(typeof(Dictionary<string, string>))]
 [JsonSerializable(typeof(ObservableCollection<string>))]
 [JsonSerializable(typeof(GithubRelease.GithubModel))]
 [JsonSerializable(typeof(GithubRelease.GithubAssetsModel))]

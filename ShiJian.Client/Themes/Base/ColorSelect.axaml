@@ -13,11 +13,13 @@
             </Style>
         </Styles>
 
+        <Setter Property="Width" Value="38" />
+        <Setter Property="Height" Value="38" />
         <Setter Property="Template">
             <ControlTemplate>
                 <Border Background="{TemplateBinding Background}"
                         BorderBrush="{DynamicResource SelectRingBrush}" CornerRadius="{StaticResource RadiusSmall}"
-                        BorderThickness="2" Width="38" Height="38" Cursor="Hand">
+                        BorderThickness="2" Width="{TemplateBinding Width}" Height="{TemplateBinding Height}" Cursor="Hand">
                     <Interaction.Behaviors>
                         <EventTriggerBehavior EventName="PointerPressed">
                             <InvokeCommandAction
@@ -26,7 +28,7 @@
                     </Interaction.Behaviors>
 
                     <Grid>
-                        <Border CornerRadius="{StaticResource RadiusXs}" Width="28" Height="28"
+                        <Border CornerRadius="{StaticResource RadiusXs}" Margin="4"
                                 Background="{TemplateBinding Color,Converter={StaticResource HextoColorConverter}}" />
 
                         <Popup

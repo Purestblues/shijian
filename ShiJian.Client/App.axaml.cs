@@ -9,8 +9,10 @@ using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Avalonia.Threading;
+using ShiJian.Client.Librarys;
 using ShiJian.Client.Logging;
 using ShiJian.Client.Servicers;
+using ShiJian.Client.Servicers.Interfaces;
 using ShiJian.Client.Shared.Servicers.Interfaces;
 using ShiJian.Client.Views;
 
@@ -230,6 +232,7 @@ public class App : Application
         };
 
         ServiceLocator.Initialize(new AppServiceProvider());
+        EntityColorResolver.ConfigureOverrideStore(ServiceLocator.GetService<IEntityColorStore>());
 
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {

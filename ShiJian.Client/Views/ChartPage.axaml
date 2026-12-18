@@ -402,9 +402,10 @@
                                                     Command="{Binding $parent[UserControl].((vm:ChartPageViewModel)DataContext).CategoryClickCommand}"
                                                     CommandParameter="{Binding}">
                                                 <Grid ColumnDefinitions="Auto,52,*,Auto,Auto,Auto">
-                                                    <Border Width="8" Height="8" CornerRadius="4"
-                                                            VerticalAlignment="Center"
-                                                            Background="{Binding Color, Converter={StaticResource HexToColor}}" />
+                                                    <base:CategoryIndicator IconFile="{Binding Icon}"
+                                                                            ColorHex="{Binding Color}"
+                                                                            IconSize="14" DotSize="8"
+                                                                            VerticalAlignment="Center" />
                                                     <TextBlock Grid.Column="1" Margin="6,0,6,0" FontSize="12"
                                                                Text="{Binding Name}"
                                                                TextTrimming="CharacterEllipsis"
@@ -532,7 +533,7 @@
                                                         <Border CornerRadius="2" Background="{DynamicResource Surface3Brush}" />
                                                         <base:RatioBar Height="4" CornerRadius="2" MinWidth="4"
                                                                        Ratio="{Binding BarRatio}"
-                                                                       BarBrush="{DynamicResource ThemeBrush}" />
+                                                                       BarBrush="{Binding BarColor, Converter={StaticResource HexToColor}}" />
                                                     </Grid>
                                                 </StackPanel>
 

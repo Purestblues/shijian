@@ -11,6 +11,7 @@ public sealed class ChartCategoryBreakdownItem
     public string CategoryKind { get; init; } = "app";
     public bool IsClickable => CategoryId > 0;
     public string Name { get; init; } = string.Empty;
+    public string? Icon { get; init; }
     public string Color { get; init; } = string.Empty;
     public string CompareColor { get; init; } = string.Empty;
     public int CurrentSeconds { get; init; }
@@ -41,6 +42,7 @@ public sealed class ChartRankingRowItem
     public string? CategoryBgColor { get; init; }
     public int CategoryId { get; init; }
     public bool HasCategory => CategoryId > 0 && !string.IsNullOrWhiteSpace(CategoryName);
+    public string BarColor { get; init; } = string.Empty;
     public int Seconds { get; init; }
     public double BarRatio { get; init; }
     public string DurationText { get; init; } = string.Empty;

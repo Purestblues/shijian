@@ -696,4 +696,12 @@ Choose restore mode (an automatic local rollback point is saved before import):<
     <system:String x:Key="ChartActiveSpanMultiSubFormat">First {0} · Last {1}</system:String>
     <system:String x:Key="ChartActiveDaysValueFormat">{0} active days</system:String>
     <system:String x:Key="AppsWeightedFormulaHint">Default: Today×0.6 + Yesterday×0.25 + 2d ago×0.15</system:String>
+
+    <!-- Dual-track color system: App Accent -->
+    <system:String x:Key="EntityThemeColor">App Color</system:String>
+    <system:String x:Key="EntityColorAutoIcon">Auto from icon</system:String>
+    <system:String x:Key="EntityColorAutoFallback">Auto palette</system:String>
+    <system:String x:Key="EntityColorCustom">Custom</system:String>
+    <system:String x:Key="EntityColorResetAuto">Reset</system:String>
+    <system:String x:Key="EntityColorTip">Customize this app/site accent color for sparklines, clock ring, treemap, and rankings</system:String>
 </ResourceDictionary>

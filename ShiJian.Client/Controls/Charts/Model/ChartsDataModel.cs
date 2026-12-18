@@ -102,6 +102,9 @@ public class ChartsDataModel : UINotifyPropertyChanged
     /// </summary>
     public string Color { get; set; }
 
+    /// <summary>列表行进度条使用的实体代表色（优先于控件默认 BarBrush）</summary>
+    public string? BarColor { get; set; }
+
     /// <summary>
     /// 徽章
     /// </summary>

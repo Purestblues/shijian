@@ -8,10 +8,13 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Media;
 using Avalonia.Platform.Storage;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using ShiJian.Client.Foundation;
 using ShiJian.Client.Foundation.Rx;
+using ShiJian.Client.Librarys;
 
 namespace ShiJian.Client.Controls.Base;
 
@@ -35,9 +38,18 @@ public class IconSelect : TemplatedControl
             o => o.IsOpen,
             (o, v) => o.IsOpen = v);
 
+    public static readonly StyledProperty<string?> TintColorProperty =
+        AvaloniaProperty.Register<IconSelect, string?>(nameof(TintColor));
+
+    public static readonly DirectProperty<IconSelect, IBrush?> EffectiveIconBrushProperty =
+        AvaloniaProperty.RegisterDirect<IconSelect, IBrush?>(
+            nameof(EffectiveIconBrush),
+            o => o.EffectiveIconBrush);
+
     private List<string> _icons = new();
     private bool _isOpen;
     private string _url = string.Empty;
+    private IBrush? _effectiveIconBrush;
     private Popup? _popup;
     private Avalonia.Controls.Window? _attachedWindow;
     private IDisposable? _isOpenSubscription;
@@ -49,6 +61,7 @@ public class IconSelect : TemplatedControl
         ShowSelectCommand = AsyncRelayCommand.Create(OnToggleSelect);
         FileSelectCommand = AsyncRelayCommand.CreateFromTask(OnFileSelect);
         LoadIcons();
+        UpdateEffectiveIconBrush();
     }
 
     public List<string> Icons
@@ -67,6 +80,18 @@ public class IconSelect : TemplatedControl
     {
         get => _isOpen;
         set => SetAndRaise(IsOpenProperty, ref _isOpen, value);
+    }
+
+    public string? TintColor
+    {
+        get => GetValue(TintColorProperty);
+        set => SetValue(TintColorProperty, value);
+    }
+
+    public IBrush? EffectiveIconBrush
+    {
+        get => _effectiveIconBrush;
+        private set => SetAndRaise(EffectiveIconBrushProperty, ref _effectiveIconBrush, value);
     }
 
     protected override Type StyleKeyOverride => typeof(IconSelect);
@@ -123,15 +148,48 @@ public class IconSelect : TemplatedControl
         base.OnAttachedToVisualTree(e);
         _isOpenSubscription?.Dispose();
         _isOpenSubscription = this.GetObservable(IsOpenProperty).Subscribe(OnIsOpenChanged);
+        ChartColorHelper.ThemeChanged += OnThemeChanged;
+        UpdateEffectiveIconBrush();
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnDetachedFromVisualTree(e);
+        ChartColorHelper.ThemeChanged -= OnThemeChanged;
         _isOpenSubscription?.Dispose();
         _isOpenSubscription = null;
         DetachPopupEvents();
         DetachTopLevelEvents();
+    }
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (change.Property == TintColorProperty)
+            UpdateEffectiveIconBrush();
+    }
+
+    private void OnThemeChanged()
+    {
+        if (Dispatcher.UIThread.CheckAccess())
+            UpdateEffectiveIconBrush();
+        else
+            Dispatcher.UIThread.Post(UpdateEffectiveIconBrush);
+    }
+
+    private void UpdateEffectiveIconBrush()
+    {
+        if (!string.IsNullOrWhiteSpace(TintColor) && Color.TryParse(TintColor, out _))
+        {
+            var resolved = ChartColorHelper.Resolve(TintColor, isSystem: false);
+            if (Color.TryParse(resolved, out var parsed))
+            {
+                EffectiveIconBrush = new SolidColorBrush(parsed);
+                return;
+            }
+        }
+
+        EffectiveIconBrush = Application.Current?.FindResource("DefaultTextBrush") as IBrush ?? Brushes.Gray;
     }
 
     protected override void OnKeyDown(KeyEventArgs e)

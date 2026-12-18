@@ -597,8 +597,8 @@ public partial class DataPageViewModel : DataPageModel
                 var catName = catModel?.Name ?? row.CategoryName;
                 var catColor = ResolveCategoryColor(catModel?.Color ?? row.CategoryColor, catModel?.IsSystem ?? true,
                     catModel != null || !string.IsNullOrEmpty(row.CategoryName), isDark);
-                var appColor = TimelineColorService.GetColor(row.Name, isDark);
-                var entityModel = row.ToEntityModel((int)Math.Round(allocLen));
+        var appColor = EntityColorResolver.ResolveEntityColor(row.Key, row.Name, row.Icon, isDark);
+        var entityModel = row.ToEntityModel((int)Math.Round(allocLen));
 
                 foreach (var slice in sliceOffsets)
                 {
@@ -650,13 +650,14 @@ public partial class DataPageViewModel : DataPageModel
         if (seconds <= 0) return;
 
         var name = app.GetDisplayName() ?? "Unknown";
+        var entityKey = $"app:{app.ID}";
         segments.Add(new ClockSegment
         {
             StartFraction = (segStart - dayStart).TotalSeconds / periodSeconds,
             EndFraction = (segEnd - dayStart).TotalSeconds / periodSeconds,
             Name = name,
             CategoryName = app.Category?.Name,
-            Color = TimelineColorService.GetColor(name, isDark),
+            Color = EntityColorResolver.ResolveEntityColor(entityKey, name, app.IconFile, isDark),
             CategoryColor = ResolveCategoryColor(app.Category, isDark),
             RangeText = $"{segStart:HH:mm} ~ {segEnd:HH:mm}",
             Seconds = seconds,
@@ -726,7 +727,7 @@ public partial class DataPageViewModel : DataPageModel
                     EndFraction = slotFraction + slotWidth * cursor,
                     Name = row.Name,
                     CategoryName = catModel?.Name ?? row.CategoryName,
-                    Color = TimelineColorService.GetColor(row.Name, isDark),
+                    Color = EntityColorResolver.ResolveEntityColor(row.Key, row.Name, row.Icon, isDark),
                     CategoryColor = categoryColor,
                     RangeText = $"{slotStart:M/d HH:00} · {FormatDuration(seconds)}",
                     Seconds = seconds,
@@ -831,7 +832,7 @@ public partial class DataPageViewModel : DataPageModel
                     EndFraction = slotFraction + slotWidth * cursor,
                     Name = row.Name,
                     CategoryName = row.CategoryName,
-                    Color = TimelineColorService.GetColor(row.Name, isDark),
+                    Color = EntityColorResolver.ResolveEntityColor(row.Key, row.Name, row.Icon, isDark),
                     CategoryColor = categoryColor,
                     RangeText = $"{slotStart:yyyy-MM} · {FormatDuration(seconds)}",
                     Seconds = seconds,

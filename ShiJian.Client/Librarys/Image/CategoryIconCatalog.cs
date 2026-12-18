@@ -90,6 +90,11 @@ public static class CategoryIconCatalog
         if (TryExtractLegacyEmojiIndex(trimmed, out var index))
             return MapLegacyEmojiIndex(index);
 
+        // Legacy Taix/Tai asset URI compatibility (e.g. avares://Taix/Resources/Icons/tai.ico on system 未分类)
+        if (trimmed.StartsWith("avares://Taix/", StringComparison.OrdinalIgnoreCase)
+            || trimmed.StartsWith("avares://Tai/", StringComparison.OrdinalIgnoreCase))
+            return UncategorizedIconKey;
+
         return null;
     }
 

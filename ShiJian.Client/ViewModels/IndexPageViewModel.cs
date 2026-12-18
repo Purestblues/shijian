@@ -17,6 +17,7 @@ using ShiJian.Client.Events;
 using ShiJian.Client.Foundation;
 using ShiJian.Client.Foundation.Rx;
 using ShiJian.Client.Librarys;
+using ShiJian.Client.Librarys.Image;
 using ShiJian.Client.Logging;
 using ShiJian.Client.Models;
 using ShiJian.Client.Models.Navigation;
@@ -90,6 +91,7 @@ public partial class IndexPageViewModel : IndexPageModel
         InitializeStaticData();
 
         ChartColorHelper.ThemeChanged += OnThemeChanged;
+        EntityColorResolver.EntityColorChanged += OnEntityColorChanged;
 
         RefreshOnChange(
             _appEventService.AppChanged,
@@ -549,6 +551,12 @@ public partial class IndexPageViewModel : IndexPageModel
         _compareTotalsAll = ChartDataMapper.SumAllBuckets(prevHours, labels.Length);
         IsSingleDayPeriod = isSingleDay;
 
+        var iconPaths = _entityRows.Select(r => r.Icon);
+        if (_daySessions != null)
+            iconPaths = iconPaths.Concat(_daySessions.Select(s => s.AppModel?.IconFile));
+        await Imager.EnsureDominantColorsAsync(iconPaths, cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
+
         RebuildUnifiedOverview();
         ApplyChartSeries();
         RebuildHeroSummaries();
@@ -641,10 +649,16 @@ public partial class IndexPageViewModel : IndexPageModel
     /// <summary>主题切换后按新背景重算分类色，数据本身不用重新请求</summary>
     private void OnThemeChanged()
     {
-        if (_entityRows.Count > 0) RebuildTreemap();
+        if (_entityRows.Count > 0) RebuildUnifiedOverview();
         RebuildDayClock();
         if (_entityHours == null) return;
         ApplyChartSeries();
+    }
+
+    private void OnEntityColorChanged(string _, string? __)
+    {
+        if (_entityRows.Count > 0) RebuildUnifiedOverview();
+        RebuildDayClock();
     }
 
     private void RebuildHeroSummaries()
@@ -687,12 +701,14 @@ public partial class IndexPageViewModel : IndexPageModel
 
     private void RebuildUnifiedOverview()
     {
+        var isDark = EntityColorResolver.IsDarkTheme();
         var totalSeconds = _entityRows.Sum(r => (double)r.Seconds);
         var mapped = _entityRows
             .Select(entity =>
             {
                 var model = ChartDataMapper.MapFromEntity(entity, includeBadges: true);
                 model.ShareText = FormatSharePercent(entity.Seconds, totalSeconds);
+                model.BarColor = EntityColorResolver.ResolveEntityColor(entity.Key, entity.Name, entity.Icon, isDark);
                 return model;
             })
             .ToList();
@@ -806,7 +822,7 @@ public partial class IndexPageViewModel : IndexPageModel
                 Value = row.Seconds,
                 DurationText = Time.ToString(row.Seconds),
                 ShareText = FormatSharePercent(row.Seconds, total),
-                Color = TimelineColorService.GetColor(row.Name, isDark),
+                Color = EntityColorResolver.ResolveEntityColor(row.Key, row.Name, row.Icon, isDark),
                 CategoryId = row.CategoryId,
                 Data = row
             });
@@ -1064,6 +1080,7 @@ public partial class IndexPageViewModel : IndexPageModel
     public override void Dispose()
     {
         ChartColorHelper.ThemeChanged -= OnThemeChanged;
+        EntityColorResolver.EntityColorChanged -= OnEntityColorChanged;
         _entityHours = null;
         _prevEntityHours = null;
         _daySessions = null;

@@ -83,10 +83,11 @@
                                         <DataTemplate x:DataType="models:ChartColumnInfoModel">
                                             <Grid ColumnDefinitions="Auto,*,Auto">
                                                 <base:View Grid.Column="0" Condition="not null" Value="{Binding Color}">
-                                                    <Border Margin="0,0,8,0" Width="8"
-                                                            CornerRadius="2" Height="8"
-                                                            VerticalAlignment="Center"
-                                                            Background="{Binding Color,Converter={StaticResource HextoColorConverter}}" />
+                                                    <base:CategoryIndicator Margin="0,0,7,0"
+                                                                            IconFile="{Binding Icon}"
+                                                                            ColorHex="{Binding Color}"
+                                                                            IconSize="13" DotSize="7"
+                                                                            VerticalAlignment="Center" />
                                                 </base:View>
                                                 <TextBlock Grid.Column="1"
                                                            Foreground="{DynamicResource DefaultTextBrush}"
@@ -155,13 +156,10 @@
                                 <DataTemplate x:DataType="models:ChartColumnInfoModel">
                                     <WrapPanel Orientation="Vertical">
                                         <StackPanel Orientation="Horizontal" Margin="0,0,10,5">
-                                            <Rectangle Width="12" RadiusX="4" RadiusY="4" Height="12"
-                                                       Fill="{Binding Color,Converter={StaticResource HextoColorConverter}}" />
-                                            <base:View Condition="not empty" Value="{Binding Icon}">
-                                                <base:Img Margin="5,0,0,0" Width="16" Height="16"
-                                                          DecodeWidth="16" URL="{Binding Icon}"
-                                                          FallbackText="{Binding Name}" />
-                                            </base:View>
+                                            <base:CategoryIndicator IconFile="{Binding Icon}"
+                                                                    ColorHex="{Binding Color}"
+                                                                    IconSize="14" DotSize="8"
+                                                                    VerticalAlignment="Center" />
                                             <TextBlock Margin="5,0,0,0"
                                                        Foreground="{DynamicResource DefaultTextBrush}"
                                                        VerticalAlignment="Center" Text="{Binding Name}"

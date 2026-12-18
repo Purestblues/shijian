@@ -390,6 +390,12 @@ public static class ResourceStrings
     public static string ChartActiveSpanMultiSubFormat => GetStringValue("ChartActiveSpanMultiSubFormat");
     public static string ChartActiveDaysValueFormat => GetStringValue("ChartActiveDaysValueFormat");
     public static string AppsWeightedFormulaHint => GetStringValue("AppsWeightedFormulaHint");
+    public static string EntityThemeColor => GetStringValue("EntityThemeColor");
+    public static string EntityColorAutoIcon => GetStringValue("EntityColorAutoIcon");
+    public static string EntityColorAutoFallback => GetStringValue("EntityColorAutoFallback");
+    public static string EntityColorCustom => GetStringValue("EntityColorCustom");
+    public static string EntityColorResetAuto => GetStringValue("EntityColorResetAuto");
+    public static string EntityColorTip => GetStringValue("EntityColorTip");
 
     private static string GetStringValue(string key)
     {

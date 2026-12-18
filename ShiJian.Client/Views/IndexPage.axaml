@@ -285,9 +285,10 @@
                                         <DataTemplate x:DataType="models:ChartsDataModel">
                                             <Grid ColumnDefinitions="Auto,46,*,Auto" Margin="0,0,0,5"
                                                   ToolTip.Tip="{Binding PopupText}">
-                                                <Border Width="7" Height="7" CornerRadius="3.5"
-                                                        VerticalAlignment="Center"
-                                                        Background="{Binding Color, Converter={StaticResource HexToColor}}" />
+                                                <base:CategoryIndicator IconFile="{Binding Icon}"
+                                                                        ColorHex="{Binding Color}"
+                                                                        IconSize="13" DotSize="7"
+                                                                        VerticalAlignment="Center" />
                                                 <TextBlock Grid.Column="1" Margin="5,0,4,0" FontSize="11"
                                                            Text="{Binding Name}"
                                                            TextTrimming="CharacterEllipsis"

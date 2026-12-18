@@ -14,6 +14,7 @@ using ShiJian.Client.Events;
 using ShiJian.Client.Foundation;
 using ShiJian.Client.Foundation.Rx;
 using ShiJian.Client.Librarys;
+using ShiJian.Client.Librarys.Image;
 using ShiJian.Client.Logging;
 using ShiJian.Client.Models;
 using ShiJian.Client.Models.Navigation;
@@ -41,6 +42,8 @@ public class DetailPageViewModel : DetailPageModel
     private readonly IContextMenuServicer _contextMenuService;
     private readonly IAppEventService _appEventService;
     private readonly IAppUpdateService _appUpdateService;
+    private readonly IEntityColorStore _entityColorStore;
+    private bool _isSyncingEntityColor;
 
     public DetailPageViewModel(
         IData data,
@@ -54,7 +57,8 @@ public class DetailPageViewModel : DetailPageModel
         IToastService toastService,
         IContextMenuServicer contextMenuService,
         IAppEventService appEventService,
-        IAppUpdateService appUpdateService)
+        IAppUpdateService appUpdateService,
+        IEntityColorStore entityColorStore)
     {
         _dataService = data;
         _navigationData = navigationData;
@@ -68,18 +72,22 @@ public class DetailPageViewModel : DetailPageModel
         _contextMenuService = contextMenuService;
         _appEventService = appEventService;
         _appUpdateService = appUpdateService;
+        _entityColorStore = entityColorStore;
 
         BlockActionCommand = AsyncRelayCommand.CreateFromTask<object>(OnBlockActionAsync).DisposeWith(Disposables);
         ClearSelectMonthDataCommand = AsyncRelayCommand.CreateFromTask<object>(OnClearSelectMonthDataAsync)
             .DisposeWith(Disposables);
         RefreshCommand = AsyncRelayCommand.CreateFromTask<object>(OnRefreshAsync).DisposeWith(Disposables);
+        ResetEntityColorCommand = AsyncRelayCommand.CreateFromTask<object>(_ => ResetEntityColorAsync()).DisposeWith(Disposables);
 
+        ChartColorHelper.ThemeChanged += OnThemeChanged;
         Initialize();
     }
 
     public ICommand BlockActionCommand { get; }
     public ICommand ClearSelectMonthDataCommand { get; }
     public ICommand RefreshCommand { get; }
+    public ICommand ResetEntityColorCommand { get; }
 
     private void Initialize()
     {
@@ -132,6 +140,7 @@ public class DetailPageViewModel : DetailPageModel
         IsRestoringState = true;
         App = app;
         ApplyLifetimeStats(null, app.TotalTime);
+        await RefreshEntityColorAsync(prewarmIcon: true);
 
         _appEventService.AppChanged
             .Where(e => e.App.ID == App?.ID)
@@ -269,6 +278,7 @@ public class DetailPageViewModel : DetailPageModel
                 Id = item.ID,
                 Data = item,
                 Img = item.IconFile,
+                IconColor = ChartColorHelper.Resolve(item.Color, item.IsSystem),
                 Name = item.Name
             };
             list.Add(option);
@@ -386,6 +396,7 @@ public class DetailPageViewModel : DetailPageModel
         {
             Name = App.Description,
             Icon = App.IconFile,
+            Color = EntityAccentColor,
             Values = item.Values
         }).ToList();
     }
@@ -408,6 +419,7 @@ public class DetailPageViewModel : DetailPageModel
         {
             Name = App.Description,
             Icon = App.IconFile,
+            Color = EntityAccentColor,
             Values = item.Values,
             ColumnNames = weekNames
         }).ToList();
@@ -425,6 +437,7 @@ public class DetailPageViewModel : DetailPageModel
         {
             Name = App.Description,
             Icon = App.IconFile,
+            Color = EntityAccentColor,
             Values = item.Values
         }).ToList();
     }
@@ -443,6 +456,7 @@ public class DetailPageViewModel : DetailPageModel
         {
             Name = App.Description,
             Icon = App.IconFile,
+            Color = EntityAccentColor,
             Values = item.Values,
             ColumnNames = names
         }).ToList();
@@ -459,8 +473,77 @@ public class DetailPageViewModel : DetailPageModel
         return (start, end);
     }
 
+    private async Task RefreshEntityColorAsync(bool prewarmIcon)
+    {
+        if (App == null) return;
+
+        if (prewarmIcon && !string.IsNullOrWhiteSpace(App.IconFile))
+            await Imager.EnsureDominantColorsAsync([App.IconFile]);
+
+        var key = $"app:{App.ID}";
+        var resolved = EntityColorResolver.ResolveEntityColorDetailed(
+            key,
+            App.GetDisplayName(),
+            App.IconFile,
+            EntityColorResolver.IsDarkTheme());
+
+        _isSyncingEntityColor = true;
+        try
+        {
+            EntityAccentColor = resolved.Hex;
+            SelectedEntityColor = resolved.RawHex;
+            IsCustomEntityColor = resolved.Source == EntityColorSource.ManualOverride;
+            EntityColorSourceText = resolved.Source switch
+            {
+                EntityColorSource.ManualOverride => ResourceStrings.EntityColorCustom,
+                EntityColorSource.IconExtracted => ResourceStrings.EntityColorAutoIcon,
+                _ => ResourceStrings.EntityColorAutoFallback
+            };
+        }
+        finally
+        {
+            _isSyncingEntityColor = false;
+        }
+
+        ApplyAccentToChartData();
+    }
+
+    public async Task ApplyCustomEntityColorAsync(string? hex)
+    {
+        if (_isSyncingEntityColor || App == null || string.IsNullOrWhiteSpace(hex)) return;
+        if (IsCustomEntityColor && string.Equals(SelectedEntityColor, hex, StringComparison.OrdinalIgnoreCase)) return;
+
+        await _entityColorStore.SetOverrideAsync($"app:{App.ID}", hex);
+        await RefreshEntityColorAsync(prewarmIcon: false);
+    }
+
+    private async Task ResetEntityColorAsync()
+    {
+        if (App == null) return;
+        await _entityColorStore.ClearOverrideAsync($"app:{App.ID}");
+        await RefreshEntityColorAsync(prewarmIcon: true);
+    }
+
+    private void ApplyAccentToChartData()
+    {
+        if (ChartData == null || ChartData.Count == 0) return;
+        ChartData = ChartData
+            .Select(m =>
+            {
+                m.Color = EntityAccentColor;
+                return m;
+            })
+            .ToList();
+    }
+
+    private void OnThemeChanged()
+    {
+        _ = RefreshEntityColorAsync(prewarmIcon: false);
+    }
+
     public override void Dispose()
     {
+        ChartColorHelper.ThemeChanged -= OnThemeChanged;
         base.Dispose();
     }
 }

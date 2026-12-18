@@ -585,9 +585,10 @@
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate x:DataType="chartModels:ChartsDataModel">
                                                 <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,0,0,5">
-                                                    <Border Width="8" Height="8" CornerRadius="4"
-                                                            VerticalAlignment="Center"
-                                                            Background="{Binding Color, Converter={StaticResource HextoColorConverter}}" />
+                                                    <base:CategoryIndicator IconFile="{Binding Icon}"
+                                                                            ColorHex="{Binding Color}"
+                                                                            IconSize="13" DotSize="7"
+                                                                            VerticalAlignment="Center" />
                                                     <TextBlock Grid.Column="1" Margin="6,0,0,0" FontSize="11"
                                                                Text="{Binding Name}"
                                                                TextTrimming="CharacterEllipsis"

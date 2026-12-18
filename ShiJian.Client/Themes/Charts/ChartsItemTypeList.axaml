@@ -194,7 +194,7 @@
                                     Height="3"
                                     MinWidth="3"
                                     CornerRadius="1.5"
-                                    BarBrush="{TemplateBinding BarBrush}"
+                                    BarBrush="{Binding EffectiveBarBrush, RelativeSource={RelativeSource TemplatedParent}}"
                                     VerticalAlignment="Center" />
 
                                 <TextBlock x:Name="ValueTextObj" Grid.Column="1" VerticalAlignment="Center"

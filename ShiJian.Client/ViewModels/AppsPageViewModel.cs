@@ -9,6 +9,7 @@ using ShiJian.Client.Events;
 using ShiJian.Client.Foundation;
 using ShiJian.Client.Foundation.Rx;
 using ShiJian.Client.Librarys;
+using ShiJian.Client.Librarys.Image;
 using ShiJian.Client.Logging;
 using ShiJian.Client.Models;
 using ShiJian.Client.Models.Navigation;
@@ -74,6 +75,7 @@ public class AppsPageViewModel : AppsPageModel
         WhenPropertyChanged(this, x => x.SortMode, _ => { ApplyFilterAndSort(); return Task.CompletedTask; });
 
         ChartColorHelper.ThemeChanged += OnThemeChanged;
+        EntityColorResolver.EntityColorChanged += OnEntityColorChanged;
 
         RefreshOnChange(
             _appEventService.AppChanged,
@@ -170,6 +172,11 @@ public class AppsPageViewModel : AppsPageModel
         var categories = categoriesTask.Result;
         var groups = groupsTask.Result;
         var hours7 = hours7Task.Result;
+
+        await Imager.EnsureDominantColorsAsync(
+            apps.Select(a => a.IconFile).Concat(sites.Select(s => s.IconFile)),
+            cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
 
         _categories = categories;
         var isDark = EntityColorResolver.IsDarkTheme();
@@ -312,8 +319,8 @@ public class AppsPageViewModel : AppsPageModel
                 CategoryColor = row.CategoryColor,
                 CategoryIcon = catIcon,
                 IsUncategorized = row.IsUncategorized,
-                SeriesColorHex = EntityColorResolver.ResolveSeriesColor(
-                    row.CategoryColor, key, isDark, row.IsUncategorized)
+                SeriesColorHex = EntityColorResolver.ResolveEntityColor(
+                    key, row.Name, row.Icon, isDark)
             });
         }
 
@@ -345,8 +352,21 @@ public class AppsPageViewModel : AppsPageModel
         var isDark = EntityColorResolver.IsDarkTheme();
         foreach (var item in _allItems)
         {
-            item.SeriesColorHex = EntityColorResolver.ResolveSeriesColor(
-                item.CategoryColor, item.Key, isDark, item.IsUncategorized);
+            item.SeriesColorHex = EntityColorResolver.ResolveEntityColor(
+                item.Key, item.Name, item.Icon, isDark);
+        }
+    }
+
+    private void OnEntityColorChanged(string key, string? _)
+    {
+        var isDark = EntityColorResolver.IsDarkTheme();
+        foreach (var item in _allItems)
+        {
+            if (string.Equals(item.Key, key, StringComparison.OrdinalIgnoreCase))
+            {
+                item.SeriesColorHex = EntityColorResolver.ResolveEntityColor(
+                    item.Key, item.Name, item.Icon, isDark);
+            }
         }
     }
 
@@ -367,8 +387,6 @@ public class AppsPageViewModel : AppsPageModel
             item.CategoryColor = color;
             item.CategoryIcon = category.IconFile;
             item.IsUncategorized = category.IsSystem;
-            item.SeriesColorHex = EntityColorResolver.ResolveSeriesColor(
-                color, item.Key, EntityColorResolver.IsDarkTheme(), category.IsSystem);
 
             ApplyFilterAndSort();
             _toastService.Success(ResourceStrings.EntityTagChanged);
@@ -409,6 +427,7 @@ public class AppsPageViewModel : AppsPageModel
     public override void Dispose()
     {
         ChartColorHelper.ThemeChanged -= OnThemeChanged;
+        EntityColorResolver.EntityColorChanged -= OnEntityColorChanged;
         _allItems = [];
         FilteredItems.Clear();
         base.Dispose();
