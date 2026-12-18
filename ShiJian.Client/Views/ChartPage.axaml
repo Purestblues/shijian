@@ -2,15 +2,18 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-             mc:Ignorable="d" d:DesignWidth="800"
-             d:DesignHeight="1050"
+             mc:Ignorable="d" d:DesignWidth="1050"
+             d:DesignHeight="950"
+             Foreground="{DynamicResource StandardTextBrush}"
+             Background="Transparent"
              xmlns:charts="using:ShiJian.Client.Controls.Charts"
              xmlns:select="using:ShiJian.Client.Controls.Select"
              xmlns:base="using:ShiJian.Client.Controls.Base"
-             xmlns:model="using:ShiJian.Client.ViewModels"
-             xmlns:behaviors="using:ShiJian.Client.Behaviors"
-             xmlns:i="using:Avalonia.Xaml.Interactivity"
-             x:DataType="model:ChartPageViewModel"
+             xmlns:toggle="using:ShiJian.Client.Controls.Toggle"
+             xmlns:conv="using:ShiJian.Client.Controls.Converters"
+             xmlns:vm="using:ShiJian.Client.ViewModels"
+             xmlns:models="using:ShiJian.Client.Models"
+             x:DataType="vm:ChartPageViewModel"
              x:Class="ShiJian.Client.Views.ChartPage">
     <UserControl.ContextMenu>
         <ContextMenu>
@@ -18,261 +21,775 @@
         </ContextMenu>
     </UserControl.ContextMenu>
 
-    <Grid RowDefinitions="Auto,*" Margin="24">
-        <!-- ═══ Row 0：标题 · 日期 · 周期 ═══ -->
-        <Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto" Margin="0,5,0,20">
-                <TextBlock Grid.Column="0"
-                           Text="{DynamicResource SideStatistics}"
+    <UserControl.Resources>
+        <conv:HextoColorConverter x:Key="HexToColor" />
+    </UserControl.Resources>
+
+    <UserControl.Styles>
+        <Style Selector="Border.statCard.clickable">
+            <Setter Property="Cursor" Value="Hand" />
+        </Style>
+        <Style Selector="Border.statCard.clickable:pointerover">
+            <Setter Property="BorderBrush" Value="{DynamicResource ThemeBrush}" />
+        </Style>
+        <Style Selector="select|TabSwitch#RankingFilterSwitch select|TabOption">
+            <Setter Property="Padding" Value="9,3" />
+            <Setter Property="FontSize" Value="11" />
+        </Style>
+        <Style Selector="Button.subtleRow">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="6,5" />
+            <Setter Property="CornerRadius" Value="{StaticResource RadiusSmall}" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="Cursor" Value="Hand" />
+        </Style>
+        <Style Selector="Button.subtleRow /template/ ContentPresenter">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="CornerRadius" Value="{StaticResource RadiusSmall}" />
+        </Style>
+        <Style Selector="Button.subtleRow:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource HoverBackgroundBrush}" />
+        </Style>
+        <Style Selector="Button.subtleRow:pressed /template/ ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource PressedBackgroundBrush}" />
+        </Style>
+        <Style Selector="Button.moverRow">
+            <Setter Property="Background" Value="{DynamicResource Surface3Brush}" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Padding" Value="9,7" />
+            <Setter Property="CornerRadius" Value="{StaticResource RadiusSmall}" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="Cursor" Value="Hand" />
+        </Style>
+        <Style Selector="Button.moverRow /template/ ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource Surface3Brush}" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="{StaticResource RadiusSmall}" />
+        </Style>
+        <Style Selector="Button.moverRow:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource Surface3HoverBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource CardBorderHoverBrush}" />
+        </Style>
+    </UserControl.Styles>
+
+    <!-- 滚动由 PageContainer 模板里的 ScrollViewer 提供 -->
+    <StackPanel x:Name="PageRoot" Margin="24,10,24,64" Spacing="14">
+
+        <!-- ═══ Header：标题 + 副标题 + 日期 + 周期切换 ═══ -->
+        <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,2">
+            <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                <TextBlock Text="{DynamicResource SideStatistics}"
                            FontSize="18"
                            VerticalAlignment="Center" />
-
-                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="10"
-                            VerticalAlignment="Center">
-                    <!-- 日期导航 -->
-                    <Grid VerticalAlignment="Center">
-                        <base:View Condition="0" Value="{Binding TabbarSelectedIndex}">
-                            <select:DateSelect Date="{Binding Date,Mode=TwoWay}" />
-                        </base:View>
-                        <base:View Condition="1" Value="{Binding TabbarSelectedIndex}">
-                            <select:DateSelect Date="{Binding WeekDate,Mode=TwoWay}"
-                                               SelectType="Week" />
-                        </base:View>
-                        <base:View Condition="2" Value="{Binding TabbarSelectedIndex}">
-                            <select:DateSelect Date="{Binding MonthDate,Mode=TwoWay}" SelectType="Month" />
-                        </base:View>
-                        <base:View Condition="3" Value="{Binding TabbarSelectedIndex}">
-                            <select:DateSelect Date="{Binding YearDate,Mode=TwoWay}" SelectType="Year" />
-                        </base:View>
-                    </Grid>
-
-                    <!-- 周期切换 -->
-                    <select:TabSwitch IsShowIcon="False"
-                                      SelectedItem="{Binding SelectedPeriod,Mode=TwoWay}"
-                                      Options="{Binding PeriodOptions}" />
-                </StackPanel>
-            </Grid>
-
-        <!-- ═══ Row 1：统计卡片 + 时间轴 + 图表 ═══ -->
-        <ScrollViewer Grid.Row="1">
-            <StackPanel>
-                <Border IsVisible="{Binding HasEntityError}"
-                        Background="{DynamicResource CardBgBrush}"
-                        BorderBrush="{DynamicResource ThemeBrush}"
-                        BorderThickness="1"
-                        CornerRadius="8"
-                        Padding="14,10" Margin="0,0,0,12">
-                    <Grid ColumnDefinitions="*,Auto">
-                        <TextBlock Text="{Binding EntityErrorText}" FontSize="12" TextWrapping="Wrap"
-                                   Foreground="{DynamicResource SubTextBrush}" VerticalAlignment="Center" />
-                        <Button Grid.Column="1" Margin="12,0,0,0" Padding="10,0" Height="28"
-                                Content="{DynamicResource Retry}"
-                                Command="{Binding RefreshCommand}" />
-                    </Grid>
-                </Border>
-
-                <StackPanel>
-                            <!-- 统计卡片 -->
-                            <Grid HorizontalAlignment="Stretch" Margin="0,5,0,15" ColumnDefinitions="*,10,*,10,*">
-
-                                <!-- 总时长 -->
-                                <Border Grid.Column="0" Classes="statCard">
-                                    <StackPanel>
-                                        <StackPanel Orientation="Horizontal" Spacing="5">
-                                            <base:Icon IconType="ScreenTime" FontSize="12"
-                                                       Foreground="{DynamicResource SubTextBrush}" VerticalAlignment="Center" />
-                                            <TextBlock Classes="cardCaption" Text="{DynamicResource Total}"
-                                                       TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                                        </StackPanel>
-                                        <TextBlock Classes="statValue" Margin="0,6,0,0">
-                                            <Run Text="{Binding TotalHours}" />
-                                            <Run Text="{DynamicResource Hour}" FontSize="12" FontWeight="Normal"
-                                                 Foreground="{DynamicResource SubTextBrush}" />
-                                        </TextBlock>
-                                        <StackPanel Orientation="Horizontal" Spacing="4" Margin="0,4,0,0">
-                                            <base:View Condition="=1" Value="{Binding DiffTotalTimeType}">
-                                                <base:Icon VerticalAlignment="Center" IconType="ArrowUp8" FontSize="10"
-                                                           Foreground="{DynamicResource ThemeBrush}" />
-                                            </base:View>
-                                            <base:View Condition="=0" Value="{Binding DiffTotalTimeType}">
-                                                <base:Icon VerticalAlignment="Center" IconType="SubtractBold" FontSize="10"
-                                                           Foreground="{DynamicResource SubTextBrush}" />
-                                            </base:View>
-                                            <base:View Condition="=-1" Value="{Binding DiffTotalTimeType}">
-                                                <base:Icon VerticalAlignment="Center" IconType="ArrowDown8" FontSize="10"
-                                                           Foreground="{DynamicResource SubTextBrush}" />
-                                            </base:View>
-                                            <TextBlock Classes="cardCaption num" Text="{Binding DiffTotalTimeValue}" VerticalAlignment="Center" />
-                                        </StackPanel>
-                                    </StackPanel>
-                                </Border>
-
-                                <!-- 应用/实体数 -->
-                                <Border Grid.Column="2" Classes="statCard">
-                                    <StackPanel>
-                                        <StackPanel Orientation="Horizontal" Spacing="5">
-                                            <base:Icon IconType="Apps" FontSize="12"
-                                                       Foreground="{DynamicResource SubTextBrush}" VerticalAlignment="Center" />
-                                            <TextBlock Classes="cardCaption" Text="{DynamicResource InsightEntities}"
-                                                       TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                                        </StackPanel>
-                                        <TextBlock Classes="statValue" Margin="0,6,0,0">
-                                            <Run Text="{Binding AppCount}" />
-                                            <Run Text="个" FontSize="12" FontWeight="Normal"
-                                                 Foreground="{DynamicResource SubTextBrush}" />
-                                        </TextBlock>
-                                        <StackPanel Orientation="Horizontal" Spacing="4" Margin="0,4,0,0">
-                                            <base:View Condition="=1" Value="{Binding DiffAppCountType}">
-                                                <base:Icon VerticalAlignment="Center" IconType="ArrowUp8" FontSize="10"
-                                                           Foreground="{DynamicResource ThemeBrush}" />
-                                            </base:View>
-                                            <base:View Condition="=0" Value="{Binding DiffAppCountType}">
-                                                <base:Icon VerticalAlignment="Center" IconType="SubtractBold" FontSize="10"
-                                                           Foreground="{DynamicResource SubTextBrush}" />
-                                            </base:View>
-                                            <base:View Condition="=-1" Value="{Binding DiffAppCountType}">
-                                                <base:Icon VerticalAlignment="Center" IconType="ArrowDown8" FontSize="10"
-                                                           Foreground="{DynamicResource SubTextBrush}" />
-                                            </base:View>
-                                            <TextBlock Classes="cardCaption num" Text="{Binding DiffAppCountValue}" VerticalAlignment="Center" />
-                                        </StackPanel>
-                                    </StackPanel>
-                                </Border>
-
-                                <!-- 最长使用 -->
-                                <Border Grid.Column="4" Classes="statCard"
-                                        ToolTip.Tip="{Binding Top1App.Description}">
-                                    <StackPanel>
-                                        <StackPanel Orientation="Horizontal" Spacing="5">
-                                            <base:Icon IconType="StockUp" FontSize="12"
-                                                       Foreground="{DynamicResource SubTextBrush}" VerticalAlignment="Center" />
-                                            <TextBlock Classes="cardCaption" Text="{DynamicResource LongestUsageTime}"
-                                                       TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                                        </StackPanel>
-                                        <TextBlock Classes="statValue" Margin="0,6,0,0">
-                                            <Run Text="{Binding TopHours}" />
-                                            <Run Text="{DynamicResource Hour}" FontSize="12" FontWeight="Normal"
-                                                 Foreground="{DynamicResource SubTextBrush}" />
-                                        </TextBlock>
-                                        <base:View Value="{Binding Top1App}" Condition="not null" Margin="0,4,0,0">
-                                            <StackPanel Orientation="Horizontal" Spacing="6">
-                                                <base:Img URL="{Binding Top1App.IconFile}"
-                                                          DecodeWidth="16"
-                                                          VerticalAlignment="Center"
-                                                          Width="16" Height="16" />
-                                                <TextBlock Classes="cardCaption"
-                                                           Text="{Binding Top1App.Description}"
-                                                           TextTrimming="CharacterEllipsis"
-                                                           VerticalAlignment="Center" />
-                                            </StackPanel>
-                                        </base:View>
-                                    </StackPanel>
-                                </Border>
-                            </Grid>
-
-                            <!-- 图表 + 雷达 + 最为频繁 -->
-                            <WrapPanel Margin="-10">
-                                <i:Interaction.Behaviors>
-                                    <behaviors:RowWidthBehavior RowWidth="{Binding RowWidth, Mode=TwoWay}" />
-                                </i:Interaction.Behaviors>
-                                <Grid Margin="10,0,0,0" Width="{Binding ColumnChartWidth}">
-                                    <Grid.RowDefinitions>
-                                        <RowDefinition Height="auto" />
-                                        <RowDefinition Height="*" />
-                                    </Grid.RowDefinitions>
-                                    <Border Grid.Row="1" Margin="0,10,0,0"
-                                            Background="{DynamicResource CardBgBrush}" Padding="20" CornerRadius="8" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1">
-                                        <StackPanel>
-                                            <charts:ColumnChart IsStack="True" ColumnSelectedIndex="{Binding ColumnSelectedIndex,Mode=TwoWay}" IsShowTotal="False" DataMaximum="{Binding DataMaximum}" NameIndexStart="{Binding NameIndexStart}" Data="{Binding Data}" IsCanColumnSelect="{Binding IsCanColumnSelect}" />
-
-                                            <base:View Value="{Binding DayHoursSelectedTime}" Condition="not empty">
-                                                <StackPanel>
-                                                    <Border Margin="0,5,0,0" HorizontalAlignment="Left" Padding="10"
-                                                            CornerRadius="{StaticResource RadiusMedium}"
-                                                            Background="{DynamicResource Surface3Brush}">
-                                                        <StackPanel Orientation="Horizontal">
-                                                            <base:Icon Foreground="{DynamicResource SubTextBrush}"
-                                                                       IconType="Calendar"
-                                                                       VerticalAlignment="Center" />
-                                                            <TextBlock Foreground="{DynamicResource SubTextBrush}"
-                                                                       VerticalAlignment="Center"
-                                                                       Text="{Binding DayHoursSelectedTime}"
-                                                                       FontSize="13" Margin="5,0,0,0" />
-                                                        </StackPanel>
-                                                    </Border>
-                                                    <base:View Value="{Binding DayHoursData}" Condition="not empty">
-                                                        <charts:ListChart IsLoading="{Binding IsLoading}" IsSearch="True" Margin="0,5,0,0" Height="300" MenuType="App" Data="{Binding DayHoursData}" IsShowBadge="True" ClickCommand="{Binding ToDetailCommand}" />
-                                                    </base:View>
-                                                    <base:View Value="{Binding DayHoursData}" Condition="empty">
-                                                        <base:EmptyData IsLoading="{Binding IsLoading}" />
-                                                    </base:View>
-                                                </StackPanel>
-                                            </base:View>
-                                        </StackPanel>
-                                    </Border>
-                                </Grid>
-
-                                <!-- 雷达图 -->
-                                <Grid Margin="10,0,0,10" Width="{Binding RadarChartWidth}" Height="400"
-                                      VerticalAlignment="Top">
-                                    <Grid.RowDefinitions>
-                                        <RowDefinition Height="auto" />
-                                        <RowDefinition Height="*" />
-                                    </Grid.RowDefinitions>
-                                    <Grid ColumnDefinitions="*,Auto" Margin="0,20,0,5">
-                                        <TextBlock Text="{DynamicResource Classification}"
-                                                   Foreground="{DynamicResource SubTextBrush}"
-                                                   FontSize="15"
-                                                   VerticalAlignment="Center" />
-                                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10"
-                                                    VerticalAlignment="Center"
-                                                    IsVisible="{Binding HasRadarCompare}">
-                                            <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
-                                                <Border Width="8" Height="8" CornerRadius="4"
-                                                        Background="{DynamicResource ThemeBrush}"
-                                                        VerticalAlignment="Center" />
-                                                <TextBlock Text="{DynamicResource RadarCurrent}" FontSize="11"
-                                                           Foreground="{DynamicResource SubTextBrush}"
-                                                           VerticalAlignment="Center" />
-                                            </StackPanel>
-                                            <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
-                                                <Border Width="10" Height="0"
-                                                        BorderBrush="{DynamicResource SubTextBrush}"
-                                                        BorderThickness="0,1.5,0,0"
-                                                        Opacity="0.65"
-                                                        VerticalAlignment="Center" />
-                                                <TextBlock Text="{Binding RadarCompareLabel}" FontSize="11"
-                                                           Foreground="{DynamicResource SubTextBrush}"
-                                                           VerticalAlignment="Center" />
-                                            </StackPanel>
-                                        </StackPanel>
-                                    </Grid>
-                                    <Border Margin="0,5,0,0" Grid.Row="1"
-                                            Background="{DynamicResource CardBgBrush}"
-                                            Padding="20" CornerRadius="8" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1">
-                                        <charts:RadarChartView Margin="10,20,10,10" Height="300" HorizontalAlignment="Stretch"
-                                                               Data="{Binding RadarData}"
-                                                               CompareData="{Binding PrevRadarData}"
-                                                               CompareLabel="{Binding RadarCompareLabel}" />
-                                    </Border>
-                                </Grid>
-
-                                <!-- 最为频繁 -->
-                                <Grid Margin="10,0,0,10" Width="{Binding TopListWidth}" Height="400" VerticalAlignment="Top">
-                                    <Grid.RowDefinitions>
-                                        <RowDefinition Height="auto" />
-                                        <RowDefinition Height="*" />
-                                    </Grid.RowDefinitions>
-                                    <TextBlock Text="{DynamicResource MostFrequent}" Foreground="{DynamicResource SubTextBrush}" FontSize="15"
-                                               Margin="0,20,0,5" />
-                                    <Border Grid.Row="1" Margin="0,5,0,0"
-                                            Background="{DynamicResource CardBgBrush}"
-                                            Padding="20" CornerRadius="8" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1">
-                                        <charts:ListChart IsLoading="{Binding IsLoading}" MenuType="App" Data="{Binding TopData}" ClickCommand="{Binding ToDetailCommand}" IsCanScroll="False" />
-                                    </Border>
-                                </Grid>
-                            </WrapPanel>
-                        </StackPanel>
+                <TextBlock Text="{Binding PeriodSubtitle}"
+                           FontSize="12"
+                           Foreground="{DynamicResource SubTextBrush}"
+                           VerticalAlignment="Center"
+                           IsVisible="{Binding PeriodSubtitle, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
             </StackPanel>
-        </ScrollViewer>
-    </Grid>
+
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                <Grid VerticalAlignment="Center">
+                    <base:View Condition="0" Value="{Binding TabbarSelectedIndex}">
+                        <select:DateSelect Date="{Binding Date,Mode=TwoWay}" />
+                    </base:View>
+                    <base:View Condition="1" Value="{Binding TabbarSelectedIndex}">
+                        <select:DateSelect Date="{Binding WeekDate,Mode=TwoWay}" SelectType="Week" />
+                    </base:View>
+                    <base:View Condition="2" Value="{Binding TabbarSelectedIndex}">
+                        <select:DateSelect Date="{Binding MonthDate,Mode=TwoWay}" SelectType="Month" />
+                    </base:View>
+                    <base:View Condition="3" Value="{Binding TabbarSelectedIndex}">
+                        <select:DateSelect Date="{Binding YearDate,Mode=TwoWay}" SelectType="Year" />
+                    </base:View>
+                </Grid>
+
+                <select:TabSwitch IsShowIcon="False"
+                                  SelectedItem="{Binding SelectedPeriod,Mode=TwoWay}"
+                                  Options="{Binding PeriodOptions}" />
+            </StackPanel>
+        </Grid>
+
+        <!-- 错误提示条 -->
+        <Border IsVisible="{Binding HasEntityError}"
+                Background="{DynamicResource CardBgBrush}"
+                BorderBrush="{DynamicResource ThemeBrush}"
+                BorderThickness="1"
+                CornerRadius="{StaticResource RadiusMedium}"
+                Padding="14,10">
+            <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="{Binding EntityErrorText}" FontSize="12" TextWrapping="Wrap"
+                           Foreground="{DynamicResource SubTextBrush}" VerticalAlignment="Center" />
+                <Button Grid.Column="1" Margin="12,0,0,0" Padding="10,0" Height="28"
+                        Content="{DynamicResource Retry}"
+                        Command="{Binding RefreshCommand}" />
+            </Grid>
+        </Border>
+
+        <!-- ═══ Row 1：4 张紧凑 KPI 卡片 ═══ -->
+        <Grid ColumnDefinitions="*,10,*,10,*,10,*">
+
+            <!-- 1. 总使用时长（点击进全部排行） -->
+            <Border Grid.Column="0" Classes="statCard clickable"
+                    Tag="all"
+                    PointerReleased="OnClickableStatCardPointerReleased">
+                <StackPanel Spacing="4">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <StackPanel Orientation="Horizontal" Spacing="5">
+                            <base:Icon IconType="Stopwatch" FontSize="12"
+                                       Foreground="{DynamicResource SubTextBrush}" VerticalAlignment="Center" />
+                            <TextBlock Classes="cardCaption" Text="{DynamicResource CategoryTotalUsage}"
+                                       TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <base:Icon Grid.Column="1" IconType="ChevronRight" FontSize="10"
+                                   Foreground="{DynamicResource SubTextBrush}" Opacity="0.65"
+                                   VerticalAlignment="Center" />
+                    </Grid>
+                    <TextBlock Classes="statValue" Text="{Binding TotalDurationText}"
+                               TextTrimming="CharacterEllipsis" Margin="0,2,0,0" />
+                    <StackPanel Orientation="Horizontal" Spacing="5">
+                        <base:View Condition="=1" Value="{Binding DiffTotalTimeType}">
+                            <StackPanel Orientation="Horizontal" Spacing="3">
+                                <base:Icon VerticalAlignment="Center" IconType="ArrowUp8" FontSize="10"
+                                           Foreground="{DynamicResource SuccessBrush}" />
+                                <TextBlock FontSize="11.5" FontWeight="SemiBold" FontFeatures="tnum"
+                                           Foreground="{DynamicResource SuccessBrush}"
+                                           Text="{Binding DiffTotalTimeValue}" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </base:View>
+                        <base:View Condition="=0" Value="{Binding DiffTotalTimeType}">
+                            <base:Icon VerticalAlignment="Center" IconType="SubtractBold" FontSize="10"
+                                       Foreground="{DynamicResource SubTextBrush}" />
+                        </base:View>
+                        <base:View Condition="=-1" Value="{Binding DiffTotalTimeType}">
+                            <StackPanel Orientation="Horizontal" Spacing="3">
+                                <base:Icon VerticalAlignment="Center" IconType="ArrowDown8" FontSize="10"
+                                           Foreground="{DynamicResource DangerBrush}" />
+                                <TextBlock FontSize="11.5" FontWeight="SemiBold" FontFeatures="tnum"
+                                           Foreground="{DynamicResource DangerBrush}"
+                                           Text="{Binding DiffTotalTimeValue}" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </base:View>
+                        <TextBlock Classes="cardCaption num" Text="{Binding TotalDeltaDiffText}"
+                                   TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <!-- 2. 活跃实体（点击进全部排行） -->
+            <Border Grid.Column="2" Classes="statCard clickable"
+                    Tag="all"
+                    PointerReleased="OnClickableStatCardPointerReleased">
+                <StackPanel Spacing="4">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <StackPanel Orientation="Horizontal" Spacing="5">
+                            <base:Icon IconType="Apps" FontSize="12"
+                                       Foreground="{DynamicResource SubTextBrush}" VerticalAlignment="Center" />
+                            <TextBlock Classes="cardCaption" Text="{DynamicResource InsightEntities}"
+                                       TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <base:Icon Grid.Column="1" IconType="ChevronRight" FontSize="10"
+                                   Foreground="{DynamicResource SubTextBrush}" Opacity="0.65"
+                                   VerticalAlignment="Center" />
+                    </Grid>
+                    <TextBlock Classes="statValue" Margin="0,2,0,0">
+                        <Run Text="{Binding AppCount}" />
+                        <Run Text="个" FontSize="12" FontWeight="Normal"
+                             Foreground="{DynamicResource SubTextBrush}" />
+                    </TextBlock>
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <TextBlock Classes="cardCaption num" Text="{Binding EntitySplitText}"
+                                   TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                        <base:View Condition="=1" Value="{Binding DiffAppCountType}">
+                            <StackPanel Orientation="Horizontal" Spacing="2">
+                                <base:Icon VerticalAlignment="Center" IconType="ArrowUp8" FontSize="9"
+                                           Foreground="{DynamicResource SuccessBrush}" />
+                                <TextBlock FontSize="11" FontFeatures="tnum"
+                                           Foreground="{DynamicResource SuccessBrush}"
+                                           Text="{Binding DiffAppCountValue}" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </base:View>
+                        <base:View Condition="=-1" Value="{Binding DiffAppCountType}">
+                            <StackPanel Orientation="Horizontal" Spacing="2">
+                                <base:Icon VerticalAlignment="Center" IconType="ArrowDown8" FontSize="9"
+                                           Foreground="{DynamicResource SubTextBrush}" />
+                                <TextBlock FontSize="11" FontFeatures="tnum"
+                                           Foreground="{DynamicResource SubTextBrush}"
+                                           Text="{Binding DiffAppCountValue}" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </base:View>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <!-- 3. 峰值时段 / 日均时长 -->
+            <Border Grid.Column="4" Classes="statCard">
+                <StackPanel Spacing="4">
+                    <StackPanel Orientation="Horizontal" Spacing="5">
+                        <base:Icon IconType="StockUp" FontSize="12"
+                                   Foreground="{DynamicResource SubTextBrush}" VerticalAlignment="Center" />
+                        <TextBlock Classes="cardCaption" Text="{Binding PeakOrAvgCaption}"
+                                   TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                    </StackPanel>
+                    <TextBlock Classes="statValue" Margin="0,2,0,0" TextTrimming="CharacterEllipsis">
+                        <Run Text="{Binding PeakOrAvgValue}" />
+                        <Run Text=" " />
+                        <Run Text="{Binding PeakOrAvgUnit}" FontSize="12" FontWeight="Normal"
+                             Foreground="{DynamicResource SubTextBrush}" />
+                    </TextBlock>
+                    <TextBlock Classes="cardCaption num" Text="{Binding PeakOrAvgSubText}"
+                               TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding PeakOrAvgSubText}" />
+                </StackPanel>
+            </Border>
+
+            <!-- 4. 最长专注与活跃跨度 -->
+            <Border Grid.Column="6" Classes="statCard" ToolTip.Tip="{Binding FocusDetailText}">
+                <StackPanel Spacing="4">
+                    <StackPanel Orientation="Horizontal" Spacing="5">
+                        <base:Icon IconType="ScreenTime" FontSize="12"
+                                   Foreground="{DynamicResource SubTextBrush}" VerticalAlignment="Center" />
+                        <TextBlock Classes="cardCaption" Text="{DynamicResource ChartLongestFocus}"
+                                   TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                    </StackPanel>
+                    <TextBlock Classes="statValue" Margin="0,2,0,0" TextTrimming="CharacterEllipsis">
+                        <Run Text="{Binding FocusValue}" />
+                        <Run Text=" " />
+                        <Run Text="{Binding FocusSubLabel}" FontSize="12" FontWeight="Normal"
+                             Foreground="{DynamicResource SubTextBrush}" />
+                    </TextBlock>
+                    <TextBlock Classes="cardCaption num" Text="{Binding FocusDetailText}"
+                               TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+            </Border>
+        </Grid>
+
+        <!-- ═══ Row 2：时段分布主图卡（带对比开关与点击钻取抽屉） ═══ -->
+        <Border Classes="card" Padding="16,14">
+            <StackPanel Spacing="10">
+                <Grid ColumnDefinitions="*,Auto">
+                    <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                        <TextBlock Classes="cardTitle" Text="{Binding TrendTitle}" VerticalAlignment="Center" />
+
+                        <Border Background="{DynamicResource Surface3Brush}"
+                                CornerRadius="{StaticResource RadiusSmall}"
+                                Padding="8,2"
+                                IsVisible="{Binding !HasSelectedColumn}"
+                                VerticalAlignment="Center">
+                            <TextBlock FontSize="11" Foreground="{DynamicResource SubTextBrush}"
+                                       Text="{DynamicResource ChartClickBarHint}" />
+                        </Border>
+
+                        <Button Classes="subtle"
+                                Padding="8,2"
+                                Background="{DynamicResource ThemeTintBrush}"
+                                IsVisible="{Binding HasSelectedColumn}"
+                                Command="{Binding ClearColumnSelectionCommand}"
+                                VerticalAlignment="Center">
+                            <StackPanel Orientation="Horizontal" Spacing="5">
+                                <TextBlock FontSize="11" FontWeight="SemiBold" FontFeatures="tnum"
+                                           Foreground="{DynamicResource ThemeBrush}"
+                                           Text="{Binding SelectedColumnSummary}" />
+                                <TextBlock FontSize="11" Foreground="{DynamicResource ThemeBrush}"
+                                           Text="×" />
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                        <TextBlock Classes="cardCaption num" Text="{Binding TrendPeakText}"
+                                   IsVisible="{Binding TrendPeakText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                   VerticalAlignment="Center" />
+                        <TextBlock Classes="cardCaption num" Text="{Binding TrendAvgText}"
+                                   IsVisible="{Binding TrendAvgText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                   VerticalAlignment="Center" />
+                        <toggle:Toggle TextPosition="Left"
+                                       OnText="{Binding CompareToggleText}"
+                                       OffText="{Binding CompareToggleText}"
+                                       IsChecked="{Binding IsCompareEnabled,Mode=TwoWay}"
+                                       VerticalAlignment="Center" />
+                    </StackPanel>
+                </Grid>
+
+                <charts:ColumnChart IsStack="True"
+                                    IsShowTotal="False"
+                                    DataValueType="Seconds"
+                                    ColumnSelectedIndex="{Binding ColumnSelectedIndex,Mode=TwoWay}"
+                                    DataMaximum="{Binding DataMaximum}"
+                                    NameIndexStart="{Binding NameIndexStart}"
+                                    Data="{Binding Data}"
+                                    CompareValues="{Binding CompareValues}"
+                                    IsCompareVisible="{Binding IsCompareEnabled}"
+                                    IsCanColumnSelect="{Binding IsCanColumnSelect}" />
+
+                <!-- 选中柱子时展开的时段明细抽屉 -->
+                <Border IsVisible="{Binding HasSelectedColumn}"
+                        Background="{DynamicResource Surface3Brush}"
+                        BorderBrush="{DynamicResource CardBorderBrush}"
+                        BorderThickness="1"
+                        CornerRadius="{StaticResource RadiusSmall}"
+                        Padding="12,10">
+                    <StackPanel Spacing="8">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                <base:Icon Foreground="{DynamicResource ThemeBrush}"
+                                           IconType="Calendar" FontSize="13" VerticalAlignment="Center" />
+                                <TextBlock FontSize="12.5" FontWeight="SemiBold" FontFeatures="tnum"
+                                           Foreground="{DynamicResource DefaultTextBrush}"
+                                           Text="{Binding SelectedColumnSummary}"
+                                           VerticalAlignment="Center" />
+                            </StackPanel>
+                            <Button Grid.Column="1" Classes="subtle" Padding="8,2"
+                                    Command="{Binding ClearColumnSelectionCommand}">
+                                <TextBlock FontSize="11" Foreground="{DynamicResource SubTextBrush}"
+                                           Text="{DynamicResource ChartClearSelection}" />
+                            </Button>
+                        </Grid>
+
+                        <base:View Value="{Binding DayHoursData}" Condition="not empty">
+                            <charts:ListChart IsLoading="{Binding IsLoading}"
+                                              IsSearch="True"
+                                              MaxHeight="250"
+                                              MenuType="App"
+                                              Data="{Binding DayHoursData}"
+                                              IsShowBadge="True"
+                                              BadgeClickCommand="{Binding CategoryClickCommand}"
+                                              ClickCommand="{Binding ToDetailCommand}" />
+                        </base:View>
+                        <base:View Value="{Binding DayHoursData}" Condition="empty">
+                            <base:EmptyData IsLoading="{Binding IsLoading}" />
+                        </base:View>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </Border>
+
+        <!-- ═══ Row 3：双栏分析（左：分类雷达图+明细表 | 右：增强高频排行） ═══ -->
+        <Grid ColumnDefinitions="115*,14,85*">
+
+            <!-- 左卡：分类分布与环比 -->
+            <Border Grid.Column="0" Classes="card" Padding="16,14">
+                <Grid RowDefinitions="Auto,*">
+                    <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,10">
+                        <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                            <TextBlock Classes="cardTitle" Text="{DynamicResource ChartCategoryBreakdownTitle}"
+                                       VerticalAlignment="Center" />
+                            <Border Background="{DynamicResource Surface3Brush}"
+                                    CornerRadius="{StaticResource RadiusSmall}"
+                                    Padding="7,2" VerticalAlignment="Center">
+                                <TextBlock FontSize="10.5" Foreground="{DynamicResource SubTextBrush}"
+                                           Text="{DynamicResource ChartCategoryClickHint}" />
+                            </Border>
+                        </StackPanel>
+
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10"
+                                    VerticalAlignment="Center" IsVisible="{Binding HasRadarCompare}">
+                            <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                                <Border Width="7" Height="7" CornerRadius="3.5"
+                                        Background="{DynamicResource ThemeBrush}" VerticalAlignment="Center" />
+                                <TextBlock Text="{DynamicResource RadarCurrent}" FontSize="11"
+                                           Foreground="{DynamicResource SubTextBrush}" VerticalAlignment="Center" />
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                                <Border Width="10" Height="2" CornerRadius="1"
+                                        Background="{DynamicResource SubTextBrush}"
+                                        Opacity="0.55" VerticalAlignment="Center" />
+                                <TextBlock Text="{Binding RadarCompareLabel}" FontSize="11"
+                                           Foreground="{DynamicResource SubTextBrush}" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Grid>
+
+                    <Grid Grid.Row="1" ColumnDefinitions="Auto,*">
+                        <Border Grid.Column="0"
+                                Width="222" Height="228"
+                                Margin="0,0,10,0"
+                                VerticalAlignment="Center"
+                                IsVisible="{Binding HasRadarData}">
+                            <charts:RadarChartView Margin="8,6"
+                                                   HorizontalAlignment="Stretch"
+                                                   VerticalAlignment="Stretch"
+                                                   Data="{Binding RadarData}"
+                                                   CompareData="{Binding PrevRadarData}"
+                                                   CompareLabel="{Binding RadarCompareLabel}" />
+                        </Border>
+
+                        <ScrollViewer Grid.Column="1" MaxHeight="252"
+                                      VerticalScrollBarVisibility="Auto"
+                                      HorizontalScrollBarVisibility="Disabled">
+                            <StackPanel>
+                                <ItemsControl ItemsSource="{Binding CategoryBreakdown}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="models:ChartCategoryBreakdownItem">
+                                            <Button Classes="subtleRow"
+                                                    IsEnabled="{Binding IsClickable}"
+                                                    ToolTip.Tip="{Binding TooltipText}"
+                                                    Command="{Binding $parent[UserControl].((vm:ChartPageViewModel)DataContext).CategoryClickCommand}"
+                                                    CommandParameter="{Binding}">
+                                                <Grid ColumnDefinitions="Auto,52,*,Auto,Auto,Auto">
+                                                    <Border Width="8" Height="8" CornerRadius="4"
+                                                            VerticalAlignment="Center"
+                                                            Background="{Binding Color, Converter={StaticResource HexToColor}}" />
+                                                    <TextBlock Grid.Column="1" Margin="6,0,6,0" FontSize="12"
+                                                               Text="{Binding Name}"
+                                                               TextTrimming="CharacterEllipsis"
+                                                               Foreground="{DynamicResource DefaultTextBrush}"
+                                                               VerticalAlignment="Center" />
+                                                    <Grid Grid.Column="2" VerticalAlignment="Center" Margin="0,0,8,0">
+                                                        <Border Height="9" CornerRadius="4.5"
+                                                                Background="{DynamicResource Surface3Brush}" />
+                                                        <base:RatioBar Height="9" CornerRadius="4.5" MinWidth="4"
+                                                                       VerticalAlignment="Center"
+                                                                       Ratio="{Binding CompareRatio}"
+                                                                       BarBrush="{Binding CompareColor, Converter={StaticResource HexToColor}}" />
+                                                        <base:RatioBar Height="5" CornerRadius="2.5" MinWidth="4"
+                                                                       VerticalAlignment="Center"
+                                                                       Ratio="{Binding Ratio}"
+                                                                       BarBrush="{Binding Color, Converter={StaticResource HexToColor}}" />
+                                                    </Grid>
+                                                    <TextBlock Grid.Column="3" FontSize="11.5" FontFeatures="tnum"
+                                                               Margin="0,0,6,0"
+                                                               Text="{Binding DurationText}"
+                                                               Foreground="{DynamicResource DefaultTextBrush}"
+                                                               VerticalAlignment="Center" />
+                                                    <TextBlock Grid.Column="4" FontSize="11" FontFeatures="tnum"
+                                                               Width="38" TextAlignment="Right"
+                                                               Margin="0,0,6,0"
+                                                               Text="{Binding ShareText}"
+                                                               Foreground="{DynamicResource SubTextBrush}"
+                                                               VerticalAlignment="Center" />
+                                                    <Grid Grid.Column="5" Width="40" VerticalAlignment="Center">
+                                                        <TextBlock FontSize="11" FontWeight="SemiBold" FontFeatures="tnum"
+                                                                   HorizontalAlignment="Right"
+                                                                   Foreground="{DynamicResource SuccessBrush}"
+                                                                   Text="{Binding DeltaText}"
+                                                                   IsVisible="{Binding IsUp}" />
+                                                        <TextBlock FontSize="11" FontWeight="SemiBold" FontFeatures="tnum"
+                                                                   HorizontalAlignment="Right"
+                                                                   Foreground="{DynamicResource DangerBrush}"
+                                                                   Text="{Binding DeltaText}"
+                                                                   IsVisible="{Binding IsDown}" />
+                                                        <TextBlock FontSize="11" FontFeatures="tnum"
+                                                                   HorizontalAlignment="Right"
+                                                                   Foreground="{DynamicResource SubTextBrush}"
+                                                                   Text="{Binding DeltaText}"
+                                                                   IsVisible="{Binding IsFlat}" />
+                                                    </Grid>
+                                                </Grid>
+                                            </Button>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+
+                                <base:EmptyData IsVisible="{Binding !CategoryBreakdown.Count}"
+                                                IsLoading="{Binding IsLoading}" />
+                            </StackPanel>
+                        </ScrollViewer>
+                    </Grid>
+                </Grid>
+            </Border>
+
+            <!-- 右卡：高频排行（全部 / 应用 / 网站切换 + 分类徽章 + 占比 + 涨跌） -->
+            <Border Grid.Column="2" Classes="card" Padding="16,14">
+                <Grid RowDefinitions="Auto,*">
+                    <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,10">
+                        <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                            <TextBlock Classes="cardTitle" Text="{DynamicResource ChartTopRankingTitle}"
+                                       VerticalAlignment="Center" />
+                            <select:TabSwitch x:Name="RankingFilterSwitch"
+                                              IsShowIcon="False"
+                                              VerticalAlignment="Center"
+                                              SelectedItem="{Binding SelectedRankingFilter,Mode=TwoWay}"
+                                              Options="{Binding RankingFilterOptions}" />
+                        </StackPanel>
+
+                        <Button Grid.Column="1" Classes="subtle" Padding="6,2"
+                                VerticalAlignment="Center"
+                                Command="{Binding OpenRankingCommand}"
+                                CommandParameter="ranking">
+                            <StackPanel Orientation="Horizontal" Spacing="3">
+                                <TextBlock Text="{DynamicResource ViewAllRanking}" FontSize="11"
+                                           Foreground="{DynamicResource SubTextBrush}" VerticalAlignment="Center" />
+                                <base:Icon IconType="ChevronRight" FontSize="9"
+                                           Foreground="{DynamicResource SubTextBrush}" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+                    </Grid>
+
+                    <ScrollViewer Grid.Row="1" MaxHeight="252"
+                                  VerticalScrollBarVisibility="Auto"
+                                  HorizontalScrollBarVisibility="Disabled">
+                        <StackPanel>
+                            <ItemsControl ItemsSource="{Binding RankingRows}" IsVisible="{Binding HasRankingRows}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="models:ChartRankingRowItem">
+                                        <Button Classes="subtleRow"
+                                                Command="{Binding $parent[UserControl].((vm:ChartPageViewModel)DataContext).OpenEntityDetailCommand}"
+                                                CommandParameter="{Binding}">
+                                            <Grid ColumnDefinitions="Auto,*,Auto">
+                                                <Border Width="24" Height="24" CornerRadius="6"
+                                                        Background="{DynamicResource ListItemIconBgBrush}"
+                                                        Margin="0,0,9,0" VerticalAlignment="Center">
+                                                    <base:Img Width="18" Height="18" DecodeWidth="18"
+                                                              URL="{Binding Icon}"
+                                                              FallbackText="{Binding FallbackText}"
+                                                              HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                </Border>
+
+                                                <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center" Margin="0,0,10,0">
+                                                    <StackPanel Orientation="Horizontal" Spacing="6">
+                                                        <TextBlock FontSize="12.5" FontWeight="Medium"
+                                                                   Text="{Binding Name}"
+                                                                   TextTrimming="CharacterEllipsis"
+                                                                   MaxWidth="160"
+                                                                   Foreground="{DynamicResource DefaultTextBrush}"
+                                                                   VerticalAlignment="Center" />
+                                                        <Border CornerRadius="4" Padding="5,1"
+                                                                IsVisible="{Binding HasCategory}"
+                                                                Background="{Binding CategoryBgColor, Converter={StaticResource HexToColor}}"
+                                                                VerticalAlignment="Center">
+                                                            <TextBlock FontSize="10"
+                                                                       Text="{Binding CategoryName}"
+                                                                       Foreground="{Binding CategoryColor, Converter={StaticResource HexToColor}}" />
+                                                        </Border>
+                                                    </StackPanel>
+                                                    <Grid Height="4">
+                                                        <Border CornerRadius="2" Background="{DynamicResource Surface3Brush}" />
+                                                        <base:RatioBar Height="4" CornerRadius="2" MinWidth="4"
+                                                                       Ratio="{Binding BarRatio}"
+                                                                       BarBrush="{DynamicResource ThemeBrush}" />
+                                                    </Grid>
+                                                </StackPanel>
+
+                                                <StackPanel Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center" Spacing="1">
+                                                    <TextBlock FontSize="12" FontWeight="SemiBold" FontFeatures="tnum"
+                                                               HorizontalAlignment="Right"
+                                                               Text="{Binding DurationText}"
+                                                               Foreground="{DynamicResource DefaultTextBrush}" />
+                                                    <StackPanel Orientation="Horizontal" Spacing="5" HorizontalAlignment="Right">
+                                                        <TextBlock FontSize="10.5" FontFeatures="tnum"
+                                                                   Text="{Binding ShareText}"
+                                                                   Foreground="{DynamicResource SubTextBrush}" />
+                                                        <TextBlock FontSize="10.5" FontWeight="SemiBold" FontFeatures="tnum"
+                                                                   Text="{Binding DeltaText}"
+                                                                   Foreground="{DynamicResource SuccessBrush}"
+                                                                   IsVisible="{Binding IsUp}" />
+                                                        <TextBlock FontSize="10.5" FontFeatures="tnum"
+                                                                   Text="{Binding DeltaText}"
+                                                                   Foreground="{DynamicResource SubTextBrush}"
+                                                                   IsVisible="{Binding IsDown}" />
+                                                        <TextBlock FontSize="10.5" FontFeatures="tnum"
+                                                                   Text="{Binding DeltaText}"
+                                                                   Foreground="{DynamicResource SubTextBrush}"
+                                                                   IsVisible="{Binding IsFlat}" />
+                                                    </StackPanel>
+                                                </StackPanel>
+                                            </Grid>
+                                        </Button>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+
+                            <base:EmptyData IsVisible="{Binding !HasRankingRows}"
+                                            IsLoading="{Binding IsLoading}" />
+                        </StackPanel>
+                    </ScrollViewer>
+                </Grid>
+            </Border>
+        </Grid>
+
+        <!-- ═══ Row 4：底部洞察双栏（左：较上期显著变化 | 右：应用/网站构成与活跃节律） ═══ -->
+        <Grid ColumnDefinitions="*,14,*">
+
+            <!-- 左卡：显著变化 -->
+            <Border Grid.Column="0" Classes="card" Padding="16,14">
+                <StackPanel Spacing="10">
+                    <TextBlock Classes="cardTitle" Text="{Binding MoversTitle}" />
+
+                    <Grid ColumnDefinitions="*,12,*">
+                        <!-- 增长最多 -->
+                        <StackPanel Grid.Column="0" Spacing="6">
+                            <StackPanel Orientation="Horizontal" Spacing="5">
+                                <base:Icon IconType="ArrowUp8" FontSize="10"
+                                           Foreground="{DynamicResource SuccessBrush}" VerticalAlignment="Center" />
+                                <TextBlock FontSize="11.5" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource SuccessBrush}"
+                                           Text="{DynamicResource ChartMoversRising}" />
+                            </StackPanel>
+
+                            <ItemsControl ItemsSource="{Binding RisingMovers}" IsVisible="{Binding HasRisingMovers}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="models:ChartMoverItem">
+                                        <Button Classes="moverRow" Margin="0,0,0,5"
+                                                Command="{Binding $parent[UserControl].((vm:ChartPageViewModel)DataContext).OpenEntityDetailCommand}"
+                                                CommandParameter="{Binding}">
+                                            <Grid ColumnDefinitions="Auto,*,Auto">
+                                                <base:Img Width="16" Height="16" DecodeWidth="16" Margin="0,0,7,0"
+                                                          URL="{Binding Icon}"
+                                                          FallbackText="{Binding FallbackText}"
+                                                          VerticalAlignment="Center" />
+                                                <TextBlock Grid.Column="1" FontSize="12"
+                                                           Text="{Binding Name}"
+                                                           TextTrimming="CharacterEllipsis"
+                                                           Foreground="{DynamicResource DefaultTextBrush}"
+                                                           VerticalAlignment="Center" />
+                                                <TextBlock Grid.Column="2" FontSize="11.5" FontWeight="SemiBold"
+                                                           FontFeatures="tnum" Margin="6,0,0,0"
+                                                           Foreground="{DynamicResource SuccessBrush}"
+                                                           Text="{Binding DeltaText}"
+                                                           VerticalAlignment="Center" />
+                                            </Grid>
+                                        </Button>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+
+                            <TextBlock FontSize="11.5" Foreground="{DynamicResource SubTextBrush}"
+                                       Text="{DynamicResource ChartMoversEmpty}"
+                                       IsVisible="{Binding !HasRisingMovers}" />
+                        </StackPanel>
+
+                        <!-- 下降最多 -->
+                        <StackPanel Grid.Column="2" Spacing="6">
+                            <StackPanel Orientation="Horizontal" Spacing="5">
+                                <base:Icon IconType="ArrowDown8" FontSize="10"
+                                           Foreground="{DynamicResource DangerBrush}" VerticalAlignment="Center" />
+                                <TextBlock FontSize="11.5" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource DangerBrush}"
+                                           Text="{DynamicResource ChartMoversFalling}" />
+                            </StackPanel>
+
+                            <ItemsControl ItemsSource="{Binding FallingMovers}" IsVisible="{Binding HasFallingMovers}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="models:ChartMoverItem">
+                                        <Button Classes="moverRow" Margin="0,0,0,5"
+                                                Command="{Binding $parent[UserControl].((vm:ChartPageViewModel)DataContext).OpenEntityDetailCommand}"
+                                                CommandParameter="{Binding}">
+                                            <Grid ColumnDefinitions="Auto,*,Auto">
+                                                <base:Img Width="16" Height="16" DecodeWidth="16" Margin="0,0,7,0"
+                                                          URL="{Binding Icon}"
+                                                          FallbackText="{Binding FallbackText}"
+                                                          VerticalAlignment="Center" />
+                                                <TextBlock Grid.Column="1" FontSize="12"
+                                                           Text="{Binding Name}"
+                                                           TextTrimming="CharacterEllipsis"
+                                                           Foreground="{DynamicResource DefaultTextBrush}"
+                                                           VerticalAlignment="Center" />
+                                                <TextBlock Grid.Column="2" FontSize="11.5" FontWeight="SemiBold"
+                                                           FontFeatures="tnum" Margin="6,0,0,0"
+                                                           Foreground="{DynamicResource DangerBrush}"
+                                                           Text="{Binding DeltaText}"
+                                                           VerticalAlignment="Center" />
+                                            </Grid>
+                                        </Button>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+
+                            <TextBlock FontSize="11.5" Foreground="{DynamicResource SubTextBrush}"
+                                       Text="{DynamicResource ChartMoversEmpty}"
+                                       IsVisible="{Binding !HasFallingMovers}" />
+                        </StackPanel>
+                    </Grid>
+                </StackPanel>
+            </Border>
+
+            <!-- 右卡：应用 / 网站构成与活跃节律 -->
+            <Border Grid.Column="2" Classes="card" Padding="16,14">
+                <StackPanel Spacing="10">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <TextBlock Classes="cardTitle" Text="{DynamicResource ChartMixAndRhythmTitle}"
+                                   VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="1" Classes="cardCaption num"
+                                   Text="{Binding WebPageCountText}"
+                                   VerticalAlignment="Center" />
+                    </Grid>
+
+                    <!-- 应用 vs 网站占比条 -->
+                    <StackPanel Spacing="6">
+                        <Border Height="10" CornerRadius="5"
+                                Background="{DynamicResource Surface3Brush}"
+                                ClipToBounds="True">
+                            <Grid>
+                                <Border Background="{DynamicResource Accent2Brush}"
+                                        IsVisible="{Binding HasMixData}" />
+                                <base:RatioBar Height="10" CornerRadius="0" MinWidth="0"
+                                               Ratio="{Binding AppMixRatio}"
+                                               BarBrush="{DynamicResource ThemeBrush}" />
+                            </Grid>
+                        </Border>
+
+                        <Grid ColumnDefinitions="*,Auto">
+                            <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                <Border Width="8" Height="8" CornerRadius="4"
+                                        Background="{DynamicResource ThemeBrush}" VerticalAlignment="Center" />
+                                <TextBlock FontSize="12" Foreground="{DynamicResource SubTextBrush}"
+                                           Text="{DynamicResource ChartDesktopApps}" VerticalAlignment="Center" />
+                                <TextBlock FontSize="12" FontWeight="SemiBold" FontFeatures="tnum"
+                                           Foreground="{DynamicResource DefaultTextBrush}"
+                                           Text="{Binding AppMixDurationText}" VerticalAlignment="Center" />
+                                <TextBlock FontSize="11.5" FontFeatures="tnum"
+                                           Foreground="{DynamicResource SubTextBrush}"
+                                           Text="{Binding AppMixShareText}" VerticalAlignment="Center" />
+                            </StackPanel>
+
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                <Border Width="8" Height="8" CornerRadius="4"
+                                        Background="{DynamicResource Accent2Brush}" VerticalAlignment="Center" />
+                                <TextBlock FontSize="12" Foreground="{DynamicResource SubTextBrush}"
+                                           Text="{DynamicResource ChartWebBrowsing}" VerticalAlignment="Center" />
+                                <TextBlock FontSize="12" FontWeight="SemiBold" FontFeatures="tnum"
+                                           Foreground="{DynamicResource DefaultTextBrush}"
+                                           Text="{Binding SiteMixDurationText}" VerticalAlignment="Center" />
+                                <TextBlock FontSize="11.5" FontFeatures="tnum"
+                                           Foreground="{DynamicResource SubTextBrush}"
+                                           Text="{Binding SiteMixShareText}" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Grid>
+                    </StackPanel>
+
+                    <!-- 活跃节律分段卡片 -->
+                    <ItemsControl ItemsSource="{Binding RhythmBands}" Margin="-4,2,-4,0">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <UniformGrid Rows="1" Columns="{Binding RhythmColumns}" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="models:ChartRhythmBandItem">
+                                <Border Background="{DynamicResource Surface3Brush}"
+                                        CornerRadius="{StaticResource RadiusSmall}"
+                                        Padding="10,8" Margin="4,0">
+                                    <StackPanel Spacing="4">
+                                        <TextBlock FontSize="11" Foreground="{DynamicResource SubTextBrush}"
+                                                   Text="{Binding Label}" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock FontSize="13" FontWeight="SemiBold" FontFeatures="tnum"
+                                                   Foreground="{DynamicResource DefaultTextBrush}"
+                                                   Text="{Binding ValueText}" />
+                                        <Grid Height="4">
+                                            <Border CornerRadius="2" Background="{DynamicResource CardBorderBrush}" />
+                                            <base:RatioBar Height="4" CornerRadius="2" MinWidth="3"
+                                                           Ratio="{Binding Ratio}"
+                                                           BarBrush="{DynamicResource ThemeBrush}" />
+                                        </Grid>
+                                        <TextBlock FontSize="10.5" FontFeatures="tnum"
+                                                   Foreground="{DynamicResource SubTextBrush}"
+                                                   Text="{Binding SubText}"
+                                                   TextTrimming="CharacterEllipsis"
+                                                   IsVisible="{Binding HasSubText}" />
+                                    </StackPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
+        </Grid>
+
+    </StackPanel>
 </UserControl>

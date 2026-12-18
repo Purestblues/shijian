@@ -92,6 +92,14 @@ public class ColumnChart : TemplatedControl
         AvaloniaProperty.RegisterDirect<ColumnChart, double>(
             nameof(ValuesPopupHorizontalOffset), o => o.ValuesPopupHorizontalOffset, (o, v) => o.ValuesPopupHorizontalOffset = v);
 
+    public static readonly DirectProperty<ColumnChart, IEnumerable<double>?> CompareValuesProperty =
+        AvaloniaProperty.RegisterDirect<ColumnChart, IEnumerable<double>?>(
+            nameof(CompareValues), o => o.CompareValues, (o, v) => o.CompareValues = v);
+
+    public static readonly DirectProperty<ColumnChart, bool> IsCompareVisibleProperty =
+        AvaloniaProperty.RegisterDirect<ColumnChart, bool>(
+            nameof(IsCompareVisible), o => o.IsCompareVisible, (o, v) => o.IsCompareVisible = v);
+
     private IEnumerable<ChartsDataModel> _data = [];
     private double _dataMaximum;
     private int _nameIndexStart;
@@ -111,6 +119,8 @@ public class ColumnChart : TemplatedControl
     private bool _isShowValuesPopup;
     private Control _valuesPopupPlacementTarget;
     private double _valuesPopupHorizontalOffset;
+    private IEnumerable<double>? _compareValues;
+    private bool _isCompareVisible;
 
     private ColumnChartCanvas? _chartCanvas;
     private EmptyData? _emptyDataView;
@@ -135,6 +145,8 @@ public class ColumnChart : TemplatedControl
     public bool IsShowValuesPopup { get => _isShowValuesPopup; set => SetAndRaise(IsShowValuesPopupProperty, ref _isShowValuesPopup, value); }
     public Control ValuesPopupPlacementTarget { get => _valuesPopupPlacementTarget; set => SetAndRaise(ValuesPopupPlacementTargetProperty, ref _valuesPopupPlacementTarget, value); }
     public double ValuesPopupHorizontalOffset { get => _valuesPopupHorizontalOffset; set => SetAndRaise(ValuesPopupHorizontalOffsetProperty, ref _valuesPopupHorizontalOffset, value); }
+    public IEnumerable<double>? CompareValues { get => _compareValues; set => SetAndRaise(CompareValuesProperty, ref _compareValues, value); }
+    public bool IsCompareVisible { get => _isCompareVisible; set => SetAndRaise(IsCompareVisibleProperty, ref _isCompareVisible, value); }
 
     protected override Type StyleKeyOverride => typeof(ColumnChart);
 
@@ -204,7 +216,8 @@ public class ColumnChart : TemplatedControl
     {
         base.OnPropertyChanged(change);
         if (change.Property == DataProperty || change.Property == DataMaximumProperty ||
-            change.Property == IsStackProperty || change.Property == NameIndexStartProperty)
+            change.Property == IsStackProperty || change.Property == NameIndexStartProperty ||
+            change.Property == CompareValuesProperty || change.Property == IsCompareVisibleProperty)
         {
             UpdateVisibility();
             UpdateComputedValues();
@@ -213,6 +226,13 @@ public class ColumnChart : TemplatedControl
 
         if (change.Property == ColumnSelectedIndexProperty)
             _chartCanvas?.InvalidateVisual();
+    }
+
+    internal double[]? GetActiveCompareArray(int colCount)
+    {
+        if (!IsCompareVisible || CompareValues == null || colCount <= 0) return null;
+        var arr = CompareValues as double[] ?? CompareValues.ToArray();
+        return arr.Length == 0 ? null : arr;
     }
 
     internal void UpdateComputedValues()
@@ -236,8 +256,12 @@ public class ColumnChart : TemplatedControl
             if (max > maxValue) maxValue = max;
         }
 
+        var compareArr = GetActiveCompareArray(colValueCount);
+        var compareMax = compareArr != null ? compareArr.Take(colValueCount).DefaultIfEmpty(0).Max() : 0;
+
         if (DataMaximum > 0) maxValue = DataMaximum;
-        else if (IsStack) maxValue = tempValueArr.Max();
+        else if (IsStack) maxValue = Math.Max(tempValueArr.Max(), compareMax);
+        else maxValue = Math.Max(maxValue, compareMax);
         if (maxValue == 0) maxValue = 10;
 
         Maximum = CoverValue(maxValue);
@@ -366,9 +390,13 @@ public class ColumnChartCanvas : Control
             if (max > maxValue) maxValue = max;
         }
 
+        var compareArr = _owner.GetActiveCompareArray(colValueCount);
+        var compareMax = compareArr != null ? compareArr.Take(colValueCount).DefaultIfEmpty(0).Max() : 0;
+
         var dataMaximum = _owner.DataMaximum;
         if (dataMaximum > 0) maxValue = dataMaximum;
-        else if (_owner.IsStack) maxValue = tempValueArr.Max();
+        else if (_owner.IsStack) maxValue = Math.Max(tempValueArr.Max(), compareMax);
+        else maxValue = Math.Max(maxValue, compareMax);
         if (maxValue == 0) maxValue = 10;
 
         var columns = firstData.Values.Length;
@@ -465,6 +493,35 @@ public class ColumnChartCanvas : Control
             var textX = _plotLeft + i * _columnWidth + (_columnWidth - formattedText.Width) / 2;
             var textY = height - colNameBottomMargin - formattedText.Height;
             context.DrawText(formattedText, new Point(textX, textY));
+        }
+
+        // 绘制上期对比幽灵背柱
+        if (compareArr != null)
+        {
+            var baseCompareBrush = TryGetBrush("ChartCompareBrush")
+                                   ?? new SolidColorBrush(Color.Parse("#9D7298")) { Opacity = 0.22 };
+            var baseColor = (baseCompareBrush as ISolidColorBrush)?.Color ?? Color.Parse("#9D7298");
+            var baseOpacity = baseCompareBrush.Opacity;
+
+            for (var i = 0; i < columns && i < compareArr.Length; i++)
+            {
+                var compValue = compareArr[i];
+                if (compValue <= 0) continue;
+
+                var compHeight = Math.Min(chartHeight, compValue / maxValue * chartHeight);
+                var compWidth = Math.Min(_columnWidth - 2, colValueRectWidth + 4);
+                var compX = _plotLeft + i * _columnWidth + (_columnWidth - compWidth) / 2;
+                var compY = height - colNameHeight - compHeight;
+                var radius = Math.Min(3.0, compHeight / 2);
+
+                var brush = new SolidColorBrush(baseColor)
+                {
+                    Opacity = hasSelection && i != selectedIndex
+                        ? baseOpacity * UnselectedColumnOpacity
+                        : baseOpacity
+                };
+                context.DrawRectangle(brush, null, new Rect(compX, compY, compWidth, compHeight), radius, radius);
+            }
         }
 
         // 绘制柱子

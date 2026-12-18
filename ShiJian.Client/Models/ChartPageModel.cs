@@ -156,11 +156,50 @@ public partial class ChartPageModel : ModelBase
     private bool _hasEntityError;
     private string _entityErrorText = string.Empty;
 
-
+    private string _periodSubtitle = string.Empty;
+    private string _totalDurationText = "0s";
+    private string _totalDeltaDiffText = string.Empty;
+    private string _entitySplitText = string.Empty;
+    private string _peakOrAvgCaption = string.Empty;
+    private string _peakOrAvgValue = "0s";
+    private string _peakOrAvgUnit = string.Empty;
+    private string _peakOrAvgSubText = string.Empty;
+    private string _focusValue = "0s";
+    private string _focusSubLabel = string.Empty;
+    private string _focusDetailText = string.Empty;
+    private string _trendTitle = string.Empty;
+    private string _trendPeakText = string.Empty;
+    private string _trendAvgText = string.Empty;
+    private string _compareToggleText = string.Empty;
+    private double[] _compareValues = [];
+    private bool _isCompareEnabled = true;
+    private string _selectedColumnSummary = string.Empty;
+    private bool _hasSelectedColumn;
+    private List<ChartCategoryBreakdownItem> _categoryBreakdown = [];
+    private bool _hasRadarData;
+    private SelectItemModel? _selectedRankingFilter;
+    private List<ChartRankingRowItem> _rankingRows = [];
+    private bool _hasRankingRows;
+    private string _moversTitle = string.Empty;
+    private List<ChartMoverItem> _risingMovers = [];
+    private List<ChartMoverItem> _fallingMovers = [];
+    private bool _hasRisingMovers;
+    private bool _hasFallingMovers;
+    private string _appMixDurationText = "0s";
+    private string _appMixShareText = "0%";
+    private double _appMixRatio;
+    private string _siteMixDurationText = "0s";
+    private string _siteMixShareText = "0%";
+    private double _siteMixRatio;
+    private string _webPageCountText = string.Empty;
+    private bool _hasMixData;
+    private List<ChartRhythmBandItem> _rhythmBands = [];
+    private int _rhythmColumns = 4;
 
     private DateTime _yearDate;
 
     public List<SelectItemModel> PeriodOptions { get; set; } = [];
+    public List<SelectItemModel> RankingFilterOptions { get; set; } = [];
 
     [PageState(LookupFrom = nameof(ShowTypeOptions))]
     public new SelectItemModel ShowType
@@ -715,6 +754,279 @@ public partial class ChartPageModel : ModelBase
             _entityErrorText = value;
             OnPropertyChanged();
         }
+    }
+
+    [PageState]
+    public string PeriodSubtitle
+    {
+        get => _periodSubtitle;
+        set { _periodSubtitle = value; OnPropertyChanged(); }
+    }
+
+    [PageState]
+    public string TotalDurationText
+    {
+        get => _totalDurationText;
+        set { _totalDurationText = value; OnPropertyChanged(); }
+    }
+
+    [PageState]
+    public string TotalDeltaDiffText
+    {
+        get => _totalDeltaDiffText;
+        set { _totalDeltaDiffText = value; OnPropertyChanged(); }
+    }
+
+    [PageState]
+    public string EntitySplitText
+    {
+        get => _entitySplitText;
+        set { _entitySplitText = value; OnPropertyChanged(); }
+    }
+
+    [PageState]
+    public string PeakOrAvgCaption
+    {
+        get => _peakOrAvgCaption;
+        set { _peakOrAvgCaption = value; OnPropertyChanged(); }
+    }
+
+    [PageState]
+    public string PeakOrAvgValue
+    {
+        get => _peakOrAvgValue;
+        set { _peakOrAvgValue = value; OnPropertyChanged(); }
+    }
+
+    [PageState]
+    public string PeakOrAvgUnit
+    {
+        get => _peakOrAvgUnit;
+        set { _peakOrAvgUnit = value; OnPropertyChanged(); }
+    }
+
+    [PageState]
+    public string PeakOrAvgSubText
+    {
+        get => _peakOrAvgSubText;
+        set { _peakOrAvgSubText = value; OnPropertyChanged(); }
+    }
+
+    [PageState]
+    public string FocusValue
+    {
+        get => _focusValue;
+        set { _focusValue = value; OnPropertyChanged(); }
+    }
+
+    [PageState]
+    public string FocusSubLabel
+    {
+        get => _focusSubLabel;
+        set { _focusSubLabel = value; OnPropertyChanged(); }
+    }
+
+    [PageState]
+    public string FocusDetailText
+    {
+        get => _focusDetailText;
+        set { _focusDetailText = value; OnPropertyChanged(); }
+    }
+
+    [PageState]
+    public string TrendTitle
+    {
+        get => _trendTitle;
+        set { _trendTitle = value; OnPropertyChanged(); }
+    }
+
+    [PageState]
+    public string TrendPeakText
+    {
+        get => _trendPeakText;
+        set { _trendPeakText = value; OnPropertyChanged(); }
+    }
+
+    [PageState]
+    public string TrendAvgText
+    {
+        get => _trendAvgText;
+        set { _trendAvgText = value; OnPropertyChanged(); }
+    }
+
+    [PageState]
+    public string CompareToggleText
+    {
+        get => _compareToggleText;
+        set { _compareToggleText = value; OnPropertyChanged(); }
+    }
+
+    [PageState(DataCache = true)]
+    public double[] CompareValues
+    {
+        get => _compareValues;
+        set { _compareValues = value; OnPropertyChanged(); }
+    }
+
+    [PageState]
+    public bool IsCompareEnabled
+    {
+        get => _isCompareEnabled;
+        set { _isCompareEnabled = value; OnPropertyChanged(); }
+    }
+
+    [PageState]
+    public string SelectedColumnSummary
+    {
+        get => _selectedColumnSummary;
+        set { _selectedColumnSummary = value; OnPropertyChanged(); }
+    }
+
+    [PageState]
+    public bool HasSelectedColumn
+    {
+        get => _hasSelectedColumn;
+        set { _hasSelectedColumn = value; OnPropertyChanged(); }
+    }
+
+    [PageState(DataCache = true)]
+    public List<ChartCategoryBreakdownItem> CategoryBreakdown
+    {
+        get => _categoryBreakdown;
+        set { _categoryBreakdown = value; OnPropertyChanged(); }
+    }
+
+    [PageState]
+    public bool HasRadarData
+    {
+        get => _hasRadarData;
+        set { _hasRadarData = value; OnPropertyChanged(); }
+    }
+
+    [PageState(LookupFrom = nameof(RankingFilterOptions))]
+    public SelectItemModel? SelectedRankingFilter
+    {
+        get => _selectedRankingFilter;
+        set { _selectedRankingFilter = value; OnPropertyChanged(); }
+    }
+
+    [PageState(DataCache = true)]
+    public List<ChartRankingRowItem> RankingRows
+    {
+        get => _rankingRows;
+        set { _rankingRows = value; OnPropertyChanged(); }
+    }
+
+    [PageState]
+    public bool HasRankingRows
+    {
+        get => _hasRankingRows;
+        set { _hasRankingRows = value; OnPropertyChanged(); }
+    }
+
+    [PageState]
+    public string MoversTitle
+    {
+        get => _moversTitle;
+        set { _moversTitle = value; OnPropertyChanged(); }
+    }
+
+    [PageState(DataCache = true)]
+    public List<ChartMoverItem> RisingMovers
+    {
+        get => _risingMovers;
+        set { _risingMovers = value; OnPropertyChanged(); }
+    }
+
+    [PageState(DataCache = true)]
+    public List<ChartMoverItem> FallingMovers
+    {
+        get => _fallingMovers;
+        set { _fallingMovers = value; OnPropertyChanged(); }
+    }
+
+    [PageState]
+    public bool HasRisingMovers
+    {
+        get => _hasRisingMovers;
+        set { _hasRisingMovers = value; OnPropertyChanged(); }
+    }
+
+    [PageState]
+    public bool HasFallingMovers
+    {
+        get => _hasFallingMovers;
+        set { _hasFallingMovers = value; OnPropertyChanged(); }
+    }
+
+    [PageState]
+    public string AppMixDurationText
+    {
+        get => _appMixDurationText;
+        set { _appMixDurationText = value; OnPropertyChanged(); }
+    }
+
+    [PageState]
+    public string AppMixShareText
+    {
+        get => _appMixShareText;
+        set { _appMixShareText = value; OnPropertyChanged(); }
+    }
+
+    [PageState]
+    public double AppMixRatio
+    {
+        get => _appMixRatio;
+        set { _appMixRatio = value; OnPropertyChanged(); }
+    }
+
+    [PageState]
+    public string SiteMixDurationText
+    {
+        get => _siteMixDurationText;
+        set { _siteMixDurationText = value; OnPropertyChanged(); }
+    }
+
+    [PageState]
+    public string SiteMixShareText
+    {
+        get => _siteMixShareText;
+        set { _siteMixShareText = value; OnPropertyChanged(); }
+    }
+
+    [PageState]
+    public double SiteMixRatio
+    {
+        get => _siteMixRatio;
+        set { _siteMixRatio = value; OnPropertyChanged(); }
+    }
+
+    [PageState]
+    public string WebPageCountText
+    {
+        get => _webPageCountText;
+        set { _webPageCountText = value; OnPropertyChanged(); }
+    }
+
+    [PageState]
+    public bool HasMixData
+    {
+        get => _hasMixData;
+        set { _hasMixData = value; OnPropertyChanged(); }
+    }
+
+    [PageState(DataCache = true)]
+    public List<ChartRhythmBandItem> RhythmBands
+    {
+        get => _rhythmBands;
+        set { _rhythmBands = value; OnPropertyChanged(); }
+    }
+
+    [PageState]
+    public int RhythmColumns
+    {
+        get => _rhythmColumns;
+        set { _rhythmColumns = value; OnPropertyChanged(); }
     }
 }
 
