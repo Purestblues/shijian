@@ -8,6 +8,7 @@ use serde::Deserialize;
 use sqlx::SqlitePool;
 use std::sync::Arc;
 
+use crate::models::entity::EntityLifetimeStatsModel;
 use crate::models::log::ColumnDataModel;
 use crate::models::request::{AddUrlBrowseTimeRequest, ApplyMatchRequest, UpdateSitesCategoryRequest};
 use crate::models::log::InfrastructureDataModel;
@@ -70,6 +71,17 @@ struct DomainQuery {
     domain: String,
 }
 
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct LifetimeQuery {
+    #[serde(default = "default_utc_tz")]
+    timezone: String,
+}
+
+fn default_utc_tz() -> String {
+    "UTC".to_string()
+}
+
 fn default_neg() -> i64 { -1 }
 
 pub fn router() -> Router<SqlitePool> {
@@ -78,6 +90,7 @@ pub fn router() -> Router<SqlitePool> {
         .route("/api/webdata/sites", get(get_web_sites))
         .route("/api/webdata/sites-count", get(get_web_sites_count))
         .route("/api/webdata/sites/:id", get(get_web_site).put(update_web_site))
+        .route("/api/webdata/sites/:id/lifetime", get(get_site_lifetime))
         .route("/api/webdata/site-by-domain", get(get_web_site_by_domain))
         .route("/api/webdata/categories", get(get_web_site_categories).post(create_web_site_category))
         .route("/api/webdata/categories/:id", put(update_web_site_category).delete(delete_web_site_category))
@@ -129,6 +142,17 @@ async fn get_web_sites_count(State(pool): State<SqlitePool>, Query(q): Query<Sit
 
 async fn get_web_site(State(pool): State<SqlitePool>, Path(id): Path<i64>) -> Json<ApiResponse<Option<WebSiteModel>>> {
     match WebDataService::get_web_site(&pool, id).await {
+        Ok(data) => Json(ApiResponse::ok(data)),
+        Err(e) => Json(ApiResponse { code: 500, message: e.to_string(), data: None }),
+    }
+}
+
+async fn get_site_lifetime(
+    State(pool): State<SqlitePool>,
+    Path(id): Path<i64>,
+    Query(q): Query<LifetimeQuery>,
+) -> Json<ApiResponse<EntityLifetimeStatsModel>> {
+    match WebDataService::get_site_lifetime_stats(&pool, id, &q.timezone).await {
         Ok(data) => Json(ApiResponse::ok(data)),
         Err(e) => Json(ApiResponse { code: 500, message: e.to_string(), data: None }),
     }

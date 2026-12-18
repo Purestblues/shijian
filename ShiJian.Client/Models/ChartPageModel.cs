@@ -158,6 +158,9 @@ public partial class ChartPageModel : ModelBase
 
     private string _periodSubtitle = string.Empty;
     private string _totalDurationText = "0s";
+    private string _activeSpanValue = "—";
+    private string _activeSpanSubText = string.Empty;
+    private HeatmapData _heatmap = HeatmapData.Empty;
     private string _totalDeltaDiffText = string.Empty;
     private string _entitySplitText = string.Empty;
     private string _peakOrAvgCaption = string.Empty;
@@ -1027,6 +1030,27 @@ public partial class ChartPageModel : ModelBase
     {
         get => _rhythmColumns;
         set { _rhythmColumns = value; OnPropertyChanged(); }
+    }
+
+    [PageState]
+    public string ActiveSpanValue
+    {
+        get => _activeSpanValue;
+        set { _activeSpanValue = value; OnPropertyChanged(); }
+    }
+
+    [PageState]
+    public string ActiveSpanSubText
+    {
+        get => _activeSpanSubText;
+        set { _activeSpanSubText = value; OnPropertyChanged(); }
+    }
+
+    [PageState(DataCache = true)]
+    public HeatmapData Heatmap
+    {
+        get => _heatmap;
+        set { _heatmap = value; OnPropertyChanged(); }
     }
 }
 

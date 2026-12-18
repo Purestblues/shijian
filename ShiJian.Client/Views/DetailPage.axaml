@@ -148,6 +148,62 @@
             </Grid>
         </Border>
 
+        <!-- ═══ 生涯总览 4 卡 ═══ -->
+        <Grid ColumnDefinitions="*,10,*,10,*,10,*" Margin="0,12,0,0">
+            <Border Grid.Column="0" Background="{DynamicResource CardBgBrush}"
+                    BorderBrush="{DynamicResource ThemeBrush}" BorderThickness="1.2"
+                    CornerRadius="{StaticResource RadiusMedium}" Padding="14,12">
+                <StackPanel Spacing="3">
+                    <TextBlock Text="{DynamicResource LifetimeTotalDuration}" FontSize="11.5"
+                               Foreground="{DynamicResource SubTextBrush}" />
+                    <TextBlock Text="{Binding LifetimeTotalText}" FontSize="20" FontWeight="Bold"
+                               FontFeatures="tnum" Foreground="{DynamicResource ThemeBrush}" />
+                    <TextBlock Text="{Binding App.Name}" FontSize="11"
+                               TextTrimming="CharacterEllipsis"
+                               Foreground="{DynamicResource SubTextBrush}" />
+                </StackPanel>
+            </Border>
+
+            <Border Grid.Column="2" Classes="statCard" Padding="14,12">
+                <StackPanel Spacing="3">
+                    <TextBlock Text="{DynamicResource LifetimeActiveDays}" FontSize="11.5"
+                               Foreground="{DynamicResource SubTextBrush}" />
+                    <TextBlock FontSize="20" FontWeight="Bold" FontFeatures="tnum"
+                               Foreground="{DynamicResource DefaultTextBrush}">
+                        <Run Text="{Binding LifetimeActiveDaysText}" />
+                        <Run Text=" " />
+                        <Run Text="{DynamicResource LifetimeDaysUnit}" FontSize="12" FontWeight="Normal"
+                             Foreground="{DynamicResource SubTextBrush}" />
+                    </TextBlock>
+                    <TextBlock Text="{Binding LifetimeDailyAvgText}" FontSize="11" FontFeatures="tnum"
+                               Foreground="{DynamicResource SubTextBrush}" />
+                </StackPanel>
+            </Border>
+
+            <Border Grid.Column="4" Classes="statCard" Padding="14,12">
+                <StackPanel Spacing="3">
+                    <TextBlock Text="{DynamicResource LifetimeLongestDay}" FontSize="11.5"
+                               Foreground="{DynamicResource SubTextBrush}" />
+                    <TextBlock Text="{Binding LifetimeLongestDayText}" FontSize="20" FontWeight="Bold"
+                               FontFeatures="tnum" Foreground="{DynamicResource DefaultTextBrush}" />
+                    <TextBlock Text="{Binding LifetimeLongestDayDateText}" FontSize="11" FontFeatures="tnum"
+                               Foreground="{DynamicResource SubTextBrush}" />
+                </StackPanel>
+            </Border>
+
+            <Border Grid.Column="6" Classes="statCard" Padding="14,12">
+                <StackPanel Spacing="3">
+                    <TextBlock Text="{DynamicResource LifetimeFirstRecorded}" FontSize="11.5"
+                               Foreground="{DynamicResource SubTextBrush}" />
+                    <TextBlock Text="{Binding LifetimeFirstDateText}" FontSize="18" FontWeight="Bold"
+                               FontFeatures="tnum" Padding="0,2,0,0"
+                               Foreground="{DynamicResource DefaultTextBrush}" />
+                    <TextBlock Text="{Binding LifetimeLastActiveText}" FontSize="11" FontFeatures="tnum"
+                               Foreground="{DynamicResource SubTextBrush}" />
+                </StackPanel>
+            </Border>
+        </Grid>
+
         <StackPanel Margin="0,12,0,0" Spacing="16">
 
             <!--统计图表-->

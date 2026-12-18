@@ -667,4 +667,33 @@ Choose restore mode (an automatic local rollback point is saved before import):<
     <system:String x:Key="TreemapSelectedFormat">Selected: {0}</system:String>
     <system:String x:Key="LayoutSingleColumn">1-Col</system:String>
     <system:String x:Key="LayoutDoubleColumn">2-Col</system:String>
+
+    <!-- Four-Tab IA: Apps Library / Lifetime Archive / Overview & Stats -->
+    <system:String x:Key="SideApps">Apps</system:String>
+    <system:String x:Key="AppsPageSubtitle">Sorted by 3-day weighted activity · Click for lifetime archive</system:String>
+    <system:String x:Key="SortByRecentWeighted">Recent Activity</system:String>
+    <system:String x:Key="SortByLifetimeTotal">All-Time Total</system:String>
+    <system:String x:Key="AppsPast7Days">Past 7 days</system:String>
+    <system:String x:Key="AppsPast7DaysPrefix">7d</system:String>
+    <system:String x:Key="AppsLifetimeTotalLabel">All-time</system:String>
+    <system:String x:Key="AppsAllRecordedPrefix">Recorded</system:String>
+    <system:String x:Key="AppsTrackedFormat">{0} apps · {1} sites tracked</system:String>
+    <system:String x:Key="AppsTopLifetimeFormat">Top all-time {0} · {1}</system:String>
+    <system:String x:Key="LifetimeTotalDuration">All-Time Total</system:String>
+    <system:String x:Key="LifetimeActiveDays">Active Days</system:String>
+    <system:String x:Key="LifetimeDaysUnit">days</system:String>
+    <system:String x:Key="LifetimeDailyAvgFormat">Avg {0}/active day</system:String>
+    <system:String x:Key="LifetimeLongestDay">Longest Day</system:String>
+    <system:String x:Key="LifetimeOnDateFormat">On {0}</system:String>
+    <system:String x:Key="LifetimeFirstRecorded">First Recorded</system:String>
+    <system:String x:Key="LifetimeLastActiveFormat">Last active {0}</system:String>
+    <system:String x:Key="OverviewClockTitle">24h Clock</system:String>
+    <system:String x:Key="OverviewTopEntityFormat">Top {0}</system:String>
+    <system:String x:Key="OverviewTopCategoryFormat">Top category {0}</system:String>
+    <system:String x:Key="OverviewViewTrends">Trends &amp; Habits</system:String>
+    <system:String x:Key="ChartActiveSpan">Active Span</system:String>
+    <system:String x:Key="ChartActiveSpanDaySubFormat">First {0} · Last {1} · {2}h active</system:String>
+    <system:String x:Key="ChartActiveSpanMultiSubFormat">First {0} · Last {1}</system:String>
+    <system:String x:Key="ChartActiveDaysValueFormat">{0} active days</system:String>
+    <system:String x:Key="AppsWeightedFormulaHint">Default: Today×0.6 + Yesterday×0.25 + 2d ago×0.15</system:String>
 </ResourceDictionary>

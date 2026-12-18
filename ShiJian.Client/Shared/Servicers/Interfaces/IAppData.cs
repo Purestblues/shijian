@@ -20,4 +20,6 @@ public interface IAppData
     Task AddAppAsync(AppModel app, CancellationToken cancellationToken = default);
 
     Task UpdateAppAsync(AppModel app, CancellationToken cancellationToken = default);
+
+    Task<EntityLifetimeStatsModel?> GetAppLifetimeStatsAsync(int appId, CancellationToken cancellationToken = default);
 }

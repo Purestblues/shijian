@@ -11,6 +11,7 @@ public static class ResourceStrings
 
     public static string Daily => GetStringValue("Daily");
     public static string Refresh => GetStringValue("Refresh");
+    public static string View => GetStringValue("View");
     public static string Weekly => GetStringValue("Weekly");
     public static string Monthly => GetStringValue("Monthly");
     public static string Yearly => GetStringValue("Yearly");
@@ -362,6 +363,33 @@ public static class ResourceStrings
     public static string TreemapSelectedFormat => GetStringValue("TreemapSelectedFormat");
     public static string LayoutSingleColumn => GetStringValue("LayoutSingleColumn");
     public static string LayoutDoubleColumn => GetStringValue("LayoutDoubleColumn");
+    public static string SideApps => GetStringValue("SideApps");
+    public static string AppsPageSubtitle => GetStringValue("AppsPageSubtitle");
+    public static string SortByRecentWeighted => GetStringValue("SortByRecentWeighted");
+    public static string SortByLifetimeTotal => GetStringValue("SortByLifetimeTotal");
+    public static string AppsPast7Days => GetStringValue("AppsPast7Days");
+    public static string AppsPast7DaysPrefix => GetStringValue("AppsPast7DaysPrefix");
+    public static string AppsLifetimeTotalLabel => GetStringValue("AppsLifetimeTotalLabel");
+    public static string AppsAllRecordedPrefix => GetStringValue("AppsAllRecordedPrefix");
+    public static string AppsTrackedFormat => GetStringValue("AppsTrackedFormat");
+    public static string AppsTopLifetimeFormat => GetStringValue("AppsTopLifetimeFormat");
+    public static string LifetimeTotalDuration => GetStringValue("LifetimeTotalDuration");
+    public static string LifetimeActiveDays => GetStringValue("LifetimeActiveDays");
+    public static string LifetimeDaysUnit => GetStringValue("LifetimeDaysUnit");
+    public static string LifetimeDailyAvgFormat => GetStringValue("LifetimeDailyAvgFormat");
+    public static string LifetimeLongestDay => GetStringValue("LifetimeLongestDay");
+    public static string LifetimeOnDateFormat => GetStringValue("LifetimeOnDateFormat");
+    public static string LifetimeFirstRecorded => GetStringValue("LifetimeFirstRecorded");
+    public static string LifetimeLastActiveFormat => GetStringValue("LifetimeLastActiveFormat");
+    public static string OverviewClockTitle => GetStringValue("OverviewClockTitle");
+    public static string OverviewTopEntityFormat => GetStringValue("OverviewTopEntityFormat");
+    public static string OverviewTopCategoryFormat => GetStringValue("OverviewTopCategoryFormat");
+    public static string OverviewViewTrends => GetStringValue("OverviewViewTrends");
+    public static string ChartActiveSpan => GetStringValue("ChartActiveSpan");
+    public static string ChartActiveSpanDaySubFormat => GetStringValue("ChartActiveSpanDaySubFormat");
+    public static string ChartActiveSpanMultiSubFormat => GetStringValue("ChartActiveSpanMultiSubFormat");
+    public static string ChartActiveDaysValueFormat => GetStringValue("ChartActiveDaysValueFormat");
+    public static string AppsWeightedFormulaHint => GetStringValue("AppsWeightedFormulaHint");
 
     private static string GetStringValue(string key)
     {

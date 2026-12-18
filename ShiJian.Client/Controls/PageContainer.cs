@@ -45,6 +45,7 @@ public class PageContainer : TemplatedControl
     private static readonly Dictionary<string, Type> PageTypeMap = new()
     {
         ["IndexPage"] = typeof(Views.IndexPage),
+        ["AppsPage"] = typeof(Views.AppsPage),
         ["DataPage"] = typeof(Views.DataPage),
         ["SettingPage"] = typeof(Views.SettingPage),
         ["DetailPage"] = typeof(Views.DetailPage),

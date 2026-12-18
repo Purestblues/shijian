@@ -681,4 +681,33 @@
     <system:String x:Key="TreemapSelectedFormat">已选：{0}</system:String>
     <system:String x:Key="LayoutSingleColumn">单列</system:String>
     <system:String x:Key="LayoutDoubleColumn">双列</system:String>
+
+    <!-- 四栏重排：应用库 / 生涯详情 / 概览与统计扩展 -->
+    <system:String x:Key="SideApps">应用</system:String>
+    <system:String x:Key="AppsPageSubtitle">近 3 日加权活跃排序 · 点击查看生涯档案</system:String>
+    <system:String x:Key="SortByRecentWeighted">近期活跃</system:String>
+    <system:String x:Key="SortByLifetimeTotal">历史累计</system:String>
+    <system:String x:Key="AppsPast7Days">过去 7 天趋势</system:String>
+    <system:String x:Key="AppsPast7DaysPrefix">近7日</system:String>
+    <system:String x:Key="AppsLifetimeTotalLabel">历史累计</system:String>
+    <system:String x:Key="AppsAllRecordedPrefix">累计记录</system:String>
+    <system:String x:Key="AppsTrackedFormat">已追踪 {0} 应用 · {1} 网站</system:String>
+    <system:String x:Key="AppsTopLifetimeFormat">生涯榜首 {0} · {1}</system:String>
+    <system:String x:Key="LifetimeTotalDuration">历史累计总时长</system:String>
+    <system:String x:Key="LifetimeActiveDays">累计活跃天数</system:String>
+    <system:String x:Key="LifetimeDaysUnit">天</system:String>
+    <system:String x:Key="LifetimeDailyAvgFormat">活跃日均 {0}</system:String>
+    <system:String x:Key="LifetimeLongestDay">历史最长单日</system:String>
+    <system:String x:Key="LifetimeOnDateFormat">发生于 {0}</system:String>
+    <system:String x:Key="LifetimeFirstRecorded">首次记录日期</system:String>
+    <system:String x:Key="LifetimeLastActiveFormat">最近活跃 {0}</system:String>
+    <system:String x:Key="OverviewClockTitle">24h 时钟环</system:String>
+    <system:String x:Key="OverviewTopEntityFormat">占比最高 {0}</system:String>
+    <system:String x:Key="OverviewTopCategoryFormat">主力分类 {0}</system:String>
+    <system:String x:Key="OverviewViewTrends">查看趋势与习惯</system:String>
+    <system:String x:Key="ChartActiveSpan">活跃跨度</system:String>
+    <system:String x:Key="ChartActiveSpanDaySubFormat">首次 {0} · 末次 {1} · 活跃 {2} 小时</system:String>
+    <system:String x:Key="ChartActiveSpanMultiSubFormat">首次 {0} · 末次 {1}</system:String>
+    <system:String x:Key="ChartActiveDaysValueFormat">活跃 {0} 天</system:String>
+    <system:String x:Key="AppsWeightedFormulaHint">默认排序：今日×0.6 + 昨日×0.25 + 前天×0.15</system:String>
 </ResourceDictionary>

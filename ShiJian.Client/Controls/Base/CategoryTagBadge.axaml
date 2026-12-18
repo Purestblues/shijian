@@ -1,0 +1,34 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:base="using:ShiJian.Client.Controls.Base"
+             xmlns:conv="using:ShiJian.Client.Controls.Converters"
+             x:Class="ShiJian.Client.Controls.Base.CategoryTagBadge">
+    <UserControl.Resources>
+        <conv:HextoColorConverter x:Key="HexToColor" />
+    </UserControl.Resources>
+
+    <Border x:Name="RootBadge"
+            Background="{DynamicResource Surface3Brush}"
+            CornerRadius="6"
+            Padding="7,3"
+            HorizontalAlignment="Left">
+        <StackPanel Orientation="Horizontal" Spacing="5">
+            <Border x:Name="ColorSwatch"
+                    Width="8" Height="8"
+                    CornerRadius="2.5"
+                    VerticalAlignment="Center" />
+            <base:Img x:Name="CategoryIcon"
+                      Width="12" Height="12"
+                      DecodeWidth="12"
+                      IsVisible="False"
+                      VerticalAlignment="Center" />
+            <TextBlock x:Name="CategoryLabel"
+                       FontSize="11.5"
+                       FontWeight="Medium"
+                       Foreground="{DynamicResource DefaultTextBrush}"
+                       TextTrimming="CharacterEllipsis"
+                       MaxWidth="110"
+                       VerticalAlignment="Center" />
+        </StackPanel>
+    </Border>
+</UserControl>

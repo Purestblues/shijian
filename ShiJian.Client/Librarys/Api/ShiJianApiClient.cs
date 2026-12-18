@@ -42,6 +42,32 @@ public class ShiJianApiClient : IShiJianApiClient
         return result.Data!;
     }
 
+    /// <summary>
+    /// 兼容旧版服务端的可选接口读取：遇 404 / 反序列化异常等返回 null 而不中断页面渲染。
+    /// </summary>
+    [UnconditionalSuppressMessage("Trimming", "IL2026")]
+    [UnconditionalSuppressMessage("AOT", "IL3050")]
+    private async Task<TResponse?> GetOptionalAsync<TResponse>(string url, CancellationToken cancellationToken = default)
+        where TResponse : class
+    {
+        try
+        {
+            using var response = await _httpClient.GetAsync(url, cancellationToken);
+            if (!response.IsSuccessStatusCode) return null;
+            var json = await response.Content.ReadAsStringAsync(cancellationToken);
+            var result = JsonSerializer.Deserialize<ApiResponse<TResponse>>(json, JsonOptions);
+            return result is { Code: 0 } ? result.Data : null;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
     [UnconditionalSuppressMessage("Trimming", "IL2026")]
     [UnconditionalSuppressMessage("AOT", "IL3050")]
     private async Task PostAsync<TRequest>(string url, TRequest request)
@@ -184,6 +210,9 @@ public class ShiJianApiClient : IShiJianApiClient
 
     public Task<List<AppModel>> GetAppsByCategoryAsync(int categoryId) =>
         GetAsync<List<AppModel>>($"api/appdata/by-category/{categoryId}");
+
+    public Task<EntityLifetimeStatsModel?> GetAppLifetimeStatsAsync(int appId, CancellationToken cancellationToken = default) =>
+        GetOptionalAsync<EntityLifetimeStatsModel>(TzQuery($"api/appdata/{appId}/lifetime"), cancellationToken);
 
     // Category
     public Task<List<CategoryModel>> GetCategoriesAsync(CancellationToken cancellationToken = default) =>
@@ -369,6 +398,9 @@ public class ShiJianApiClient : IShiJianApiClient
 
     public Task<WebSiteModel?> UpdateWebSiteAsync(WebSiteModel website) =>
         PutAsync<WebSiteModel?, WebSiteModel>($"api/webdata/sites/{website.ID}", website);
+
+    public Task<EntityLifetimeStatsModel?> GetWebSiteLifetimeStatsAsync(int siteId, CancellationToken cancellationToken = default) =>
+        GetOptionalAsync<EntityLifetimeStatsModel>(TzQuery($"api/webdata/sites/{siteId}/lifetime"), cancellationToken);
 
     public Task UpdateWebSitesCategoryAsync(int[] siteIds, int categoryId) =>
         PostAsync<UpdateSitesCategoryRequest>("api/webdata/update-sites-category", new UpdateSitesCategoryRequest { SiteIds = siteIds, CategoryId = categoryId });

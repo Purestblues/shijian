@@ -127,5 +127,7 @@ namespace ShiJian.Client.Librarys.Api;
 [JsonSerializable(typeof(EntityRestoreRequest))]
 [JsonSerializable(typeof(EntityCreateGroupRequest))]
 [JsonSerializable(typeof(EntityUpdateGroupRequest))]
+[JsonSerializable(typeof(ApiResponse<EntityLifetimeStatsModel>))]
+[JsonSerializable(typeof(EntityLifetimeStatsModel))]
 [JsonSerializable(typeof(ApiResponse<bool>))]
 internal partial class ShiJianApiJsonContext : JsonSerializerContext { }

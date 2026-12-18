@@ -22,6 +22,7 @@ public interface IShiJianApiClient
     Task<AppModel> CreateAppAsync(AppModel app);
     Task UpdateAppAsync(AppModel app);
     Task<List<AppModel>> GetAppsByCategoryAsync(int categoryId);
+    Task<EntityLifetimeStatsModel?> GetAppLifetimeStatsAsync(int appId, CancellationToken cancellationToken = default);
 
     // Category
     Task<List<CategoryModel>> GetCategoriesAsync(CancellationToken cancellationToken = default);
@@ -88,6 +89,7 @@ public interface IShiJianApiClient
     Task<List<WebSiteModel>> GetWebSiteLogListAsync(DateTime start, DateTime end, CancellationToken cancellationToken = default);
     Task<WebExportDataResult> GetWebExportDataAsync(DateTime start, DateTime end);
     Task<int> ApplyUrlMatchAsync(string[]? patterns = null);
+    Task<EntityLifetimeStatsModel?> GetWebSiteLifetimeStatsAsync(int siteId, CancellationToken cancellationToken = default);
 
     // Entity（N2 统一实体表）
     Task<EntityListModel> GetEntityListAsync(DateTime start, DateTime end, bool browserMerged, CancellationToken cancellationToken = default);

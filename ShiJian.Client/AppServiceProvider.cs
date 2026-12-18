@@ -48,6 +48,8 @@ namespace ShiJian.Client;
 [Transient(typeof(UpdateCheckerService))]
 [Transient(typeof(IndexPage))]
 [Transient(typeof(IndexPageViewModel))]
+[Transient(typeof(AppsPage))]
+[Transient(typeof(AppsPageViewModel))]
 [Transient(typeof(DataPage))]
 [Transient(typeof(DataPageViewModel))]
 [Transient(typeof(SettingPage))]

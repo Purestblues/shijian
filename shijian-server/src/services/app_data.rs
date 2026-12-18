@@ -1,10 +1,56 @@
+use chrono::{DateTime, NaiveDate, Utc};
 use sqlx::SqlitePool;
+use std::collections::HashMap;
 use tracing::{debug, info, warn};
 
 use crate::error::AppError;
 use crate::models::app::{AppJoinCols, AppModel, APP_JOIN_COLS_SQL};
+use crate::models::entity::EntityLifetimeStatsModel;
 use crate::models::request::{CreateAppRequest, UpdateAppRequest};
 use crate::services::category::CategoryService;
+use crate::utils::parse_timezone;
+
+/// 根据按本地日期聚合后的每日秒数映射，汇总生涯指标。
+pub(crate) fn aggregate_lifetime_stats(
+    day_totals: &HashMap<NaiveDate, i64>,
+    fallback_total_seconds: i64,
+) -> EntityLifetimeStatsModel {
+    let mut active_days = 0_i64;
+    let mut log_total = 0_i64;
+    let mut longest_day_seconds = 0_i64;
+    let mut longest_day: Option<NaiveDate> = None;
+    let mut first_day: Option<NaiveDate> = None;
+    let mut last_day: Option<NaiveDate> = None;
+
+    for (&date, &secs) in day_totals {
+        if secs <= 0 {
+            continue;
+        }
+        active_days += 1;
+        log_total += secs;
+        if secs > longest_day_seconds
+            || (secs == longest_day_seconds && longest_day.map_or(true, |d| date > d))
+        {
+            longest_day_seconds = secs;
+            longest_day = Some(date);
+        }
+        if first_day.map_or(true, |d| date < d) {
+            first_day = Some(date);
+        }
+        if last_day.map_or(true, |d| date > d) {
+            last_day = Some(date);
+        }
+    }
+
+    EntityLifetimeStatsModel {
+        total_seconds: log_total.max(fallback_total_seconds.max(0)),
+        active_days,
+        longest_day_seconds,
+        longest_day_date: longest_day.map(|d| d.format("%Y-%m-%d").to_string()),
+        first_used_date: first_day.map(|d| d.format("%Y-%m-%d").to_string()),
+        last_used_date: last_day.map(|d| d.format("%Y-%m-%d").to_string()),
+    }
+}
 
 pub struct AppDataService;
 
@@ -178,5 +224,170 @@ impl AppDataService {
             .iter()
             .filter_map(AppJoinCols::to_app_model)
             .collect())
+    }
+
+    pub async fn get_app_lifetime_stats(
+        pool: &SqlitePool,
+        app_id: i64,
+        timezone: &str,
+    ) -> Result<EntityLifetimeStatsModel, AppError> {
+        debug!("get_app_lifetime_stats: app_id={} tz={}", app_id, timezone);
+        let stored_total: Option<i64> =
+            sqlx::query_scalar("SELECT TotalTime FROM AppModels WHERE ID = ?")
+                .bind(app_id)
+                .fetch_optional(pool)
+                .await?;
+        let Some(app_total_time) = stored_total else {
+            return Ok(EntityLifetimeStatsModel::default());
+        };
+
+        let tz = parse_timezone(timezone);
+        let hour_rows: Vec<(DateTime<Utc>, i64)> = sqlx::query_as(
+            "SELECT DataTime, Time FROM HoursLogModels WHERE AppModelID = ? AND Time > 0",
+        )
+        .bind(app_id)
+        .fetch_all(pool)
+        .await?;
+
+        let mut day_totals: HashMap<NaiveDate, i64> = HashMap::new();
+        for (utc_dt, secs) in hour_rows {
+            let local_date = utc_dt.with_timezone(&tz).date_naive();
+            *day_totals.entry(local_date).or_insert(0) += secs;
+        }
+
+        // 历史仅迁移日日志而无小时明细时回退 DailyLogModels
+        if day_totals.is_empty() {
+            let daily_rows: Vec<(NaiveDate, i64)> = sqlx::query_as(
+                "SELECT Date, Time FROM DailyLogModels WHERE AppModelID = ? AND Time > 0",
+            )
+            .bind(app_id)
+            .fetch_all(pool)
+            .await?;
+            for (date, secs) in daily_rows {
+                *day_totals.entry(date).or_insert(0) += secs;
+            }
+        }
+
+        Ok(aggregate_lifetime_stats(&day_totals, app_total_time))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::services::web_data::WebDataService;
+    use sqlx::sqlite::SqlitePoolOptions;
+
+    async fn setup_migrated_pool() -> SqlitePool {
+        let pool = SqlitePoolOptions::new()
+            .max_connections(1)
+            .connect("sqlite::memory:")
+            .await
+            .expect("open in-memory sqlite");
+        crate::migrations::run(&pool, "Asia/Shanghai")
+            .await
+            .expect("run migrations");
+        pool
+    }
+
+    #[tokio::test]
+    async fn app_and_site_lifetime_stats_aggregate_across_timezones_and_fallback() {
+        let pool = setup_migrated_pool().await;
+
+        let app_id: i64 = sqlx::query_scalar(
+            "INSERT INTO AppModels (Name, Description, CategoryID, TotalTime) VALUES ('GameA', 'Game A', 1, 5400) RETURNING ID",
+        )
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+
+        // 2026-12-10 18:00 UTC -> 2026-12-11 02:00 Asia/Shanghai
+        // 2026-12-11 10:00 UTC -> 2026-12-11 18:00 Asia/Shanghai (same day!)
+        // 2026-12-12 04:00 UTC -> 2026-12-12 12:00 Asia/Shanghai
+        for (ts, secs) in [
+            ("2026-12-10T18:00:00Z", 1200_i64),
+            ("2026-12-11T10:00:00Z", 2400_i64),
+            ("2026-12-12T04:00:00Z", 1800_i64),
+        ] {
+            sqlx::query("INSERT INTO HoursLogModels (DataTime, AppModelID, Time) VALUES (?, ?, ?)")
+                .bind(ts)
+                .bind(app_id)
+                .bind(secs)
+                .execute(&pool)
+                .await
+                .unwrap();
+        }
+
+        let app_stats = AppDataService::get_app_lifetime_stats(&pool, app_id, "Asia/Shanghai")
+            .await
+            .unwrap();
+        assert_eq!(app_stats.total_seconds, 5400);
+        assert_eq!(app_stats.active_days, 2);
+        assert_eq!(app_stats.longest_day_seconds, 3600);
+        assert_eq!(app_stats.longest_day_date.as_deref(), Some("2026-12-11"));
+        assert_eq!(app_stats.first_used_date.as_deref(), Some("2026-12-11"));
+        assert_eq!(app_stats.last_used_date.as_deref(), Some("2026-12-12"));
+
+        // App with only DailyLogModels fallback
+        let legacy_app_id: i64 = sqlx::query_scalar(
+            "INSERT INTO AppModels (Name, Description, CategoryID, TotalTime) VALUES ('Legacy', 'Legacy', 1, 9000) RETURNING ID",
+        )
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        sqlx::query("INSERT INTO DailyLogModels (Date, AppModelID, Time) VALUES ('2025-05-01', ?, 4000), ('2025-05-03', ?, 5000)")
+            .bind(legacy_app_id)
+            .bind(legacy_app_id)
+            .execute(&pool)
+            .await
+            .unwrap();
+        let legacy_stats = AppDataService::get_app_lifetime_stats(&pool, legacy_app_id, "Asia/Shanghai")
+            .await
+            .unwrap();
+        assert_eq!(legacy_stats.total_seconds, 9000);
+        assert_eq!(legacy_stats.active_days, 2);
+        assert_eq!(legacy_stats.longest_day_seconds, 5000);
+        assert_eq!(legacy_stats.longest_day_date.as_deref(), Some("2025-05-03"));
+        assert_eq!(legacy_stats.first_used_date.as_deref(), Some("2025-05-01"));
+
+        // Website stats
+        let site_id: i64 = sqlx::query_scalar(
+            "INSERT INTO WebSiteModels (Title, Domain, CategoryID, Duration) VALUES ('Bilibili', 'bilibili.com', 1, 3000) RETURNING ID",
+        )
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        let url_id: i64 = sqlx::query_scalar(
+            "INSERT INTO WebUrlModels (Title, Url) VALUES ('Bilibili', 'https://www.bilibili.com/') RETURNING ID",
+        )
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        for (ts, secs) in [
+            ("2026-12-14T16:30:00Z", 1500_i64), // 2026-12-15 00:30 Shanghai
+            ("2026-12-15T12:00:00Z", 1500_i64), // 2026-12-15 20:00 Shanghai
+        ] {
+            sqlx::query("INSERT INTO WebBrowseLogModels (UrlId, LogTime, Duration, SiteId) VALUES (?, ?, ?, ?)")
+                .bind(url_id)
+                .bind(ts)
+                .bind(secs)
+                .bind(site_id)
+                .execute(&pool)
+                .await
+                .unwrap();
+        }
+        let site_stats = WebDataService::get_site_lifetime_stats(&pool, site_id, "Asia/Shanghai")
+            .await
+            .unwrap();
+        assert_eq!(site_stats.total_seconds, 3000);
+        assert_eq!(site_stats.active_days, 1);
+        assert_eq!(site_stats.longest_day_seconds, 3000);
+        assert_eq!(site_stats.longest_day_date.as_deref(), Some("2026-12-15"));
+
+        // Unknown ID returns empty defaults
+        let missing = AppDataService::get_app_lifetime_stats(&pool, 99999, "Asia/Shanghai")
+            .await
+            .unwrap();
+        assert_eq!(missing, EntityLifetimeStatsModel::default());
     }
 }

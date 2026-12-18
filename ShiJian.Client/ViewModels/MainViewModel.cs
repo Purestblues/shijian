@@ -26,7 +26,7 @@ public class MainViewModel : MainWindowModel, IToastService, INavigationService,
     private readonly IServiceProvider _serviceProvider;
     private readonly IShiJianApiClient _apiClient;
     private readonly IProcessService _processService;
-    private readonly string[] _pages = [nameof(IndexPage), nameof(ChartPage), nameof(DataPage), nameof(CategoryPage)];
+    private readonly string[] _pages = [nameof(IndexPage), nameof(ChartPage), nameof(AppsPage), nameof(CategoryPage)];
     private readonly CompositeDisposable _disposables = new();
     private readonly CancellationTokenSource _connectionCts = new();
     private bool _isConnectionMonitoringStarted;
@@ -216,10 +216,10 @@ public class MainViewModel : MainWindowModel, IToastService, INavigationService,
             },
             new NavigationItemModel
             {
-                Title = ResolveNavTitle("SideDetails", "详细"),
-                UnSelectedIcon = IconTypes.BulletedList,
-                SelectedIcon = IconTypes.BulletedList,
-                Uri = nameof(DataPage),
+                Title = ResolveNavTitle("SideApps", "应用"),
+                UnSelectedIcon = IconTypes.Apps,
+                SelectedIcon = IconTypes.Apps,
+                Uri = nameof(AppsPage),
                 ID = 2,
             },
             new NavigationItemModel
@@ -253,6 +253,7 @@ public class MainViewModel : MainWindowModel, IToastService, INavigationService,
             {
                 nameof(IndexPage) => ResolveNavTitle("SideOverview", "概览"),
                 nameof(ChartPage) => ResolveNavTitle("SideStatistics", "统计"),
+                nameof(AppsPage) => ResolveNavTitle("SideApps", "应用"),
                 nameof(DataPage) => ResolveNavTitle("SideDetails", "详细"),
                 nameof(CategoryPage) => ResolveNavTitle("SideSort", "分类"),
                 _ => item.Title

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using ShiJian.Client.Librarys.Api;
+using ShiJian.Client.Shared.Models;
 using ShiJian.Client.Shared.Models.Web;
 using ShiJian.Client.Shared.Servicers.Interfaces;
 
@@ -43,5 +44,10 @@ public class ApiWebSiteData : IWebSiteData
     {
         ArgumentNullException.ThrowIfNull(site);
         return await _apiClient.UpdateWebSiteAsync(site);
+    }
+
+    public Task<EntityLifetimeStatsModel?> GetWebSiteLifetimeStatsAsync(int siteId, CancellationToken cancellationToken = default)
+    {
+        return _apiClient.GetWebSiteLifetimeStatsAsync(siteId, cancellationToken);
     }
 }

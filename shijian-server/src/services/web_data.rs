@@ -9,9 +9,11 @@ use tracing::{debug, info, warn};
 
 use crate::constants;
 use crate::error::AppError;
+use crate::models::entity::EntityLifetimeStatsModel;
 use crate::models::request::{AddUrlBrowseTimeRequest, UpdateSitesCategoryRequest};
 use crate::models::log::{ColumnDataModel, InfrastructureDataModel};
 use crate::models::web::{WebBrowseLogModel, WebSiteCategoryModel, WebSiteJoinCols, WebSiteModel, WebUrlModel, WEB_SITE_JOIN_COLS_SQL};
+use crate::services::app_data::aggregate_lifetime_stats;
 use crate::services::category::CategoryService;
 use crate::services::config::ConfigService;
 use crate::services::entity;
@@ -1621,4 +1623,38 @@ async fn load_system_category_id(pool: &SqlitePool) -> Result<i64, AppError> {
     *cache = Some(id);
 
     Ok(id)
+}
+
+impl WebDataService {
+    pub async fn get_site_lifetime_stats(
+        pool: &SqlitePool,
+        site_id: i64,
+        timezone: &str,
+    ) -> Result<EntityLifetimeStatsModel, AppError> {
+        debug!("get_site_lifetime_stats: site_id={} tz={}", site_id, timezone);
+        let stored_duration: Option<i64> =
+            sqlx::query_scalar("SELECT Duration FROM WebSiteModels WHERE ID = ?")
+                .bind(site_id)
+                .fetch_optional(pool)
+                .await?;
+        let Some(site_duration) = stored_duration else {
+            return Ok(EntityLifetimeStatsModel::default());
+        };
+
+        let tz = parse_timezone(timezone);
+        let browse_rows: Vec<(DateTime<Utc>, i64)> = sqlx::query_as(
+            "SELECT LogTime, Duration FROM WebBrowseLogModels WHERE SiteId = ? AND Duration > 0",
+        )
+        .bind(site_id)
+        .fetch_all(pool)
+        .await?;
+
+        let mut day_totals: HashMap<NaiveDate, i64> = HashMap::new();
+        for (utc_dt, secs) in browse_rows {
+            let local_date = utc_dt.with_timezone(&tz).date_naive();
+            *day_totals.entry(local_date).or_insert(0) += secs;
+        }
+
+        Ok(aggregate_lifetime_stats(&day_totals, site_duration))
+    }
 }

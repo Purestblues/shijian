@@ -1,19 +1,33 @@
 use axum::{
-    extract::{Path, State},
-    routing::{get},
+    extract::{Path, Query, State},
+    routing::get,
     Json, Router,
 };
+use serde::Deserialize;
 use sqlx::SqlitePool;
 
 use crate::models::app::AppModel;
+use crate::models::entity::EntityLifetimeStatsModel;
 use crate::models::request::{CreateAppRequest, UpdateAppRequest};
 use crate::response::ApiResponse;
 use crate::services::app_data::AppDataService;
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct LifetimeQuery {
+    #[serde(default = "default_utc_tz")]
+    timezone: String,
+}
+
+fn default_utc_tz() -> String {
+    "UTC".to_string()
+}
 
 pub fn router() -> Router<SqlitePool> {
     Router::new()
         .route("/api/appdata", get(get_all_apps).post(create_app))
         .route("/api/appdata/:id", get(get_app).put(update_app))
+        .route("/api/appdata/:id/lifetime", get(get_app_lifetime))
         .route("/api/appdata/by-name/:name", get(get_app_by_name))
         .route("/api/appdata/by-category/:categoryId", get(get_apps_by_category))
 }
@@ -91,6 +105,21 @@ async fn get_apps_by_category(
     Path(category_id): Path<i64>,
 ) -> Json<ApiResponse<Vec<AppModel>>> {
     match AppDataService::get_apps_by_category(&pool, category_id).await {
+        Ok(data) => Json(ApiResponse::ok(data)),
+        Err(e) => Json(ApiResponse {
+            code: 500,
+            message: e.to_string(),
+            data: None,
+        }),
+    }
+}
+
+async fn get_app_lifetime(
+    State(pool): State<SqlitePool>,
+    Path(id): Path<i64>,
+    Query(q): Query<LifetimeQuery>,
+) -> Json<ApiResponse<EntityLifetimeStatsModel>> {
+    match AppDataService::get_app_lifetime_stats(&pool, id, &q.timezone).await {
         Ok(data) => Json(ApiResponse::ok(data)),
         Err(e) => Json(ApiResponse {
             code: 500,

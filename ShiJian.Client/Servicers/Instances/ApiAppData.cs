@@ -56,4 +56,9 @@ public class ApiAppData : IAppData
         ArgumentNullException.ThrowIfNull(app);
         await _apiClient.UpdateAppAsync(app);
     }
+
+    public Task<EntityLifetimeStatsModel?> GetAppLifetimeStatsAsync(int appId, CancellationToken cancellationToken = default)
+    {
+        return _apiClient.GetAppLifetimeStatsAsync(appId, cancellationToken);
+    }
 }

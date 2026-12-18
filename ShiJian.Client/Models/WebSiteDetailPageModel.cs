@@ -230,4 +230,20 @@ public class WebSiteDetailPageModel : ModelBase
             OnPropertyChanged();
         }
     }
+
+    private string _lifetimeTotalText = "—";
+    private string _lifetimeActiveDaysText = "—";
+    private string _lifetimeDailyAvgText = "—";
+    private string _lifetimeLongestDayText = "—";
+    private string _lifetimeLongestDayDateText = "—";
+    private string _lifetimeFirstDateText = "—";
+    private string _lifetimeLastActiveText = "—";
+
+    public string LifetimeTotalText { get => _lifetimeTotalText; set { _lifetimeTotalText = value; OnPropertyChanged(); } }
+    public string LifetimeActiveDaysText { get => _lifetimeActiveDaysText; set { _lifetimeActiveDaysText = value; OnPropertyChanged(); } }
+    public string LifetimeDailyAvgText { get => _lifetimeDailyAvgText; set { _lifetimeDailyAvgText = value; OnPropertyChanged(); } }
+    public string LifetimeLongestDayText { get => _lifetimeLongestDayText; set { _lifetimeLongestDayText = value; OnPropertyChanged(); } }
+    public string LifetimeLongestDayDateText { get => _lifetimeLongestDayDateText; set { _lifetimeLongestDayDateText = value; OnPropertyChanged(); } }
+    public string LifetimeFirstDateText { get => _lifetimeFirstDateText; set { _lifetimeFirstDateText = value; OnPropertyChanged(); } }
+    public string LifetimeLastActiveText { get => _lifetimeLastActiveText; set { _lifetimeLastActiveText = value; OnPropertyChanged(); } }
 }

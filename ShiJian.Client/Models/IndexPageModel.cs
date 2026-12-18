@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Avalonia.Controls;
 using ShiJian.Client.Controls.Charts.Model;
 using ShiJian.Client.Controls.Select;
+using ShiJian.Client.Controls.Timeline;
 using ShiJian.Client.PageState;
 
 namespace ShiJian.Client.Models;
@@ -622,6 +623,85 @@ public partial class IndexPageModel : ModelBase
     private string _treemapTitle = ResourceStrings.TreemapAppShareTitle;
     private string _unifiedEntityCountText = "0";
     private string _selectedTreemapChipText = string.Empty;
+    private bool _isSingleDayPeriod = true;
+    private ClockRingData _dayClock = ClockRingData.Empty;
+    private SelectItemModel? _selectedClockColorMode;
+    private string _topEntitySummary = string.Empty;
+    private string _topCategorySummary = string.Empty;
+
+    public List<SelectItemModel> ClockColorModeOptions { get; } =
+    [
+        new() { Id = 0, Name = ResourceStrings.TimelineAppColor },
+        new() { Id = 1, Name = ResourceStrings.TimelineCategoryColor }
+    ];
+
+    [PageState(LookupFrom = nameof(ClockColorModeOptions))]
+    public SelectItemModel? SelectedClockColorMode
+    {
+        get => _selectedClockColorMode;
+        set
+        {
+            if (ReferenceEquals(_selectedClockColorMode, value)) return;
+            _selectedClockColorMode = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(UseCategoryClockColor));
+        }
+    }
+
+    public bool UseCategoryClockColor => _selectedClockColorMode?.Id == 1;
+
+    [PageState]
+    public bool IsSingleDayPeriod
+    {
+        get => _isSingleDayPeriod;
+        set
+        {
+            if (_isSingleDayPeriod == value) return;
+            _isSingleDayPeriod = value;
+            OnPropertyChanged();
+        }
+    }
+
+    [PageState(DataCache = true)]
+    public ClockRingData DayClock
+    {
+        get => _dayClock;
+        set
+        {
+            _dayClock = value;
+            OnPropertyChanged();
+        }
+    }
+
+    [PageState]
+    public string TopEntitySummary
+    {
+        get => _topEntitySummary;
+        set
+        {
+            if (_topEntitySummary == value) return;
+            _topEntitySummary = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(HasTopEntitySummary));
+        }
+    }
+
+    public bool HasTopEntitySummary => !string.IsNullOrEmpty(_topEntitySummary);
+
+    [PageState]
+    public string TopCategorySummary
+    {
+        get => _topCategorySummary;
+        set
+        {
+            if (_topCategorySummary == value) return;
+            _topCategorySummary = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(HasTopCategorySummary));
+        }
+    }
+
+    public bool HasTopCategorySummary => !string.IsNullOrEmpty(_topCategorySummary);
 
     public List<SelectItemModel> TreemapColorModeOptions { get; } =
     [

@@ -33,6 +33,7 @@ public partial class ChartPageViewModel : ChartPageModel
 {
     private readonly ConfigModel _config;
     private readonly IEntityData _entityData;
+    private readonly IData _dataService;
     private readonly IAppData _appDataService;
     private readonly IWebData _webDataService;
     private readonly ICategorys _categoryService;
@@ -53,6 +54,7 @@ public partial class ChartPageViewModel : ChartPageModel
 
     public ChartPageViewModel(
         IEntityData entityData,
+        IData dataService,
         IAppData appData,
         ICategorys categories,
         INavigationService navigationService,
@@ -62,6 +64,7 @@ public partial class ChartPageViewModel : ChartPageModel
         IAppEventService appEventService)
     {
         _entityData = entityData;
+        _dataService = dataService;
         _appDataService = appData;
         _categoryService = categories;
         _navigationService = navigationService;
@@ -398,6 +401,11 @@ public partial class ChartPageViewModel : ChartPageModel
         var summaryTask = _entityData.GetEntitySummaryAsync(start, end, false, cancellationToken);
         var prevSummaryTask = _entityData.GetEntitySummaryAsync(prevStart, prevEnd, false, cancellationToken);
         var categoriesTask = _categoryService.GetCategoriesAsync(cancellationToken);
+        var sessionStart = start.Date;
+        var sessionEnd = end.Date.AddDays(1).AddSeconds(-1);
+        Task<IEnumerable<AppSessionModel>>? sessionsTask = TabbarSelectedIndex != 2
+            ? _dataService.GetAppSessionsAsync(sessionStart, sessionEnd, cancellationToken)
+            : null;
 
         EntityHoursModel? entityHours;
         EntityHoursModel? prevEntityHours;
@@ -406,6 +414,7 @@ public partial class ChartPageViewModel : ChartPageModel
         EntitySummaryModel? summary;
         EntitySummaryModel? prevSummary;
         IReadOnlyList<CategoryModel> categories;
+        List<AppSessionModel> sessions;
         try
         {
             await Task.WhenAll(hoursTask, prevHoursTask, listTask, prevListTask, summaryTask, prevSummaryTask, categoriesTask);
@@ -416,6 +425,7 @@ public partial class ChartPageViewModel : ChartPageModel
             summary = await summaryTask;
             prevSummary = await prevSummaryTask;
             categories = await categoriesTask;
+            sessions = sessionsTask != null ? (await sessionsTask).ToList() : [];
         }
         catch (Exception ex) when (ex is HttpRequestException or InvalidOperationException)
         {
@@ -522,6 +532,7 @@ public partial class ChartPageViewModel : ChartPageModel
             : null!;
 
         PopulateFocusCard(summary, topEntity);
+        PopulateActiveSpanAndHeatmap(summary, sessions, bucketTotals, sessionStart, sessionEnd);
         ApplyDiffData(prevSummary, prevEntityList, compareLabel);
 
         CategoryBreakdown = BuildCategoryBreakdown(
@@ -565,6 +576,67 @@ public partial class ChartPageViewModel : ChartPageModel
             var sessionText = string.Format(ResourceStrings.ChartSessionsCount, summary?.SessionCount ?? 0);
             FocusDetailText = $"{avgText} · {sessionText}";
         }
+    }
+
+    private void PopulateActiveSpanAndHeatmap(
+        EntitySummaryModel? summary,
+        IReadOnlyList<AppSessionModel> sessions,
+        double[] bucketTotals,
+        DateTime rangeStart,
+        DateTime rangeEnd)
+    {
+        var namedSpans = sessions
+            .Select(s => (Start: ToLocal(s.StartTime), End: ToLocal(s.EndTime), Name: s.AppModel?.GetDisplayName() ?? string.Empty))
+            .Where(x => x.End > x.Start)
+            .ToList();
+        var spans = namedSpans.Select(x => (x.Start, x.End)).ToList();
+
+        Heatmap = HeatmapBuilder.Build(TabbarSelectedIndex, namedSpans, spans, bucketTotals, rangeStart, rangeEnd);
+
+        DateTime? first = summary?.FirstSessionStart is { } fs ? ToLocal(fs)
+            : (spans.Count > 0 ? spans.Min(s => s.Start) : null);
+        DateTime? last = summary?.LastSessionEnd is { } le ? ToLocal(le)
+            : (spans.Count > 0 ? spans.Max(s => s.End) : null);
+
+        if (TabbarSelectedIndex == 0)
+        {
+            var activeHours = bucketTotals.Count(v => v > 0);
+            if (first.HasValue && last.HasValue)
+            {
+                ActiveSpanValue = $"{first.Value:HH:mm} – {last.Value:HH:mm}";
+                ActiveSpanSubText = string.Format(
+                    ResourceStrings.ChartActiveSpanDaySubFormat,
+                    first.Value.ToString("HH:mm"),
+                    last.Value.ToString("HH:mm"),
+                    activeHours);
+            }
+            else
+            {
+                ActiveSpanValue = "—";
+                ActiveSpanSubText = ResourceStrings.NoData;
+            }
+            return;
+        }
+
+        int activeDays;
+        if (TabbarSelectedIndex is 1 or 2)
+        {
+            activeDays = bucketTotals.Count(v => v > 0);
+        }
+        else
+        {
+            activeDays = spans.Select(s => s.Start.Date).Distinct().Count();
+        }
+
+        ActiveSpanValue = activeDays > 0
+            ? string.Format(ResourceStrings.ChartActiveDaysValueFormat, activeDays)
+            : "—";
+        ActiveSpanSubText = first.HasValue && last.HasValue
+            ? string.Format(
+                ResourceStrings.ChartActiveSpanMultiSubFormat,
+                first.Value.ToString("MM/dd HH:mm"),
+                last.Value.ToString("MM/dd HH:mm"))
+            : ResourceStrings.NoData;
     }
 
     private void PopulateMixAndRhythm(
@@ -1163,6 +1235,7 @@ public partial class ChartPageViewModel : ChartPageModel
         RisingMovers = [];
         FallingMovers = [];
         RhythmBands = [];
+        Heatmap = HeatmapData.Empty;
         base.Dispose();
     }
 }

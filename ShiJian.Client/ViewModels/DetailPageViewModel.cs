@@ -131,6 +131,7 @@ public class DetailPageViewModel : DetailPageModel
 
         IsRestoringState = true;
         App = app;
+        ApplyLifetimeStats(null, app.TotalTime);
 
         _appEventService.AppChanged
             .Where(e => e.App.ID == App?.ID)
@@ -149,9 +150,29 @@ public class DetailPageViewModel : DetailPageModel
         // 设置 ContextMenu 的 Tag 为当前 App 数据
         await UpdateContextMenuDataAsync();
 
+        var lifetimeTask = LoadLifetimeStatsAsync(app.ID, app.TotalTime);
         await ExecuteAsync(LoadDataCoreAsync);
         await LoadChartDataAsync();
         await ExecuteAsync(LoadInfoAsync);
+        await lifetimeTask;
+    }
+
+    internal async Task LoadLifetimeStatsAsync(int appId, int fallbackTotalSeconds)
+    {
+        var stats = await _appDataService.GetAppLifetimeStatsAsync(appId);
+        ApplyLifetimeStats(stats, fallbackTotalSeconds);
+    }
+
+    internal void ApplyLifetimeStats(EntityLifetimeStatsModel? stats, long fallbackTotalSeconds)
+    {
+        var display = LifetimeStatsFormatter.Format(stats, fallbackTotalSeconds);
+        LifetimeTotalText = display.TotalText;
+        LifetimeActiveDaysText = display.ActiveDaysText;
+        LifetimeDailyAvgText = display.DailyAvgText;
+        LifetimeLongestDayText = display.LongestDayText;
+        LifetimeLongestDayDateText = display.LongestDayDateText;
+        LifetimeFirstDateText = display.FirstDateText;
+        LifetimeLastActiveText = display.LastActiveText;
     }
 
     /// <summary>

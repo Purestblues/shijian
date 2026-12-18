@@ -12,6 +12,7 @@ using Avalonia.Styling;
 using ShiJian.Client.Base.Color;
 using ShiJian.Client.Controls.Charts.Model;
 using ShiJian.Client.Controls.Select;
+using ShiJian.Client.Controls.Timeline;
 using ShiJian.Client.Events;
 using ShiJian.Client.Foundation;
 using ShiJian.Client.Foundation.Rx;
@@ -41,10 +42,12 @@ public partial class IndexPageViewModel : IndexPageModel
     private readonly IAppEventService _appEventService;
     private readonly IEntityData _entityData;
     private readonly IAppData _appDataService;
+    private readonly IData _dataService;
 
     // 图表原始数据缓存（换主题时本地重建，不重复请求）
     private EntityHoursModel? _entityHours;
     private EntityHoursModel? _prevEntityHours;
+    private List<AppSessionModel>? _daySessions;
     private double[] _compareTotalsAll = [];
     private IReadOnlyList<CategoryModel>? _columnCategories;
     private List<EntityModel> _entityRows = [];
@@ -60,7 +63,8 @@ public partial class IndexPageViewModel : IndexPageModel
         IStateService stateService,
         IAppEventService appEventService,
         IEntityData entityData,
-        IAppData appData)
+        IAppData appData,
+        IData dataService)
     {
         _webDataService = webData;
         _categoryService = categories;
@@ -70,6 +74,7 @@ public partial class IndexPageViewModel : IndexPageModel
         _appEventService = appEventService;
         _entityData = entityData;
         _appDataService = appData;
+        _dataService = dataService;
 
         ToDetailCommand = AsyncRelayCommand.CreateFromTask<object>(OnToDetailAsync).DisposeWith(Disposables);
         CategoryClickCommand = AsyncRelayCommand.Create<object>(OnCategoryClick).DisposeWith(Disposables);
@@ -77,6 +82,7 @@ public partial class IndexPageViewModel : IndexPageModel
         PreviousPeriodCommand = AsyncRelayCommand.CreateFromTask<object>(_ => ShiftPeriodAsync(-1)).DisposeWith(Disposables);
         NextPeriodCommand = AsyncRelayCommand.CreateFromTask<object>(_ => ShiftPeriodAsync(1)).DisposeWith(Disposables);
         OpenRankingCommand = AsyncRelayCommand.Create<object>(OnOpenRanking).DisposeWith(Disposables);
+        OpenTrendsCommand = AsyncRelayCommand.Create(() => _navigationService.NavigateTo(nameof(ChartPage))).DisposeWith(Disposables);
         TreemapClickCommand = AsyncRelayCommand.Create<object?>(OnTreemapClick).DisposeWith(Disposables);
         TreemapDoubleClickCommand = AsyncRelayCommand.CreateFromTask<object?>(OnTreemapDoubleClickAsync).DisposeWith(Disposables);
         ClearTreemapSelectionCommand = AsyncRelayCommand.Create(ClearTreemapSelection).DisposeWith(Disposables);
@@ -97,6 +103,7 @@ public partial class IndexPageViewModel : IndexPageModel
     public ICommand PreviousPeriodCommand { get; }
     public ICommand NextPeriodCommand { get; }
     public ICommand OpenRankingCommand { get; }
+    public ICommand OpenTrendsCommand { get; }
     public ICommand TreemapClickCommand { get; }
     public ICommand TreemapDoubleClickCommand { get; }
     public ICommand ClearTreemapSelectionCommand { get; }
@@ -151,6 +158,12 @@ public partial class IndexPageViewModel : IndexPageModel
         WhenPropertyChanged(this, x => x.CustomStart, _ => OnCustomRangeChangedAsync());
         WhenPropertyChanged(this, x => x.CustomEnd, _ => OnCustomRangeChangedAsync());
         SelectedTreemapColorMode = TreemapColorModeOptions[0];
+        SelectedClockColorMode = ClockColorModeOptions[0];
+        WhenPropertyChanged(this, x => x.SelectedClockColorMode, _ =>
+        {
+            DayClock = DataPageViewModel.RebuildLegend(DayClock, UseCategoryClockColor);
+            return Task.CompletedTask;
+        });
         WhenPropertyChanged(this, x => x.SelectedTreemapColorMode, _ =>
         {
             ClearTreemapSelection();
@@ -459,6 +472,10 @@ public partial class IndexPageViewModel : IndexPageModel
         var prevPageCountTask = _webDataService.GetBrowsePagesTotalAsync(prevStart, prevEnd, cancellationToken);
 
         var categoriesTask = _categoryService.GetCategoriesAsync(cancellationToken);
+        var isSingleDay = start.Date == end.Date;
+        Task<IEnumerable<AppSessionModel>>? sessionsTask = isSingleDay
+            ? _dataService.GetAppSessionsAsync(start.Date, start.Date.AddDays(1).AddSeconds(-1), cancellationToken)
+            : null;
 
         HasEntityError = false;
         EntityErrorText = string.Empty;
@@ -476,6 +493,7 @@ public partial class IndexPageViewModel : IndexPageModel
             prevEntity = await prevEntityTask;
             hours = await hoursTask;
             prevHours = await prevHoursTask;
+            _daySessions = sessionsTask != null ? (await sessionsTask).ToList() : null;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -529,9 +547,12 @@ public partial class IndexPageViewModel : IndexPageModel
         _prevEntityHours = prevHours;
         _columnCategories = await categoriesTask;
         _compareTotalsAll = ChartDataMapper.SumAllBuckets(prevHours, labels.Length);
+        IsSingleDayPeriod = isSingleDay;
 
         RebuildUnifiedOverview();
         ApplyChartSeries();
+        RebuildHeroSummaries();
+        RebuildDayClock();
     }
 
     /// <summary>实体行 → 榜单/卡片模型；分类徽章与合并成员说明都挂在这里</summary>
@@ -621,8 +642,47 @@ public partial class IndexPageViewModel : IndexPageModel
     private void OnThemeChanged()
     {
         if (_entityRows.Count > 0) RebuildTreemap();
+        RebuildDayClock();
         if (_entityHours == null) return;
         ApplyChartSeries();
+    }
+
+    private void RebuildHeroSummaries()
+    {
+        var total = Math.Max(1d, TotalTime);
+        var topEntity = _entityRows.FirstOrDefault(r => r.Seconds > 0);
+        TopEntitySummary = topEntity != null
+            ? string.Format(ResourceStrings.OverviewTopEntityFormat,
+                $"{topEntity.Name} · {FormatSharePercent(topEntity.Seconds, total)}")
+            : string.Empty;
+
+        var topCat = CategorySeries.FirstOrDefault(c => c.Value > 0);
+        TopCategorySummary = topCat != null
+            ? string.Format(ResourceStrings.OverviewTopCategoryFormat,
+                $"{topCat.Name} · {topCat.Tag}")
+            : string.Empty;
+    }
+
+    private void RebuildDayClock()
+    {
+        if (!IsSingleDayPeriod || _daySessions == null)
+        {
+            DayClock = ClockRingData.Empty;
+            return;
+        }
+
+        var dayStart = _activeStart.Date;
+        var dayEnd = dayStart.AddDays(1);
+        var categoryMap = (_columnCategories ?? []).ToDictionary(c => c.ID);
+        var isDark = EntityColorResolver.IsDarkTheme();
+        var segments = DataPageViewModel.BuildDayClockSegments(dayStart, _daySessions, _entityHours, categoryMap, isDark);
+        DayClock = DataPageViewModel.BuildRingData(
+            segments,
+            ClockTickMode.Hour,
+            dayStart,
+            dayEnd,
+            DataPageViewModel.FormatClockCaption(0, dayStart, dayEnd),
+            UseCategoryClockColor);
     }
 
     private void RebuildUnifiedOverview()
@@ -955,6 +1015,16 @@ public partial class IndexPageViewModel : IndexPageModel
 
     private async Task OnToDetailAsync(object obj)
     {
+        if (obj is ClockSegment { Data: EntityModel clockEntity })
+        {
+            obj = new ChartsDataModel { Data = clockEntity };
+        }
+        else if (obj is ClockSegment { Data: AppModel clockApp })
+        {
+            _navigationService.NavigateTo(nameof(DetailPage), DetailNavigationContext.Create(clockApp, TabbarSelectedIndex, _activeStart));
+            return;
+        }
+
         if (obj is not ChartsDataModel chartData) return;
 
         var date = _activeStart;
@@ -996,6 +1066,8 @@ public partial class IndexPageViewModel : IndexPageModel
         ChartColorHelper.ThemeChanged -= OnThemeChanged;
         _entityHours = null;
         _prevEntityHours = null;
+        _daySessions = null;
+        DayClock = ClockRingData.Empty;
         _compareTotalsAll = [];
         CompareValues = [];
         WeekData = [];

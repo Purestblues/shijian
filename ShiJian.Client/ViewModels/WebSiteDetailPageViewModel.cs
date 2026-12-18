@@ -13,6 +13,7 @@ using ShiJian.Client.Controls.Select;
 using ShiJian.Client.Events;
 using ShiJian.Client.Foundation;
 using ShiJian.Client.Foundation.Rx;
+using ShiJian.Client.Librarys;
 using ShiJian.Client.Models;
 using ShiJian.Client.Models.Navigation;
 using ShiJian.Client.Servicers;
@@ -34,6 +35,7 @@ public class WebSiteDetailPageViewModel : WebSiteDetailPageModel
     private readonly IToastService _toastService;
     private readonly INavigationDataService _navigationData;
     private readonly IWebData _webData;
+    private readonly IWebSiteData _webSiteData;
     private readonly ICategorys _categorys;
     private readonly IContextMenuServicer _contextMenuService;
     private readonly IAppEventService _appEventService;
@@ -41,6 +43,7 @@ public class WebSiteDetailPageViewModel : WebSiteDetailPageModel
 
     public WebSiteDetailPageViewModel(
         IWebData webData,
+        IWebSiteData webSiteData,
         ICategorys categorys,
         INavigationDataService navigationData,
         IAppConfig appConfig,
@@ -52,6 +55,7 @@ public class WebSiteDetailPageViewModel : WebSiteDetailPageModel
         IAppEventService appEventService)
     {
         _webData = webData;
+        _webSiteData = webSiteData;
         _categorys = categorys;
         _navigationData = navigationData;
         _appConfig = appConfig;
@@ -125,6 +129,7 @@ public class WebSiteDetailPageViewModel : WebSiteDetailPageModel
 
         IsRestoringState = true;
         WebSite = webSite;
+        ApplyLifetimeStats(null, webSite.Duration);
 
         _appEventService.WebSiteChanged
             .Where(e => e.WebSite.ID == WebSite?.ID)
@@ -142,7 +147,27 @@ public class WebSiteDetailPageViewModel : WebSiteDetailPageModel
         // 设置 ContextMenu 的数据
         await UpdateContextMenuDataAsync();
 
+        var lifetimeTask = LoadLifetimeStatsAsync(webSite.ID, webSite.Duration);
         await ExecuteAsync(LoadDataCoreAsync);
+        await lifetimeTask;
+    }
+
+    internal async Task LoadLifetimeStatsAsync(int siteId, int fallbackTotalSeconds)
+    {
+        var stats = await _webSiteData.GetWebSiteLifetimeStatsAsync(siteId);
+        ApplyLifetimeStats(stats, fallbackTotalSeconds);
+    }
+
+    internal void ApplyLifetimeStats(EntityLifetimeStatsModel? stats, long fallbackTotalSeconds)
+    {
+        var display = LifetimeStatsFormatter.Format(stats, fallbackTotalSeconds);
+        LifetimeTotalText = display.TotalText;
+        LifetimeActiveDaysText = display.ActiveDaysText;
+        LifetimeDailyAvgText = display.DailyAvgText;
+        LifetimeLongestDayText = display.LongestDayText;
+        LifetimeLongestDayDateText = display.LongestDayDateText;
+        LifetimeFirstDateText = display.FirstDateText;
+        LifetimeLastActiveText = display.LastActiveText;
     }
 
     /// <summary>

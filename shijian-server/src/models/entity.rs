@@ -139,3 +139,15 @@ pub struct EntitySummaryModel {
     pub top_app: Option<EntityModel>,
     pub top_site: Option<EntityModel>,
 }
+
+/// 单应用或单网站的生涯累计聚合统计
+#[derive(Debug, Clone, Serialize, Deserialize, Default, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct EntityLifetimeStatsModel {
+    pub total_seconds: i64,
+    pub active_days: i64,
+    pub longest_day_seconds: i64,
+    pub longest_day_date: Option<String>,
+    pub first_used_date: Option<String>,
+    pub last_used_date: Option<String>,
+}

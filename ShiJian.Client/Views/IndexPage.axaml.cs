@@ -31,6 +31,7 @@ public partial class IndexPage : UserControl
 
         Loaded += OnLoaded;
         Unloaded += OnUnloaded;
+        SizeChanged += OnPageSizeChanged;
     }
 
     private async void OnLoaded(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
@@ -41,7 +42,7 @@ public partial class IndexPage : UserControl
             _viewModel.PropertyChanged += OnViewModelPropertyChanged;
         }
 
-        SyncStatCardsLayout();
+        SyncStructureChartsLayout();
 
         if (_entered) return;
         _entered = true;
@@ -50,7 +51,7 @@ public partial class IndexPage : UserControl
         if (CustomRangeHost != null)
             ExpandMotion.ApplyFinal(CustomRangeHost, _viewModel?.IsCustomRange == true);
 
-        await StaggerStatCardsAsync();
+        await StaggerHeroStripAsync();
     }
 
     private void OnUnloaded(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
@@ -60,12 +61,17 @@ public partial class IndexPage : UserControl
         _viewModel = null;
     }
 
+    private void OnPageSizeChanged(object? sender, SizeChangedEventArgs e)
+    {
+        SyncStructureChartsLayout();
+    }
+
     /// <summary>「自定义」范围面板：切换周期时按参考项目的方式做高度展开 / 收起</summary>
     private void OnViewModelPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(IndexPageViewModel.IsWebBrowserMerged))
+        if (e.PropertyName == nameof(IndexPageViewModel.IsSingleDayPeriod))
         {
-            SyncStatCardsLayout();
+            SyncStructureChartsLayout();
             return;
         }
 
@@ -80,43 +86,71 @@ public partial class IndexPage : UserControl
             vm.OpenRankingCommand.Execute(filter);
     }
 
-    /// <summary>「并入浏览器」时隐藏站点卡片并把总览网格切为 3 列等宽</summary>
-    private void SyncStatCardsLayout()
-    {
-        if (StatCardsPanel == null || SiteStatCard == null || WebPageStatCard == null) return;
-
-        var merged = _viewModel?.IsWebBrowserMerged == true;
-        SiteStatCard.IsVisible = !merged;
-        Grid.SetColumn(WebPageStatCard, merged ? 4 : 6);
-        StatCardsPanel.ColumnDefinitions = ColumnDefinitions.Parse(
-            merged ? "*,10,*,10,*" : "*,10,*,10,*,10,*");
-    }
-
     /// <summary>
-    /// 四张总览卡逐张进场，避免整排"啪"地一起出现
+    /// 概览 Row 1 自适应排布：
+    /// - 多日模式：隐藏 24h 时钟环，两栏平分（时段柱图 + 分类占比）
+    /// - 单日宽窗（>= 900）：三栏并排（24h 时钟环 | 24h 时段分布 | 分类占比）
+    /// - 单日窄窗（&lt; 900）：两行排布（上排时钟环 + 分类占比，下排时段柱图全宽）
     /// </summary>
-    private async Task StaggerStatCardsAsync()
+    private void SyncStructureChartsLayout()
     {
-        var panel = StatCardsPanel;
-        if (panel == null) return;
+        if (StructureChartsGrid == null || ClockCard == null || HourlyBarCard == null || CategoryDonutCard == null)
+            return;
 
-        var cards = panel.Children.OfType<Control>().Where(c => c.IsVisible).ToList();
-        if (!Motion.IsEnabled)
+        var isSingleDay = _viewModel?.IsSingleDayPeriod ?? true;
+        var width = Bounds.Width > 0 ? Bounds.Width : 1000;
+
+        if (!isSingleDay)
         {
-            foreach (var card in cards) card.Opacity = 1;
-
+            StructureChartsGrid.RowDefinitions = RowDefinitions.Parse("228");
+            StructureChartsGrid.ColumnDefinitions = ColumnDefinitions.Parse("10*,12,9*");
+            Grid.SetRow(HourlyBarCard, 0);
+            Grid.SetColumn(HourlyBarCard, 0);
+            Grid.SetColumnSpan(HourlyBarCard, 1);
+            Grid.SetRow(CategoryDonutCard, 0);
+            Grid.SetColumn(CategoryDonutCard, 2);
             return;
         }
-        var running = new List<Task>(cards.Count);
 
-        for (var index = 0; index < cards.Count; index++)
+        if (width >= 900)
         {
-            var card = cards[index];
-            card.Opacity = 0;
-            running.Add(AnimateCardAsync(card, TimeSpan.FromMilliseconds(CardStaggerMs * index)));
+            StructureChartsGrid.RowDefinitions = RowDefinitions.Parse("232");
+            StructureChartsGrid.ColumnDefinitions = ColumnDefinitions.Parse("252,12,13*,12,10*");
+            Grid.SetRow(ClockCard, 0);
+            Grid.SetColumn(ClockCard, 0);
+            Grid.SetRow(HourlyBarCard, 0);
+            Grid.SetColumn(HourlyBarCard, 2);
+            Grid.SetColumnSpan(HourlyBarCard, 1);
+            Grid.SetRow(CategoryDonutCard, 0);
+            Grid.SetColumn(CategoryDonutCard, 4);
+        }
+        else
+        {
+            StructureChartsGrid.RowDefinitions = RowDefinitions.Parse("228,12,212");
+            StructureChartsGrid.ColumnDefinitions = ColumnDefinitions.Parse("260,12,*");
+            Grid.SetRow(ClockCard, 0);
+            Grid.SetColumn(ClockCard, 0);
+            Grid.SetRow(CategoryDonutCard, 0);
+            Grid.SetColumn(CategoryDonutCard, 2);
+            Grid.SetRow(HourlyBarCard, 2);
+            Grid.SetColumn(HourlyBarCard, 0);
+            Grid.SetColumnSpan(HourlyBarCard, 3);
+        }
+    }
+
+    private async Task StaggerHeroStripAsync()
+    {
+        var strip = HeroSummaryStrip;
+        if (strip == null) return;
+
+        if (!Motion.IsEnabled)
+        {
+            strip.Opacity = 1;
+            return;
         }
 
-        await Task.WhenAll(running);
+        strip.Opacity = 0;
+        await AnimateCardAsync(strip, TimeSpan.Zero);
     }
 
     private static async Task AnimateCardAsync(Control card, TimeSpan delay)

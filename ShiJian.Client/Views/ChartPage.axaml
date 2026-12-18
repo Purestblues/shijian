@@ -182,54 +182,8 @@
                 </StackPanel>
             </Border>
 
-            <!-- 2. 活跃实体（点击进全部排行） -->
-            <Border Grid.Column="2" Classes="statCard clickable"
-                    Tag="all"
-                    PointerReleased="OnClickableStatCardPointerReleased">
-                <StackPanel Spacing="4">
-                    <Grid ColumnDefinitions="*,Auto">
-                        <StackPanel Orientation="Horizontal" Spacing="5">
-                            <base:Icon IconType="Apps" FontSize="12"
-                                       Foreground="{DynamicResource SubTextBrush}" VerticalAlignment="Center" />
-                            <TextBlock Classes="cardCaption" Text="{DynamicResource InsightEntities}"
-                                       TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                        </StackPanel>
-                        <base:Icon Grid.Column="1" IconType="ChevronRight" FontSize="10"
-                                   Foreground="{DynamicResource SubTextBrush}" Opacity="0.65"
-                                   VerticalAlignment="Center" />
-                    </Grid>
-                    <TextBlock Classes="statValue" Margin="0,2,0,0">
-                        <Run Text="{Binding AppCount}" />
-                        <Run Text="个" FontSize="12" FontWeight="Normal"
-                             Foreground="{DynamicResource SubTextBrush}" />
-                    </TextBlock>
-                    <StackPanel Orientation="Horizontal" Spacing="6">
-                        <TextBlock Classes="cardCaption num" Text="{Binding EntitySplitText}"
-                                   TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                        <base:View Condition="=1" Value="{Binding DiffAppCountType}">
-                            <StackPanel Orientation="Horizontal" Spacing="2">
-                                <base:Icon VerticalAlignment="Center" IconType="ArrowUp8" FontSize="9"
-                                           Foreground="{DynamicResource SuccessBrush}" />
-                                <TextBlock FontSize="11" FontFeatures="tnum"
-                                           Foreground="{DynamicResource SuccessBrush}"
-                                           Text="{Binding DiffAppCountValue}" VerticalAlignment="Center" />
-                            </StackPanel>
-                        </base:View>
-                        <base:View Condition="=-1" Value="{Binding DiffAppCountType}">
-                            <StackPanel Orientation="Horizontal" Spacing="2">
-                                <base:Icon VerticalAlignment="Center" IconType="ArrowDown8" FontSize="9"
-                                           Foreground="{DynamicResource SubTextBrush}" />
-                                <TextBlock FontSize="11" FontFeatures="tnum"
-                                           Foreground="{DynamicResource SubTextBrush}"
-                                           Text="{Binding DiffAppCountValue}" VerticalAlignment="Center" />
-                            </StackPanel>
-                        </base:View>
-                    </StackPanel>
-                </StackPanel>
-            </Border>
-
-            <!-- 3. 峰值时段 / 日均时长 -->
-            <Border Grid.Column="4" Classes="statCard">
+            <!-- 2. 峰值时段 / 日均时长 -->
+            <Border Grid.Column="2" Classes="statCard">
                 <StackPanel Spacing="4">
                     <StackPanel Orientation="Horizontal" Spacing="5">
                         <base:Icon IconType="StockUp" FontSize="12"
@@ -248,8 +202,8 @@
                 </StackPanel>
             </Border>
 
-            <!-- 4. 最长专注与活跃跨度 -->
-            <Border Grid.Column="6" Classes="statCard" ToolTip.Tip="{Binding FocusDetailText}">
+            <!-- 3. 最长专注 -->
+            <Border Grid.Column="4" Classes="statCard" ToolTip.Tip="{Binding FocusDetailText}">
                 <StackPanel Spacing="4">
                     <StackPanel Orientation="Horizontal" Spacing="5">
                         <base:Icon IconType="ScreenTime" FontSize="12"
@@ -264,6 +218,22 @@
                              Foreground="{DynamicResource SubTextBrush}" />
                     </TextBlock>
                     <TextBlock Classes="cardCaption num" Text="{Binding FocusDetailText}"
+                               TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+            </Border>
+
+            <!-- 4. 活跃跨度（吸收自原详细页使用习惯） -->
+            <Border Grid.Column="6" Classes="statCard" ToolTip.Tip="{Binding ActiveSpanSubText}">
+                <StackPanel Spacing="4">
+                    <StackPanel Orientation="Horizontal" Spacing="5">
+                        <base:Icon IconType="DateTimeMirrored" FontSize="12"
+                                   Foreground="{DynamicResource SubTextBrush}" VerticalAlignment="Center" />
+                        <TextBlock Classes="cardCaption" Text="{DynamicResource ChartActiveSpan}"
+                                   TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                    </StackPanel>
+                    <TextBlock Classes="statValue" Text="{Binding ActiveSpanValue}"
+                               TextTrimming="CharacterEllipsis" Margin="0,2,0,0" />
+                    <TextBlock Classes="cardCaption num" Text="{Binding ActiveSpanSubText}"
                                TextTrimming="CharacterEllipsis" />
                 </StackPanel>
             </Border>
@@ -603,7 +573,33 @@
             </Border>
         </Grid>
 
-        <!-- ═══ Row 4：底部洞察双栏（左：较上期显著变化 | 右：应用/网站构成与活跃节律） ═══ -->
+        <!-- ═══ Row 4：全宽使用热力（吸收自原详细页，日/周/月/年全宽舒展呈现） ═══ -->
+        <Border Classes="card" Padding="16,14">
+            <StackPanel Spacing="10">
+                <Grid ColumnDefinitions="*,Auto">
+                    <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                        <TextBlock Classes="cardTitle" Text="{DynamicResource InsightHeatmap}" VerticalAlignment="Center" />
+                        <TextBlock Classes="cardCaption" Text="{Binding Heatmap.Caption}" VerticalAlignment="Center" />
+                    </StackPanel>
+                    <TextBlock Grid.Column="1" Classes="cardCaption num"
+                               Text="{Binding Heatmap.PeakText}" VerticalAlignment="Center" />
+                </Grid>
+
+                <charts:HeatGrid IsLoading="{Binding IsLoading}"
+                                 Rows="{Binding Heatmap.Rows}"
+                                 ColumnLabels="{Binding Heatmap.ColumnLabels}"
+                                 MaxValue="{Binding Heatmap.MaxValue}"
+                                 RowLabelWidth="84"
+                                 SquareCells="{Binding Heatmap.IsCalendar}"
+                                 EmptyText="{DynamicResource NoData}"
+                                 AccentBrush="{DynamicResource ThemeBrush}"
+                                 TextBrush="{DynamicResource DefaultTextBrush}"
+                                 MutedTextBrush="{DynamicResource SubTextBrush}"
+                                 HoverBrush="{DynamicResource HoverBackgroundBrush}" />
+            </StackPanel>
+        </Border>
+
+        <!-- ═══ Row 5：底部洞察双栏（左：较上期显著变化 | 右：应用/网站构成与活跃节律） ═══ -->
         <Grid ColumnDefinitions="*,14,*">
 
             <!-- 左卡：显著变化 -->
