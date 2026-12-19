@@ -11,6 +11,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Styling;
 using ShiJian.Client.Controls.Charts.Model;
+using ShiJian.Client.Librarys;
 
 namespace ShiJian.Client.Controls.Charts;
 
@@ -234,8 +235,8 @@ public class ChartsItemTypePie : Control
         var percentBrush = ResolveBrush("DefaultTextBrush")
                            ?? new SolidColorBrush(_isDarkTheme ? Color.Parse("#ECEFF4") : Color.Parse("#2E3440"));
 
-        var typeface = new Typeface(FontFamily.Default, FontStyle.Normal, FontWeight.Medium);
-        var boldTypeface = new Typeface(FontFamily.Default, FontStyle.Normal, FontWeight.SemiBold);
+        var typeface = new Typeface(AppTypography.CurrentFontFamily, FontStyle.Normal, FontWeight.Medium);
+        var boldTypeface = new Typeface(AppTypography.CurrentFontFamily, FontStyle.Normal, FontWeight.SemiBold);
 
         var nameFormatted = new FormattedText(nameText, CultureInfo.CurrentCulture, FlowDirection.LeftToRight, typeface, 12, nameBrush);
         var percentFormatted = new FormattedText(percentText, CultureInfo.CurrentCulture, FlowDirection.LeftToRight, boldTypeface, 16, percentBrush);
@@ -347,4 +348,18 @@ public class ChartsItemTypePie : Control
         var h = double.IsInfinity(availableSize.Height) ? 200 : availableSize.Height;
         return new Size(w, h);
     }
+
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        AppTypography.FontChanged += OnAppFontChanged;
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        AppTypography.FontChanged -= OnAppFontChanged;
+        base.OnDetachedFromVisualTree(e);
+    }
+
+    private void OnAppFontChanged() => InvalidateVisual();
 }

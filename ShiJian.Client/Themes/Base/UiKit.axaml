@@ -71,49 +71,73 @@
         <Setter Property="BorderBrush" Value="{DynamicResource ThemeBrush}" />
     </Style>
 
-    <!-- 排印阶梯与等宽数字 -->
+    <!-- 排印阶梯与等宽数字（精致现代看板风） -->
     <Style Selector="TextBlock.pageTitle">
-        <Setter Property="FontSize" Value="20" />
+        <Setter Property="FontSize" Value="{StaticResource FontSizePageTitle}" />
         <Setter Property="FontWeight" Value="SemiBold" />
         <Setter Property="LetterSpacing" Value="-0.3" />
         <Setter Property="Foreground" Value="{DynamicResource DefaultTextBrush}" />
     </Style>
 
     <Style Selector="TextBlock.sectionHeader">
-        <Setter Property="FontSize" Value="16" />
+        <Setter Property="FontSize" Value="{StaticResource FontSizeSubhead}" />
         <Setter Property="FontWeight" Value="SemiBold" />
-        <Setter Property="LetterSpacing" Value="-0.2" />
+        <Setter Property="LetterSpacing" Value="-0.15" />
         <Setter Property="Foreground" Value="{DynamicResource DefaultTextBrush}" />
     </Style>
 
     <Style Selector="TextBlock.sectionTitle">
-        <Setter Property="FontSize" Value="12" />
+        <Setter Property="FontSize" Value="{StaticResource FontSizeSection}" />
         <Setter Property="FontWeight" Value="SemiBold" />
-        <Setter Property="LetterSpacing" Value="0.3" />
+        <Setter Property="LetterSpacing" Value="0.25" />
         <Setter Property="Foreground" Value="{DynamicResource SubTextBrush}" />
     </Style>
 
     <Style Selector="TextBlock.cardTitle">
-        <Setter Property="FontSize" Value="14" />
+        <Setter Property="FontSize" Value="{StaticResource FontSizeMd}" />
         <Setter Property="FontWeight" Value="SemiBold" />
         <Setter Property="Foreground" Value="{DynamicResource DefaultTextBrush}" />
     </Style>
 
     <Style Selector="TextBlock.eyebrow">
-        <Setter Property="FontSize" Value="12" />
+        <Setter Property="FontSize" Value="{StaticResource FontSizeSection}" />
         <Setter Property="FontWeight" Value="SemiBold" />
-        <Setter Property="LetterSpacing" Value="0.3" />
+        <Setter Property="LetterSpacing" Value="0.25" />
         <Setter Property="Foreground" Value="{DynamicResource SubTextBrush}" />
     </Style>
 
     <Style Selector="TextBlock.cardCaption, TextBlock.caption, TextBlock.muted">
-        <Setter Property="FontSize" Value="12" />
+        <Setter Property="FontSize" Value="{StaticResource FontSizeCaption}" />
+        <Setter Property="LineHeight" Value="18" />
         <Setter Property="Foreground" Value="{DynamicResource SubTextBrush}" />
     </Style>
 
-    <Style Selector="TextBlock.statValue">
-        <Setter Property="FontSize" Value="22" />
+    <Style Selector="TextBlock.micro">
+        <Setter Property="FontSize" Value="{StaticResource FontSizeMicro}" />
+        <Setter Property="FontWeight" Value="Medium" />
+        <Setter Property="FontFeatures" Value="tnum" />
+        <Setter Property="Foreground" Value="{DynamicResource SubTextBrush}" />
+    </Style>
+
+    <Style Selector="TextBlock.metricCompact">
+        <Setter Property="FontSize" Value="{StaticResource FontSizeBody}" />
+        <Setter Property="FontWeight" Value="Medium" />
+        <Setter Property="FontFeatures" Value="tnum" />
+        <Setter Property="Foreground" Value="{DynamicResource DefaultTextBrush}" />
+    </Style>
+
+    <Style Selector="TextBlock.kpiHero">
+        <Setter Property="FontSize" Value="{StaticResource FontSizeHero}" />
         <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="LetterSpacing" Value="-0.5" />
+        <Setter Property="FontFeatures" Value="tnum" />
+        <Setter Property="Foreground" Value="{DynamicResource DefaultTextBrush}" />
+    </Style>
+
+    <Style Selector="TextBlock.statValue">
+        <Setter Property="FontSize" Value="{StaticResource FontSizeXxl}" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="LetterSpacing" Value="-0.4" />
         <Setter Property="FontFeatures" Value="tnum" />
         <Setter Property="Foreground" Value="{DynamicResource DefaultTextBrush}" />
     </Style>

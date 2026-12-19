@@ -344,6 +344,8 @@ public class ApiAppConfig : IAppConfig
             changes.Add("General.DataRetentionDays");
         if (old.General.MotionMode != next.General.MotionMode)
             changes.Add("General.MotionMode");
+        if (old.General.FontPreset != next.General.FontPreset)
+            changes.Add("General.FontPreset");
         if (old.General.WebBrowserMerged != next.General.WebBrowserMerged)
             changes.Add("General.WebBrowserMerged");
         if (old.General.DefaultBrowser != next.General.DefaultBrowser)

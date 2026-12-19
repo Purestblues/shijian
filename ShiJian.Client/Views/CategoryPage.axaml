@@ -148,7 +148,7 @@
             <StackPanel Margin="0,8,0,14" Spacing="10">
                 <Grid ColumnDefinitions="*,Auto">
                     <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
-                        <TextBlock Text="{DynamicResource SideSort}" FontSize="18" VerticalAlignment="Center" />
+                        <TextBlock Text="{DynamicResource SideSort}" Classes="pageTitle" VerticalAlignment="Center" />
                     </StackPanel>
 
                     <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">

@@ -57,6 +57,7 @@ public class ConfigDiffTests
             ("General.IsSaveWindowSize", g => g.IsSaveWindowSize = true),
             ("General.DataRetentionDays", g => g.DataRetentionDays = 90),
             ("General.MotionMode", g => g.MotionMode = 1),
+            ("General.FontPreset", g => g.FontPreset = 1),
         };
 
         foreach (var (path, mutate) in cases)

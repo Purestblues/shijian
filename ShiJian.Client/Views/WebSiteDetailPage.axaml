@@ -18,10 +18,10 @@
         <converter:GetCountConverter x:Key="GetCountConverter" />
     </UserControl.Resources>
 
-    <StackPanel Margin="20">
+    <StackPanel Margin="24,10,24,64">
         <Grid ColumnDefinitions="Auto,*" Margin="0,5,0,20">
             <TextBlock Grid.Column="0" Text="{DynamicResource Website}"
-                       FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center" />
+                       Classes="pageTitle" VerticalAlignment="Center" />
         </Grid>
 
         <!--基本信息-->
@@ -67,13 +67,13 @@
                     <base:View Value="{Binding WebSite.Alias}" Condition="not empty">
                         <TextBlock ToolTip.Tip="{DynamicResource ApplicationAlias}"
                                    Text="{Binding WebSite.Alias}"
-                                   FontSize="20" FontWeight="SemiBold"
+                                   FontSize="22" FontWeight="SemiBold" LetterSpacing="-0.3"
                                    TextTrimming="CharacterEllipsis" />
                     </base:View>
                     <base:View Value="{Binding WebSite.Alias}" Condition="empty">
                         <TextBlock ToolTip.Tip="{DynamicResource WebSiteTitle}"
                                    Text="{Binding WebSite.Title}"
-                                   FontSize="20" FontWeight="SemiBold"
+                                   FontSize="22" FontWeight="SemiBold" LetterSpacing="-0.3"
                                    TextTrimming="CharacterEllipsis" />
                     </base:View>
 
@@ -177,7 +177,7 @@
                 <StackPanel Spacing="3">
                     <TextBlock Text="{DynamicResource LifetimeFirstRecorded}" FontSize="11.5"
                                Foreground="{DynamicResource SubTextBrush}" />
-                    <TextBlock Text="{Binding LifetimeFirstDateText}" FontSize="18" FontWeight="Bold"
+                    <TextBlock Text="{Binding LifetimeFirstDateText}" FontSize="19" FontWeight="SemiBold" LetterSpacing="-0.3"
                                FontFeatures="tnum" Padding="0,2,0,0"
                                Foreground="{DynamicResource DefaultTextBrush}" />
                     <TextBlock Text="{Binding LifetimeLastActiveText}" FontSize="11" FontFeatures="tnum"

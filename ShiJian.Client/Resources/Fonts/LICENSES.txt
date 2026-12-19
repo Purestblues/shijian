@@ -1,0 +1,14 @@
+Embedded Font Licenses
+=======================
+
+1. Inter (Inter-Regular.ttf, Inter-Medium.ttf, Inter-SemiBold.ttf, Inter-Bold.ttf)
+   Copyright (c) The Inter Project Authors (https://github.com/rsms/inter)
+   License: SIL Open Font License, Version 1.1 (https://openfontlicense.org)
+
+2. Noto Sans SC Subset (NotoSansSC-Regular-Subset.ttf, NotoSansSC-SemiBold-Subset.ttf)
+   Copyright (c) Google LLC / Adobe Systems Incorporated (https://github.com/notofonts/noto-cjk)
+   Subsetted and instantiated statically (wght=400, wght=600) from Noto Sans SC VF.
+   License: SIL Open Font License, Version 1.1 (https://openfontlicense.org)
+
+3. SegoeFluentIcons-Subset.ttf
+   UI icon glyph subset shipped with ShiJian client.

@@ -152,11 +152,11 @@
                         Margin="-6,0,0,0"
                         VerticalAlignment="Center"
                         Command="{Binding GoBackCommand}">
-                    <TextBlock FontSize="18" Text="{DynamicResource SideSort}" />
+                    <TextBlock Classes="pageTitle" Text="{DynamicResource SideSort}" />
                 </Button>
                 <base:Icon IconType="ChevronRightMed" Margin="8,0,10,0" FontSize="12"
                            Foreground="{DynamicResource SubTextBrush}" VerticalAlignment="Center" />
-                <TextBlock FontSize="18" Text="{Binding Category.Data.Name}" VerticalAlignment="Center" />
+                <TextBlock Classes="pageTitle" Text="{Binding Category.Data.Name}" VerticalAlignment="Center" />
             </StackPanel>
 
             <!-- 工具栏：应用 | 网站切换 + 搜索 + 添加 -->

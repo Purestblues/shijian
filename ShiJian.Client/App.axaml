@@ -30,8 +30,7 @@
 
     <Application.Styles>
         <Style Selector="Window, ContextMenu, FlyoutPresenter, ToolTip, Menu">
-            <Setter Property="FontFamily"
-                    Value="Inter, Segoe UI Variable Text, Segoe UI, HarmonyOS Sans SC, MiSans, PingFang SC, Microsoft YaHei UI, sans-serif" />
+            <Setter Property="FontFamily" Value="{DynamicResource AppFontFamily}" />
         </Style>
         <SimpleTheme />
         <StyleInclude Source="/Themes/Base/FocusStyles.axaml" />

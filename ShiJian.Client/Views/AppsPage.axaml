@@ -54,10 +54,9 @@
 
         <!-- ═══ 头部：标题 + 副标题 ═══ -->
         <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="10" Margin="0,0,0,12">
-            <TextBlock Text="{DynamicResource SideApps}" FontSize="18" VerticalAlignment="Center" />
+            <TextBlock Text="{DynamicResource SideApps}" Classes="pageTitle" VerticalAlignment="Center" />
             <TextBlock Text="{DynamicResource AppsPageSubtitle}"
-                       FontSize="12"
-                       Foreground="{DynamicResource SubTextBrush}"
+                       Classes="caption"
                        VerticalAlignment="Center" />
         </StackPanel>
 
@@ -70,7 +69,7 @@
                                    FontSize="12.5" Foreground="{DynamicResource SubTextBrush}"
                                    VerticalAlignment="Center" />
                         <TextBlock Text="{Binding AllRecordedTotalText}"
-                                   FontSize="15" FontWeight="Bold" FontFeatures="tnum"
+                                   FontSize="15" FontWeight="SemiBold" LetterSpacing="-0.2" FontFeatures="tnum"
                                    Foreground="{DynamicResource DefaultTextBrush}"
                                    VerticalAlignment="Center" />
                     </StackPanel>
@@ -198,7 +197,7 @@
                                                            FontSize="10.5"
                                                            Foreground="{DynamicResource SubTextBrush}" />
                                                 <TextBlock Text="{Binding TotalText}"
-                                                           FontSize="18" FontWeight="Bold" FontFeatures="tnum"
+                                                           FontSize="19" FontWeight="SemiBold" LetterSpacing="-0.3" FontFeatures="tnum"
                                                            Foreground="{DynamicResource DefaultTextBrush}" />
                                             </StackPanel>
                                             <StackPanel Grid.Column="1" HorizontalAlignment="Right"

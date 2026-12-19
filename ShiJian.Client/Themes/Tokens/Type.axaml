@@ -1,6 +1,9 @@
 <ResourceDictionary xmlns="https://github.com/avaloniaui"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-    <!-- 字号与排版透明度标尺 -->
+    <!-- 主字体与排印标尺（SIL OFL 1.1：Inter + Noto Sans SC 子集） -->
+    <FontFamily x:Key="AppFontFamily">fonts:ShiJian#Inter, fonts:ShiJian#Noto Sans SC, PingFang SC, Microsoft YaHei UI, sans-serif</FontFamily>
+
+    <!-- 既有字号令牌（向后兼容） -->
     <x:Double x:Key="FontSizeXs">11</x:Double>
     <x:Double x:Key="FontSizeSm">12</x:Double>
     <x:Double x:Key="FontSizeSmall">12</x:Double>
@@ -9,5 +12,14 @@
     <x:Double x:Key="FontSizeXl">18</x:Double>
     <x:Double x:Key="FontSizeXxl">22</x:Double>
     <x:Double x:Key="FontSizeSection">12</x:Double>
+
+    <!-- 精致现代看板语义字阶 -->
+    <x:Double x:Key="FontSizeMicro">11</x:Double>
+    <x:Double x:Key="FontSizeCaption">12</x:Double>
+    <x:Double x:Key="FontSizeBody">13</x:Double>
+    <x:Double x:Key="FontSizeSubhead">15</x:Double>
+    <x:Double x:Key="FontSizePageTitle">20</x:Double>
+    <x:Double x:Key="FontSizeHero">26</x:Double>
+
     <x:Double x:Key="ThemeDisabledOpacity">0.45</x:Double>
 </ResourceDictionary>

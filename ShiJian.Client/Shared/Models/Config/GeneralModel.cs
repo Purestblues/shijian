@@ -18,6 +18,16 @@ public class GeneralModel
     [Config(Name = "Theme Color", Description = "", Group = "Appearance", CultureCode = CultureCode.EnUs)]
     public string ThemeColor { get; set; } = "#527CE6";
 
+    /// <summary>
+    /// 界面字体：0 内置现代字体（Inter + 思源黑体）、1 跟随系统、2 本机现代字体优先。
+    /// </summary>
+    [Config(Options = "内置现代字体|跟随系统|本机现代优先", Name = "界面字体",
+        Description = "内置现代字体为 Inter + 思源黑体，切换后页面与全部图表立即生效", Group = "外观", CultureCode = CultureCode.ZhCn)]
+    [Config(Options = "Built-in Modern|System Default|Local Modern", Name = "Interface Font",
+        Description = "Built-in Modern uses Inter + Noto Sans SC; applies immediately to all pages and charts", Group = "Appearance",
+        CultureCode = CultureCode.EnUs)]
+    public int FontPreset { get; set; } = 0;
+
     [Config(Options = "自动|中|English", Name = "语言", Description = "设置程序首选的显示语言", Group = "基础",
         OptionsChangedRefresh = true, CultureCode = CultureCode.ZhCn)]
     [Config(Options = "Auto|中|English", Name = "Language",

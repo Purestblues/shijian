@@ -22,11 +22,11 @@
                         Margin="-6,0,0,0"
                         VerticalAlignment="Center"
                         Command="{Binding GoBackCommand}">
-                    <TextBlock FontSize="18" Text="{DynamicResource SideOverview}" />
+                    <TextBlock Classes="pageTitle" Text="{DynamicResource SideOverview}" />
                 </Button>
                 <base:Icon IconType="ChevronRightMed" Margin="8,0,10,0" FontSize="12"
                            Foreground="{DynamicResource SubTextBrush}" VerticalAlignment="Center" />
-                <TextBlock FontSize="18" Text="{Binding PageTitle}" VerticalAlignment="Center" />
+                <TextBlock Classes="pageTitle" Text="{Binding PageTitle}" VerticalAlignment="Center" />
             </StackPanel>
 
             <Border Grid.Column="1"

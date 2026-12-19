@@ -71,7 +71,7 @@
         <TrimmerRootDescriptor Include="TrimmerRoots.xml" />
     </ItemGroup>
     <ItemGroup>
-        <AvaloniaResource Include="Resources\Fonts\SegoeFluentIcons-Subset.ttf">
+        <AvaloniaResource Include="Resources\Fonts\*.ttf">
             <CopyToOutputDirectory>Never</CopyToOutputDirectory>
         </AvaloniaResource>
 

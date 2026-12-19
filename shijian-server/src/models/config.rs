@@ -16,7 +16,8 @@ use serde::{Deserialize, Serialize};
 /// - v7: 添加 WebDav 云同步配置（N15）
 /// - v8: 添加 Mcp 本地 AI 接入配置（默认关闭 + Bearer Token）
 /// - v9: 添加 S3 云同步配置
-pub const CURRENT_CONFIG_VERSION: u32 = 9;
+/// - v10: 添加 FontPreset（界面字体预设，0 内置现代 / 1 系统默认 / 2 本机现代优先）
+pub const CURRENT_CONFIG_VERSION: u32 = 10;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
@@ -75,6 +76,10 @@ impl ConfigModel {
             || self.behavior.max_sound_duration > 480
             || self.behavior.max_sound_duration % 15 != 0 {
             return Err("声音持续时间必须在 15 到 480 分钟之间，且为 15 的倍数".to_string());
+        }
+
+        if !(0..=2).contains(&self.general.font_preset) {
+            return Err("界面字体预设值必须在 0 到 2 之间".to_string());
         }
 
         let webdav_url = self.webdav.url.trim();
@@ -157,6 +162,9 @@ pub struct GeneralModel {
     pub is_save_window_size: bool,
     #[serde(rename = "MotionMode")]
     pub motion_mode: i32,
+    /// 界面字体预设（0 内置现代字体 / 1 跟随系统 / 2 本机现代字体优先）
+    #[serde(rename = "FontPreset")]
+    pub font_preset: i32,
     /// 默认浏览器（chrome / firefox / safari / …）。
     /// 早期扩展上报的站点记录没有浏览器标识（`BrowserRef` 为 NULL），统一归给它；
     /// 空串表示还没选过，此时按「浏览日志里出现最多的标识」自动推荐。
@@ -181,6 +189,7 @@ impl Default for GeneralModel {
             window_gradient_scheme: 3,
             is_save_window_size: false,
             motion_mode: 0,
+            font_preset: 0,
             default_browser: String::new(),
         }
     }

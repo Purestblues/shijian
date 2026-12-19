@@ -300,7 +300,7 @@ G1 / G3 / G6 已在 M1 修复，G4 核验为「已经具备」；G8 / G9 已在 
 ### 后续待办（Backlog · 2026-12）
 
 - [ ] **优化「应用」页的性能开销问题**：优化大量应用/网站长卡片（全量 `ItemsControl` + `UniformGrid`、7 天折线图与图标加载/预热）的渲染与内存开销，考虑虚拟化或分页/按需加载
-- [ ] **更换字体 + 页面内的字体排版美化**：替换应用主字体并统一各页面的字阶、字重、数字等宽对齐、行高与卡片信息层次
+- [x] **更换字体 + 页面内的字体排版美化**：全内嵌 SIL OFL 1.1 开源字体 `Inter`（Regular/Medium/SemiBold/Bold）+ `Noto Sans SC` 简体子集（Regular/SemiBold，约 5.6 MB），新增 `AppTypography` 与「设置 → 外观 → 界面字体」3 档零重启切换（配置 v9 → v10），全部 8 个自绘图表接入主字体并统一 6 级排印标尺、`tnum` 等宽数字与 14 个页面标题/卡片层级
 - [x] **加入 S3 协议的云备份和同步功能**：纯 Rust 自研 AWS Signature V4 客户端（零新增依赖），支持 Path-Style / Virtual-Hosted 双路径风格（兼容 Cloudflare R2、AWS S3、阿里云 OSS、腾讯云 COS、MinIO 等），抽离 `cloud_sync` 与 WebDAV 共用全局锁与同步策略，设置 → 数据页并列独立卡片可同时启用，并对 MCP 屏蔽 `S3` 配置与密钥
 
 ### M4 · 工程化（3/4 完成）

@@ -559,10 +559,24 @@ public class DonutChart : Control
             text ?? string.Empty,
             CultureInfo.CurrentCulture,
             FlowDirection.LeftToRight,
-            new Typeface(FontFamily.Default, FontStyle.Normal, weight),
+            new Typeface(AppTypography.CurrentFontFamily, FontStyle.Normal, weight),
             size,
             brush ?? Brushes.Gray);
     }
+
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        AppTypography.FontChanged += OnAppFontChanged;
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        AppTypography.FontChanged -= OnAppFontChanged;
+        base.OnDetachedFromVisualTree(e);
+    }
+
+    private void OnAppFontChanged() => InvalidateVisual();
 
     private static string FormatDuration(double seconds)
     {

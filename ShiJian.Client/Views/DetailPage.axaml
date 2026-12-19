@@ -30,7 +30,7 @@
 
         <Grid ColumnDefinitions="Auto,*" Margin="0,5,0,20">
             <TextBlock Grid.Column="0" Text="{DynamicResource App}"
-                       FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center" />
+                       Classes="pageTitle" VerticalAlignment="Center" />
         </Grid>
 
         <!--基本信息-->
@@ -91,13 +91,13 @@
                     <base:View Value="{Binding App.Alias}" Condition="not empty">
                         <TextBlock ToolTip.Tip="{DynamicResource ApplicationAlias}"
                                    Text="{Binding App.Alias}"
-                                   FontSize="20" FontWeight="SemiBold"
+                                   FontSize="22" FontWeight="SemiBold" LetterSpacing="-0.3"
                                    TextTrimming="CharacterEllipsis" />
                     </base:View>
                     <base:View Value="{Binding App.Alias}" Condition="empty">
                         <TextBlock ToolTip.Tip="{DynamicResource ApplicationPName}"
                                    Text="{Binding App.Description}"
-                                   FontSize="20" FontWeight="SemiBold"
+                                   FontSize="22" FontWeight="SemiBold" LetterSpacing="-0.3"
                                    TextTrimming="CharacterEllipsis" />
                     </base:View>
 
@@ -188,7 +188,7 @@
                 <StackPanel Spacing="3">
                     <TextBlock Text="{DynamicResource LifetimeTotalDuration}" FontSize="11.5"
                                Foreground="{DynamicResource SubTextBrush}" />
-                    <TextBlock Text="{Binding LifetimeTotalText}" FontSize="20" FontWeight="Bold"
+                    <TextBlock Text="{Binding LifetimeTotalText}" FontSize="22" FontWeight="SemiBold" LetterSpacing="-0.4"
                                FontFeatures="tnum" Foreground="{Binding EntityAccentColor, Converter={StaticResource HexToColor}}" />
                     <TextBlock Text="{Binding App.Name}" FontSize="11"
                                TextTrimming="CharacterEllipsis"
@@ -200,7 +200,7 @@
                 <StackPanel Spacing="3">
                     <TextBlock Text="{DynamicResource LifetimeActiveDays}" FontSize="11.5"
                                Foreground="{DynamicResource SubTextBrush}" />
-                    <TextBlock FontSize="20" FontWeight="Bold" FontFeatures="tnum"
+                    <TextBlock FontSize="22" FontWeight="SemiBold" LetterSpacing="-0.4" FontFeatures="tnum"
                                Foreground="{DynamicResource DefaultTextBrush}">
                         <Run Text="{Binding LifetimeActiveDaysText}" />
                         <Run Text=" " />
@@ -216,7 +216,7 @@
                 <StackPanel Spacing="3">
                     <TextBlock Text="{DynamicResource LifetimeLongestDay}" FontSize="11.5"
                                Foreground="{DynamicResource SubTextBrush}" />
-                    <TextBlock Text="{Binding LifetimeLongestDayText}" FontSize="20" FontWeight="Bold"
+                    <TextBlock Text="{Binding LifetimeLongestDayText}" FontSize="22" FontWeight="SemiBold" LetterSpacing="-0.4"
                                FontFeatures="tnum" Foreground="{DynamicResource DefaultTextBrush}" />
                     <TextBlock Text="{Binding LifetimeLongestDayDateText}" FontSize="11" FontFeatures="tnum"
                                Foreground="{DynamicResource SubTextBrush}" />
@@ -227,7 +227,7 @@
                 <StackPanel Spacing="3">
                     <TextBlock Text="{DynamicResource LifetimeFirstRecorded}" FontSize="11.5"
                                Foreground="{DynamicResource SubTextBrush}" />
-                    <TextBlock Text="{Binding LifetimeFirstDateText}" FontSize="18" FontWeight="Bold"
+                    <TextBlock Text="{Binding LifetimeFirstDateText}" FontSize="19" FontWeight="SemiBold" LetterSpacing="-0.3"
                                FontFeatures="tnum" Padding="0,2,0,0"
                                Foreground="{DynamicResource DefaultTextBrush}" />
                     <TextBlock Text="{Binding LifetimeLastActiveText}" FontSize="11" FontFeatures="tnum"

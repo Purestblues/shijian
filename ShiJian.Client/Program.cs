@@ -1,5 +1,6 @@
 using System;
 using Avalonia;
+using ShiJian.Client.Librarys;
 
 namespace ShiJian.Client;
 
@@ -16,6 +17,10 @@ internal sealed class Program
     {
         var builder = AppBuilder.Configure<App>()
             .UsePlatformDetect()
+            .ConfigureFonts(fontManager =>
+            {
+                fontManager.AddFontCollection(new ShiJianFontCollection());
+            })
             // macOS 弹层默认是独立 NSPanel，选完下拉窗口会挪动且悬浮全部失效；
             // 改成在窗口内渲染弹层绕开。此选项只有 macOS 后端会读，Windows 不受影响
             .With(new AvaloniaNativePlatformOptions { OverlayPopups = true });

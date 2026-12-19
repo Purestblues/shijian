@@ -10,6 +10,7 @@ using Avalonia.Interactivity;
 using Avalonia.Media;
 using ShiJian.Client.Controls.Base;
 using ShiJian.Client.Controls.Charts.Model;
+using ShiJian.Client.Librarys;
 using ShiJian.Client.Shared.Librarys;
 
 namespace ShiJian.Client.Controls.Charts;
@@ -760,10 +761,24 @@ public class ColumnChartCanvas : Control
             text,
             SystemLanguage.CurrentCultureInfo ?? CultureInfo.CurrentCulture,
             FlowDirection.LeftToRight,
-            new Typeface(FontFamily.Default, FontStyle.Normal, fontWeight ?? FontWeight.Normal),
+            new Typeface(AppTypography.CurrentFontFamily, FontStyle.Normal, fontWeight ?? FontWeight.Normal),
             size,
             foreground);
     }
+
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        AppTypography.FontChanged += OnAppFontChanged;
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        AppTypography.FontChanged -= OnAppFontChanged;
+        base.OnDetachedFromVisualTree(e);
+    }
+
+    private void OnAppFontChanged() => InvalidateVisual();
 
     private int GetColumnIndexAt(Point pos)
     {

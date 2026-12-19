@@ -18,7 +18,7 @@
 
     <Grid Margin="24" RowDefinitions="Auto,*">
         <StackPanel Grid.Row="0" MaxWidth="820">
-            <TextBlock Text="{DynamicResource Settings}" FontSize="18" Margin="0,8,0,16" />
+            <TextBlock Text="{DynamicResource Settings}" Classes="pageTitle" Margin="0,8,0,16" />
             <Tabbar:Tabbar x:Name="Tabbar"
                 HorizontalAlignment="Stretch"
                 Data="{Binding TabbarData}"
@@ -54,9 +54,9 @@
                             BorderBrush="{DynamicResource CardBorderBrush}"
                             BorderThickness="1">
                         <StackPanel Margin="15,14,15,14" Spacing="3">
-                            <TextBlock Text="{DynamicResource DefaultBrowser}" FontSize="14" />
-                            <TextBlock Text="{DynamicResource DefaultBrowserDesc}" FontSize="12"
-                                       Foreground="{DynamicResource SubTextBrush}" TextWrapping="Wrap" />
+                            <TextBlock Text="{DynamicResource DefaultBrowser}" Classes="cardTitle" />
+                            <TextBlock Text="{DynamicResource DefaultBrowserDesc}" Classes="caption"
+                                       TextWrapping="Wrap" />
                             <select:Select Margin="0,10,0,0"
                                            HorizontalAlignment="Left"
                                            SelectedItem="{Binding SelectedBrowser,Mode=TwoWay}"
@@ -193,12 +193,13 @@
                                 </Style>
                                 <Style Selector="TextBlock.data-title">
                                     <Setter Property="FontSize" Value="14" />
-                                    <Setter Property="FontWeight" Value="Medium" />
-                                    <Setter Property="Foreground" Value="{DynamicResource StandardTextBrush}" />
+                                    <Setter Property="FontWeight" Value="SemiBold" />
+                                    <Setter Property="Foreground" Value="{DynamicResource DefaultTextBrush}" />
                                 </Style>
                                 <Style Selector="TextBlock.data-desc">
                                     <Setter Property="Foreground" Value="{DynamicResource SubTextBrush}" />
                                     <Setter Property="FontSize" Value="12" />
+                                    <Setter Property="LineHeight" Value="18" />
                                     <Setter Property="Margin" Value="0,3,0,0" />
                                 </Style>
                             </StackPanel.Styles>
@@ -305,9 +306,9 @@
                         <StackPanel Spacing="12">
                             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
                                 <StackPanel Grid.Column="0" Spacing="3" VerticalAlignment="Center">
-                                    <TextBlock Text="{DynamicResource WebDavTitle}" FontSize="14" />
-                                    <TextBlock Text="{DynamicResource WebDavSubtitle}" FontSize="12"
-                                               Foreground="{DynamicResource SubTextBrush}" TextWrapping="Wrap" />
+                                    <TextBlock Text="{DynamicResource WebDavTitle}" Classes="cardTitle" />
+                                    <TextBlock Text="{DynamicResource WebDavSubtitle}" Classes="caption"
+                                               TextWrapping="Wrap" />
                                 </StackPanel>
                                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                                     <TextBlock Text="{DynamicResource WebDavEnable}" FontSize="12"
@@ -400,9 +401,9 @@
                         <StackPanel Spacing="12">
                             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
                                 <StackPanel Grid.Column="0" Spacing="3" VerticalAlignment="Center">
-                                    <TextBlock Text="{DynamicResource S3Title}" FontSize="14" />
-                                    <TextBlock Text="{DynamicResource S3Subtitle}" FontSize="12"
-                                               Foreground="{DynamicResource SubTextBrush}" TextWrapping="Wrap" />
+                                    <TextBlock Text="{DynamicResource S3Title}" Classes="cardTitle" />
+                                    <TextBlock Text="{DynamicResource S3Subtitle}" Classes="caption"
+                                               TextWrapping="Wrap" />
                                 </StackPanel>
                                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                                     <TextBlock Text="{DynamicResource S3Enable}" FontSize="12"
@@ -512,9 +513,9 @@
                         <StackPanel>
                             <Grid Margin="15,14,15,4" ColumnDefinitions="*,Auto" ColumnSpacing="12">
                                 <StackPanel Grid.Column="0" Spacing="3" VerticalAlignment="Center">
-                                    <TextBlock Text="{DynamicResource MergeGroups}" FontSize="14" />
-                                    <TextBlock Text="{DynamicResource MergeGroupsDesc}" FontSize="12"
-                                               Foreground="{DynamicResource SubTextBrush}" TextWrapping="Wrap" />
+                                    <TextBlock Text="{DynamicResource MergeGroups}" Classes="cardTitle" />
+                                    <TextBlock Text="{DynamicResource MergeGroupsDesc}" Classes="caption"
+                                               TextWrapping="Wrap" />
                                 </StackPanel>
                                 <Btn:Button Grid.Column="1"
                                             Icon="CalculatorAddition"
@@ -617,8 +618,7 @@
                                     <Image Width="32" Source="/Resources/Icons/shijian.ico"
                                            VerticalAlignment="Center" />
                                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="3">
-                                        <TextBlock Text="时见" FontSize="14" FontWeight="Medium"
-                                                   Foreground="{DynamicResource StandardTextBrush}" />
+                                        <TextBlock Text="时见" Classes="cardTitle" />
                                         <StackPanel Orientation="Horizontal" Spacing="6">
                                             <TextBlock Text="{DynamicResource Version}" FontSize="12"
                                                        Foreground="{DynamicResource SubTextBrush}" />
@@ -643,8 +643,7 @@
                             <!-- 开源 -->
                             <Border Classes="about-row">
                                 <StackPanel Spacing="3">
-                                    <TextBlock Text="{DynamicResource OpenSource}" FontSize="14" FontWeight="Medium"
-                                               Foreground="{DynamicResource StandardTextBrush}" />
+                                    <TextBlock Text="{DynamicResource OpenSource}" Classes="cardTitle" />
                                     <HyperlinkButton Command="{Binding OpenURL}"
                                                      CommandParameter="https://github.com/Purestblues/shijian"
                                                      FontSize="12">
@@ -656,8 +655,7 @@
                             <!-- 讨论 -->
                             <Border Classes="about-row">
                                 <StackPanel Spacing="3">
-                                    <TextBlock Text="{DynamicResource Discuss}" FontSize="14" FontWeight="Medium"
-                                               Foreground="{DynamicResource StandardTextBrush}" />
+                                    <TextBlock Text="{DynamicResource Discuss}" Classes="cardTitle" />
                                     <HyperlinkButton Command="{Binding OpenURL}"
                                                      CommandParameter="https://github.com/Purestblues/shijian/issues"
                                                      FontSize="12">
@@ -680,9 +678,9 @@
                         <StackPanel Spacing="12">
                             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
                                 <StackPanel Grid.Column="0" Spacing="4" VerticalAlignment="Center">
-                                    <TextBlock Text="{DynamicResource McpSectionTitle}" FontSize="14" FontWeight="Medium" />
-                                    <TextBlock Text="{DynamicResource McpSectionDesc}" FontSize="12"
-                                               Foreground="{DynamicResource SubTextBrush}" TextWrapping="Wrap" />
+                                    <TextBlock Text="{DynamicResource McpSectionTitle}" Classes="cardTitle" />
+                                    <TextBlock Text="{DynamicResource McpSectionDesc}" Classes="caption"
+                                               TextWrapping="Wrap" />
                                 </StackPanel>
                                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                                     <TextBlock Text="{DynamicResource McpEnableLabel}" FontSize="12"
@@ -725,7 +723,7 @@
                             BorderThickness="1"
                             Padding="16,14">
                         <StackPanel Spacing="12">
-                            <TextBlock Text="{DynamicResource McpConnectionInfoTitle}" FontSize="14" FontWeight="Medium" />
+                            <TextBlock Text="{DynamicResource McpConnectionInfoTitle}" Classes="cardTitle" />
 
                             <StackPanel Spacing="4">
                                 <TextBlock Text="{DynamicResource McpHttpLabel}" FontSize="12"
@@ -793,9 +791,9 @@
                         <StackPanel Spacing="12">
                             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
                                 <StackPanel Grid.Column="0" Spacing="3" VerticalAlignment="Center">
-                                    <TextBlock Text="{DynamicResource McpPromptTitle}" FontSize="14" FontWeight="Medium" />
-                                    <TextBlock Text="{DynamicResource McpPromptDesc}" FontSize="12"
-                                               Foreground="{DynamicResource SubTextBrush}" TextWrapping="Wrap" />
+                                    <TextBlock Text="{DynamicResource McpPromptTitle}" Classes="cardTitle" />
+                                    <TextBlock Text="{DynamicResource McpPromptDesc}" Classes="caption"
+                                               TextWrapping="Wrap" />
                                 </StackPanel>
                                 <Btn:Button Grid.Column="1"
                                             x:Name="CopyMcpPromptButton"

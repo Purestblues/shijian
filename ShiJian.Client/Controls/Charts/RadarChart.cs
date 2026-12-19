@@ -95,6 +95,7 @@ public class RadarChart : Control
         base.OnAttachedToVisualTree(e);
         if (Application.Current != null)
             Application.Current.ActualThemeVariantChanged += OnThemeVariantChanged;
+        AppTypography.FontChanged += OnAppFontChanged;
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
@@ -102,9 +103,12 @@ public class RadarChart : Control
         base.OnDetachedFromVisualTree(e);
         if (Application.Current != null)
             Application.Current.ActualThemeVariantChanged -= OnThemeVariantChanged;
+        AppTypography.FontChanged -= OnAppFontChanged;
     }
 
     private void OnThemeVariantChanged(object? sender, EventArgs e) => InvalidateVisual();
+
+    private void OnAppFontChanged() => InvalidateVisual();
 
     private static IBrush ResolveBrush(string resourceKey, string fallbackHex)
     {
@@ -136,7 +140,7 @@ public class RadarChart : Control
     {
         if (Labels == null || Labels.Count != Values.Count) return;
 
-        var typeface = new Typeface(FontFamily.Default);
+        var typeface = new Typeface(AppTypography.CurrentFontFamily);
         var brush = ResolveBrush("SubTextBrush", "#5F6E82");
 
         for (var i = 0; i < Labels.Count; i++)

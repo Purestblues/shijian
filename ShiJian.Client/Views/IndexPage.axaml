@@ -55,7 +55,7 @@
             <!-- ═══ 头部：标题 + 周期翻页 + 周期切换 ═══ -->
             <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,0,0,16">
                 <TextBlock Grid.Column="0" Text="{DynamicResource SideOverview}"
-                           FontSize="18"
+                           Classes="pageTitle"
                            VerticalAlignment="Center" />
 
                 <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="10">
@@ -148,7 +148,8 @@
                             <TextBlock Classes="cardCaption" Text="{DynamicResource CategoryTotalUsage}"
                                        VerticalAlignment="Center" />
                         </StackPanel>
-                        <base:CountUpText FontSize="23" FontWeight="Bold" Kind="Duration"
+                        <base:CountUpText FontSize="{StaticResource FontSizeHero}" FontWeight="SemiBold"
+                                          LetterSpacing="-0.5" Kind="Duration"
                                           Value="{Binding TotalTime}" VerticalAlignment="Center" />
                         <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
                             <base:DiffValue Value="{Binding TotalTime}" LastValue="{Binding LastTotalTime}"
@@ -190,7 +191,7 @@
                         IsVisible="{Binding IsSingleDayPeriod}">
                     <Grid RowDefinitions="Auto,*">
                         <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,4">
-                            <TextBlock Text="{DynamicResource OverviewClockTitle}" FontSize="13" VerticalAlignment="Center" />
+                            <TextBlock Text="{DynamicResource OverviewClockTitle}" Classes="cardTitle" VerticalAlignment="Center" />
                             <select:TabSwitch Grid.Column="1"
                                               Classes="compactSwitch"
                                               VerticalAlignment="Center"
@@ -224,12 +225,12 @@
                 <Border x:Name="HourlyBarCard" Grid.Column="2" Classes="card" Padding="16,12">
                     <Grid RowDefinitions="Auto,*">
                         <Grid ColumnDefinitions="*,Auto,Auto">
-                            <TextBlock Text="{DynamicResource CategoryHourly}" FontSize="13" VerticalAlignment="Center" />
+                            <TextBlock Text="{DynamicResource CategoryHourly}" Classes="cardTitle" VerticalAlignment="Center" />
                             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4"
                                         VerticalAlignment="Center" Margin="0,0,10,0">
                                 <TextBlock Classes="cardCaption" Text="{DynamicResource Total}" VerticalAlignment="Center" />
-                                <TextBlock Classes="cardCaption" Text="{Binding HourTotalText}"
-                                           Foreground="{DynamicResource DefaultTextBrush}" VerticalAlignment="Center" />
+                                <TextBlock Classes="metricCompact" Text="{Binding HourTotalText}"
+                                           VerticalAlignment="Center" />
                             </StackPanel>
                             <toggle:Toggle Grid.Column="2"
                                            OnText="{Binding CompareCaption}"
@@ -255,7 +256,7 @@
                 <Border x:Name="CategoryDonutCard" Grid.Column="4" Classes="card" Padding="16,12">
                     <Grid RowDefinitions="Auto,*">
                         <Grid ColumnDefinitions="*,Auto">
-                            <TextBlock Text="{DynamicResource ClassificationProportion}" FontSize="13" VerticalAlignment="Center" />
+                            <TextBlock Text="{DynamicResource ClassificationProportion}" Classes="cardTitle" VerticalAlignment="Center" />
                             <TextBlock Grid.Column="1"
                                        Text="{Binding CompareCaption}"
                                        FontSize="11"
@@ -328,9 +329,7 @@
                         <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,10">
                             <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                                 <TextBlock Text="{Binding TreemapTitle}"
-                                           FontSize="13"
-                                           FontWeight="Medium"
-                                           Foreground="{DynamicResource DefaultTextBrush}"
+                                           Classes="cardTitle"
                                            VerticalAlignment="Center" />
 
                                 <TextBlock Text="{DynamicResource TreemapHint}"

@@ -70,6 +70,10 @@ public class ThemeServicer : IThemeServicer
 
     private void OnConfigChanged(object? sender, ConfigChangedEventArgs e)
     {
+        if (e.HasChange("General.FontPreset"))
+        {
+            AppTypography.ApplyPreset(e.NewConfig.General.FontPreset);
+        }
         if (e.HasChange("General.Theme") ||
             e.HasChange("General.ThemeColor") ||
             e.HasChange("General.WindowGradientScheme"))
@@ -115,6 +119,9 @@ public class ThemeServicer : IThemeServicer
         // 窗口背景：平铺实色底画布 Surface0（移除渐变化妆光晕）
         var bg = definition.SolidBackground ?? (isDark ? DarkSolid : LightSolid);
         app.Resources["WindowBackground"] = new SolidColorBrush(bg);
+
+        // 应用字体预设（支持零重启实时切换）
+        AppTypography.ApplyPreset(config.General.FontPreset);
 
         // 图表配色取决于背景与主题色，换主题后要重新解析
         ChartColorHelper.NotifyThemeChanged();

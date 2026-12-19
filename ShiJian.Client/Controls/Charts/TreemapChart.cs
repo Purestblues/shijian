@@ -8,6 +8,7 @@ using Avalonia.Input;
 using Avalonia.Media;
 using ShiJian.Client.Controls.Base;
 using ShiJian.Client.Controls.Charts.Model;
+using ShiJian.Client.Librarys;
 
 namespace ShiJian.Client.Controls.Charts;
 
@@ -319,7 +320,7 @@ public class TreemapChart : Control
         var padY = 6d;
         var maxTextWidth = Math.Max(10, box.Width - padX * 2);
 
-        var nameTypeface = new Typeface(FontFamily.Default, FontStyle.Normal, FontWeight.SemiBold);
+        var nameTypeface = new Typeface(AppTypography.CurrentFontFamily, FontStyle.Normal, FontWeight.SemiBold);
         var nameFt = new FormattedText(
             tile.Name,
             CultureInfo.CurrentUICulture,
@@ -340,7 +341,7 @@ public class TreemapChart : Control
             var meta = string.IsNullOrEmpty(tile.ShareText)
                 ? tile.DurationText
                 : $"{tile.DurationText} · {tile.ShareText}";
-            var metaTypeface = new Typeface(FontFamily.Default, FontStyle.Normal, FontWeight.Normal);
+            var metaTypeface = new Typeface(AppTypography.CurrentFontFamily, FontStyle.Normal, FontWeight.Normal);
             var metaFt = new FormattedText(
                 meta,
                 CultureInfo.CurrentUICulture,
@@ -392,10 +393,24 @@ public class TreemapChart : Control
             text,
             CultureInfo.CurrentUICulture,
             FlowDirection.LeftToRight,
-            Typeface.Default,
+            new Typeface(AppTypography.CurrentFontFamily),
             12,
             brush);
 
         context.DrawText(ft, new Point((width - ft.Width) / 2, (height - ft.Height) / 2));
     }
+
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        AppTypography.FontChanged += OnAppFontChanged;
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        AppTypography.FontChanged -= OnAppFontChanged;
+        base.OnDetachedFromVisualTree(e);
+    }
+
+    private void OnAppFontChanged() => InvalidateVisual();
 }
