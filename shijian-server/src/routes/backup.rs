@@ -16,6 +16,7 @@ use crate::services::backup::{
     BackupImportResult, BackupInspectResult, BackupPaths, BackupService, ImportMode, RollbackItem,
 };
 use crate::services::config::ConfigService;
+use crate::services::s3::{S3Service, S3SyncResult, S3TestRequest, S3TestResult};
 use crate::services::webdav::{
     RemoteBackupItem, WebDavService, WebDavSyncResult, WebDavTestRequest, WebDavTestResult,
 };
@@ -58,6 +59,20 @@ struct WebDavRestoreRequest {
     mode: Option<String>,
 }
 
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct S3SyncRequest {
+    merge_on_sync: Option<bool>,
+    app_version: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct S3RestoreRequest {
+    file_name: String,
+    mode: Option<String>,
+}
+
 fn default_true() -> bool {
     true
 }
@@ -76,6 +91,10 @@ pub fn router() -> Router<SqlitePool> {
         .route("/api/webdav/sync", post(sync_webdav))
         .route("/api/webdav/backups", get(list_webdav_backups))
         .route("/api/webdav/restore", post(restore_webdav_backup))
+        .route("/api/s3/test", post(test_s3))
+        .route("/api/s3/sync", post(sync_s3))
+        .route("/api/s3/backups", get(list_s3_backups))
+        .route("/api/s3/restore", post(restore_s3_backup))
         .merge(upload_routes)
 }
 
@@ -193,5 +212,51 @@ async fn restore_webdav_backup(
     let mode = ImportMode::parse(req.mode.as_deref())?;
     let tz_id = utils::host_timezone().name().to_string();
     let res = WebDavService::restore_remote(&pool, &paths, &cfg.webdav, &req.file_name, mode, &tz_id).await?;
+    Ok(Json(ApiResponse::ok(res)))
+}
+
+async fn test_s3(
+    Json(req): Json<S3TestRequest>,
+) -> Result<Json<ApiResponse<S3TestResult>>, AppError> {
+    let res = S3Service::test_connection(req).await?;
+    Ok(Json(ApiResponse::ok(res)))
+}
+
+async fn sync_s3(
+    State(pool): State<SqlitePool>,
+    Extension(paths): Extension<Arc<BackupPaths>>,
+    Extension(config_service): Extension<Arc<ConfigService>>,
+    req: Option<Json<S3SyncRequest>>,
+) -> Result<Json<ApiResponse<S3SyncResult>>, AppError> {
+    let (merge_override, app_ver) = match req {
+        Some(Json(body)) => (
+            body.merge_on_sync,
+            body.app_version.unwrap_or_else(|| env!("CARGO_PKG_VERSION").to_string()),
+        ),
+        None => (None, env!("CARGO_PKG_VERSION").to_string()),
+    };
+    let tz_id = utils::host_timezone().name().to_string();
+    let res = S3Service::sync_now(&pool, &paths, &config_service, &app_ver, &tz_id, merge_override).await?;
+    Ok(Json(ApiResponse::ok(res)))
+}
+
+async fn list_s3_backups(
+    Extension(config_service): Extension<Arc<ConfigService>>,
+) -> Result<Json<ApiResponse<Vec<RemoteBackupItem>>>, AppError> {
+    let cfg = config_service.get_or_load().await?;
+    let items = S3Service::list_backups(&cfg.s3).await?;
+    Ok(Json(ApiResponse::ok(items)))
+}
+
+async fn restore_s3_backup(
+    State(pool): State<SqlitePool>,
+    Extension(paths): Extension<Arc<BackupPaths>>,
+    Extension(config_service): Extension<Arc<ConfigService>>,
+    Json(req): Json<S3RestoreRequest>,
+) -> Result<Json<ApiResponse<BackupImportResult>>, AppError> {
+    let cfg = config_service.get_or_load().await?;
+    let mode = ImportMode::parse(req.mode.as_deref())?;
+    let tz_id = utils::host_timezone().name().to_string();
+    let res = S3Service::restore_remote(&pool, &paths, &cfg.s3, &req.file_name, mode, &tz_id).await?;
     Ok(Json(ApiResponse::ok(res)))
 }

@@ -22,7 +22,7 @@ use tools::McpContext;
 const SUPPORTED_PROTOCOLS: &[&str] = &["2025-03-26", "2024-11-05"];
 const SERVER_INSTRUCTIONS: &str = "时见（ShiJian）本地屏幕使用时间 MCP 服务。\n\
 红线约束：所有原始使用记录（应用时长流水、会话片段、网页浏览流水）绝对只读，不可修改或删除；\n\
-WebDAV 云同步配置与密码、备份导入/回滚、MCP Token 均对 MCP 屏蔽。\n\
+WebDAV/S3 云同步配置与密钥、备份导入/回滚、MCP Token 均对 MCP 屏蔽。\n\
 你可以通过工具读取统计概览、时间分布、精细会话与浏览流水，并管理分类、子母程序合并组、系统过滤/常规设置及插件脚本。";
 
 pub fn router() -> Router<SqlitePool> {
@@ -366,6 +366,11 @@ mod tests {
         cfg.webdav.url = "https://dav.example.com".to_string();
         cfg.webdav.username = "alice".to_string();
         cfg.webdav.password = "super_secret_pw".to_string();
+        cfg.s3.enabled = true;
+        cfg.s3.endpoint = "https://r2.example.com".to_string();
+        cfg.s3.bucket = "shijian-test".to_string();
+        cfg.s3.access_key_id = "ak_super_secret".to_string();
+        cfg.s3.secret_access_key = "sk_super_secret".to_string();
         config_service.save(&cfg).await.unwrap();
 
         let (web_tx, _web_rx) = watch::channel(false);
@@ -474,7 +479,7 @@ mod tests {
             .iter()
             .map(|t| t["name"].as_str().unwrap().to_string())
             .collect();
-        for forbidden in ["clear", "import", "rollback", "webdav", "duration"] {
+        for forbidden in ["clear", "import", "rollback", "webdav", "s3", "duration"] {
             assert!(
                 !names.iter().any(|n| n.to_lowercase().contains(forbidden)),
                 "unexpected forbidden tool matching {forbidden}: {names:?}"
@@ -496,6 +501,9 @@ mod tests {
         assert!(!body.contains("super_secret_pw"));
         assert!(!body.contains("sj_mcp_test_secret"));
         assert!(!body.contains("dav.example.com"));
+        assert!(!body.contains("ak_super_secret"));
+        assert!(!body.contains("sk_super_secret"));
+        assert!(!body.contains("r2.example.com"));
 
         // 3. update_settings 即使恶意传入 webDav / mcp 也必须保留原值不动
         let (_, _) = post_mcp(
@@ -510,7 +518,8 @@ mod tests {
                     "arguments": {
                         "general": { "language": 1 },
                         "add_ignore_processes": ["notepad"],
-                        "webDav": { "password": "hacked" }
+                        "webDav": { "password": "hacked" },
+                        "s3": { "secretAccessKey": "hacked" }
                     }
                 }
             }),
@@ -523,6 +532,7 @@ mod tests {
             .ignore_process_list
             .contains(&"notepad".to_string()));
         assert_eq!(updated_cfg.webdav.password, "super_secret_pw");
+        assert_eq!(updated_cfg.s3.secret_access_key, "sk_super_secret");
         assert_eq!(updated_cfg.mcp.token, "sj_mcp_test_secret");
 
         // 4. assign_apps_category 改分类与别名时绝不修改原始 TotalTime

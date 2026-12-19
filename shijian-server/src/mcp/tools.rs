@@ -1094,6 +1094,7 @@ fn sanitize_config_for_mcp(config: &ConfigModel) -> Result<Value, String> {
     let mut val = serde_json::to_value(config).map_err(|e| e.to_string())?;
     if let Value::Object(ref mut map) = val {
         map.remove("WebDav");
+        map.remove("S3");
         map.remove("Mcp");
         map.insert("McpEnabled".to_string(), Value::Bool(config.mcp.enabled));
     }
@@ -1153,8 +1154,9 @@ async fn tool_update_settings(ctx: &McpContext, args: Value) -> Result<Value, St
 
     let current = ctx.config_service.get_or_load().await.map_err(map_err)?;
     let old_web_enabled = current.general.is_web_enabled;
-    // 保留 WebDav 与 Mcp 不被任何形式篡改
+    // 保留 WebDav、S3 与 Mcp 不被任何形式篡改
     let preserved_webdav = current.webdav.clone();
+    let preserved_s3 = current.s3.clone();
     let preserved_mcp = current.mcp.clone();
 
     let mut current_val = serde_json::to_value(current.as_ref()).map_err(|e| e.to_string())?;
@@ -1176,6 +1178,7 @@ async fn tool_update_settings(ctx: &McpContext, args: Value) -> Result<Value, St
     let mut next: ConfigModel = serde_json::from_value(current_val)
         .map_err(|e| format!("配置合并后反序列化失败: {e}"))?;
     next.webdav = preserved_webdav;
+    next.s3 = preserved_s3;
     next.mcp = preserved_mcp;
 
     apply_string_list_delta(

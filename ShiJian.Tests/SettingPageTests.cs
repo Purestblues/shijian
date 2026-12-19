@@ -227,6 +227,83 @@ public class SettingPageTests
     }
 
     [Fact]
+    public void SettingPageModel_S3PropertiesAndBusyState_NotifyProperly()
+    {
+        var model = new SettingPageModel();
+        var changed = new List<string>();
+        model.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName != null) changed.Add(e.PropertyName);
+        };
+
+        Assert.True(model.S3NotBusy);
+        Assert.True(model.S3ForcePathStyle);
+        Assert.Equal("auto", model.S3Region);
+        Assert.Equal("ShiJian", model.S3Prefix);
+
+        model.S3Busy = true;
+        Assert.False(model.S3NotBusy);
+        Assert.Contains(nameof(SettingPageModel.S3Busy), changed);
+        Assert.Contains(nameof(SettingPageModel.S3NotBusy), changed);
+
+        model.S3ForcePathStyle = false;
+        Assert.False(model.S3ForcePathStyle);
+        Assert.Contains(nameof(SettingPageModel.S3ForcePathStyle), changed);
+    }
+
+    [AvaloniaFact]
+    public async Task SettingPageViewModel_S3TestAndLoadBackups_CallApiAndSetModalTitle()
+    {
+        bool testCalled = false;
+        bool listCalled = false;
+        using var vm = CreateViewModel(
+            apiHandlers: new()
+            {
+                [nameof(ShiJian.Client.Librarys.Api.IShiJianApiClient.TestS3Async)] = _ =>
+                {
+                    testCalled = true;
+                    return Task.FromResult(new ShiJian.Client.Shared.Models.Data.S3TestResult
+                    {
+                        Ok = true,
+                        Message = "OK",
+                        RemoteUrl = "https://r2.example.com/b/ShiJian/",
+                        BackupCount = 1
+                    });
+                },
+                [nameof(ShiJian.Client.Librarys.Api.IShiJianApiClient.GetS3BackupsAsync)] = _ =>
+                {
+                    listCalled = true;
+                    return Task.FromResult(new List<ShiJian.Client.Shared.Models.Data.RemoteBackupItem>
+                    {
+                        new()
+                        {
+                            FileName = "shijian_test_20261219T060000Z.shijian-backup",
+                            SizeBytes = 1024,
+                            LastModified = "2026-12-19T06:00:00Z",
+                            DeviceName = "test"
+                        }
+                    });
+                }
+            });
+
+        vm.S3Endpoint = "https://r2.example.com";
+        vm.S3Bucket = "b";
+        vm.S3AccessKeyId = "ak";
+        vm.S3SecretAccessKey = "sk";
+
+        vm.TestS3Command.Execute(null);
+        await Task.Delay(50, TestContext.Current.CancellationToken);
+        Assert.True(testCalled);
+
+        vm.LoadS3BackupsCommand.Execute(null);
+        await Task.Delay(50, TestContext.Current.CancellationToken);
+        Assert.True(listCalled);
+        Assert.True(vm.WebDavRemoteModalVisible);
+        Assert.True(vm.HasWebDavRemoteBackups);
+        Assert.Equal("S3 云端备份历史", vm.RemoteModalTitle);
+    }
+
+    [Fact]
     public async Task SettingPageViewModel_ExportBackup_WritesArchiveInsteadOfCsv()
     {
         var tempFile = System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"shijian-test-{Guid.NewGuid():N}.shijian-backup");
@@ -332,6 +409,12 @@ public class SettingPageTests
             Assert.Contains("选择备份包", texts);
             Assert.Contains("导出 CSV", texts);
             Assert.Contains("WebDAV 云同步", texts);
+            Assert.Contains("S3 云同步", texts);
+            Assert.Contains("Endpoint 地址", texts);
+            Assert.Contains("Bucket 名称", texts);
+            Assert.Contains("Region 区域", texts);
+            Assert.Contains("Access Key ID", texts);
+            Assert.Contains("Secret Access Key", texts);
             Assert.Contains("测试连接", texts);
             Assert.Contains("立即同步", texts);
             Assert.Contains("云端备份历史", texts);

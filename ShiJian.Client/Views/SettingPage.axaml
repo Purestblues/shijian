@@ -391,6 +391,119 @@
                         </StackPanel>
                     </Border>
 
+                    <!-- S3 兼容对象存储云同步 -->
+                    <Border Background="{DynamicResource CardBgBrush}"
+                            CornerRadius="{StaticResource RadiusMedium}"
+                            BorderBrush="{DynamicResource CardBorderBrush}"
+                            BorderThickness="1"
+                            Padding="16,14">
+                        <StackPanel Spacing="12">
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+                                <StackPanel Grid.Column="0" Spacing="3" VerticalAlignment="Center">
+                                    <TextBlock Text="{DynamicResource S3Title}" FontSize="14" />
+                                    <TextBlock Text="{DynamicResource S3Subtitle}" FontSize="12"
+                                               Foreground="{DynamicResource SubTextBrush}" TextWrapping="Wrap" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                    <TextBlock Text="{DynamicResource S3Enable}" FontSize="12"
+                                               Foreground="{DynamicResource SubTextBrush}" VerticalAlignment="Center" />
+                                    <toggle:Toggle IsChecked="{Binding S3Enabled, Mode=TwoWay}"
+                                                   OnText="{DynamicResource ToggleOn}"
+                                                   OffText="{DynamicResource ToggleOff}"
+                                                   VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Grid>
+
+                            <Grid ColumnDefinitions="*,12,240" RowDefinitions="Auto,10,Auto,10,Auto">
+                                <StackPanel Grid.Row="0" Grid.Column="0" Spacing="4">
+                                    <TextBlock Text="{DynamicResource S3Endpoint}" FontSize="12"
+                                               Foreground="{DynamicResource SubTextBrush}" />
+                                    <input:InputBox Text="{Binding S3Endpoint, Mode=TwoWay}"
+                                                    Placeholder="{DynamicResource S3EndpointPlaceholder}" />
+                                </StackPanel>
+                                <StackPanel Grid.Row="0" Grid.Column="2" Spacing="4">
+                                    <TextBlock Text="{DynamicResource S3Bucket}" FontSize="12"
+                                               Foreground="{DynamicResource SubTextBrush}" />
+                                    <input:InputBox Text="{Binding S3Bucket, Mode=TwoWay}"
+                                                    Placeholder="{DynamicResource S3BucketPlaceholder}" />
+                                </StackPanel>
+
+                                <StackPanel Grid.Row="2" Grid.Column="0" Spacing="4">
+                                    <TextBlock Text="{DynamicResource S3Region}" FontSize="12"
+                                               Foreground="{DynamicResource SubTextBrush}" />
+                                    <input:InputBox Text="{Binding S3Region, Mode=TwoWay}"
+                                                    Placeholder="{DynamicResource S3RegionPlaceholder}" />
+                                </StackPanel>
+                                <StackPanel Grid.Row="2" Grid.Column="2" Spacing="4">
+                                    <TextBlock Text="{DynamicResource S3Prefix}" FontSize="12"
+                                               Foreground="{DynamicResource SubTextBrush}" />
+                                    <input:InputBox Text="{Binding S3Prefix, Mode=TwoWay}"
+                                                    Placeholder="ShiJian" />
+                                </StackPanel>
+
+                                <StackPanel Grid.Row="4" Grid.Column="0" Spacing="4">
+                                    <TextBlock Text="{DynamicResource S3AccessKeyId}" FontSize="12"
+                                               Foreground="{DynamicResource SubTextBrush}" />
+                                    <input:InputBox Text="{Binding S3AccessKeyId, Mode=TwoWay}" />
+                                </StackPanel>
+                                <StackPanel Grid.Row="4" Grid.Column="2" Spacing="4">
+                                    <TextBlock Text="{DynamicResource S3SecretAccessKey}" FontSize="12"
+                                               Foreground="{DynamicResource SubTextBrush}" />
+                                    <input:InputBox Text="{Binding S3SecretAccessKey, Mode=TwoWay}"
+                                                    PasswordChar="*" />
+                                </StackPanel>
+                            </Grid>
+
+                            <WrapPanel Orientation="Horizontal">
+                                <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,0,18,6" VerticalAlignment="Center">
+                                    <TextBlock Text="{DynamicResource WebDavSyncMode}" FontSize="12"
+                                               Foreground="{DynamicResource SubTextBrush}" VerticalAlignment="Center" />
+                                    <select:Select Options="{Binding S3SyncModeOptions}"
+                                                   SelectedItem="{Binding SelectedS3SyncMode, Mode=TwoWay}"
+                                                   MinWidth="150" />
+                                </StackPanel>
+                                <CheckBox IsChecked="{Binding S3MergeOnSync, Mode=TwoWay}"
+                                          Content="{DynamicResource WebDavMergeOnSync}"
+                                          FontSize="12"
+                                          Margin="0,0,18,6"
+                                          VerticalAlignment="Center" />
+                                <CheckBox IsChecked="{Binding S3ForcePathStyle, Mode=TwoWay}"
+                                          Content="{DynamicResource S3ForcePathStyle}"
+                                          FontSize="12"
+                                          Margin="0,0,0,6"
+                                          VerticalAlignment="Center" />
+                            </WrapPanel>
+
+                            <Border Height="1" Background="{DynamicResource DividerSubtleBrush}" />
+
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                                <TextBlock Grid.Column="0"
+                                           Text="{Binding S3StatusText}"
+                                           FontSize="12"
+                                           Foreground="{DynamicResource SubTextBrush}"
+                                           TextTrimming="CharacterEllipsis"
+                                           VerticalAlignment="Center" />
+                                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                                    <Btn:Button Icon="Accept"
+                                                Content="{DynamicResource WebDavTestConnection}"
+                                                Padding="12,0" Height="30" FontSize="12"
+                                                IsEnabled="{Binding S3NotBusy}"
+                                                Command="{Binding TestS3Command}" />
+                                    <Btn:Button Icon="DateTimeMirrored"
+                                                Content="{DynamicResource WebDavRemoteBackups}"
+                                                Padding="12,0" Height="30" FontSize="12"
+                                                IsEnabled="{Binding S3NotBusy}"
+                                                Command="{Binding LoadS3BackupsCommand}" />
+                                    <Btn:Button Icon="StockUp"
+                                                Content="{DynamicResource WebDavSyncNow}"
+                                                Padding="12,0" Height="30" FontSize="12"
+                                                IsEnabled="{Binding S3NotBusy}"
+                                                Command="{Binding SyncS3Command}" />
+                                </StackPanel>
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+
                     <!-- 子母程序合并（N6）：同一个程序的不同版本 / 子进程在列表里合成一行 -->
                     <Border Background="{DynamicResource CardBgBrush}"
                             CornerRadius="{StaticResource RadiusMedium}"
@@ -892,7 +1005,7 @@
                 <Grid RowDefinitions="Auto,*,Auto">
                     <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,12">
                         <TextBlock Grid.Column="0"
-                                   Text="{DynamicResource WebDavRemoteModalTitle}"
+                                   Text="{Binding RemoteModalTitle}"
                                    FontSize="16" FontWeight="SemiBold"
                                    VerticalAlignment="Center" />
                         <Button Grid.Column="1" Background="Transparent" BorderThickness="0" Padding="6"

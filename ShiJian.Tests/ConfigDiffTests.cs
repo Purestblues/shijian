@@ -131,4 +131,37 @@ public class ConfigDiffTests
         Assert.NotNull(changes);
         Assert.DoesNotContain("WebDav.Url", changes);
     }
+
+    [Fact]
+    public void S3Changes_AreReported()
+    {
+        var oldConfig = CreateConfig();
+        var newConfig = CreateConfig();
+        newConfig.S3.Enabled = true;
+        newConfig.S3.Endpoint = "https://example.r2.cloudflarestorage.com";
+        newConfig.S3.Bucket = "shijian-backup";
+        newConfig.S3.SyncMode = "daily";
+        newConfig.S3.LastSyncAtUtc = "2026-12-19T06:00:00Z";
+
+        var changes = ApiAppConfig.DetectChanges(oldConfig, newConfig);
+
+        Assert.Contains("S3.Enabled", changes);
+        Assert.Contains("S3.Endpoint", changes);
+        Assert.Contains("S3.Bucket", changes);
+        Assert.Contains("S3.SyncMode", changes);
+        Assert.Contains("S3.LastSyncAtUtc", changes);
+    }
+
+    [Fact]
+    public void NullS3_DoesNotThrow()
+    {
+        var oldConfig = CreateConfig();
+        var newConfig = CreateConfig();
+        newConfig.S3 = null!;
+
+        var changes = ApiAppConfig.DetectChanges(oldConfig, newConfig);
+
+        Assert.NotNull(changes);
+        Assert.DoesNotContain("S3.Endpoint", changes);
+    }
 }

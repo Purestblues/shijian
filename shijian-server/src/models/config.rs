@@ -15,7 +15,8 @@ use serde::{Deserialize, Serialize};
 /// - v6: 添加 DefaultBrowser（历史站点记录没有浏览器标识时归属给谁）
 /// - v7: 添加 WebDav 云同步配置（N15）
 /// - v8: 添加 Mcp 本地 AI 接入配置（默认关闭 + Bearer Token）
-pub const CURRENT_CONFIG_VERSION: u32 = 8;
+/// - v9: 添加 S3 云同步配置
+pub const CURRENT_CONFIG_VERSION: u32 = 9;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
@@ -30,6 +31,8 @@ pub struct ConfigModel {
     pub shortcut: ShortcutModel,
     #[serde(rename = "WebDav")]
     pub webdav: WebDavModel,
+    #[serde(rename = "S3")]
+    pub s3: S3Model,
     #[serde(rename = "Mcp")]
     pub mcp: McpModel,
 }
@@ -42,6 +45,7 @@ impl Default for ConfigModel {
             behavior: BehaviorModel::default(),
             shortcut: ShortcutModel::default(),
             webdav: WebDavModel::default(),
+            s3: S3Model::default(),
             mcp: McpModel::default(),
         }
     }
@@ -83,6 +87,29 @@ impl ConfigModel {
 
         if self.webdav.enabled && webdav_url.is_empty() {
             return Err("启用 WebDAV 云同步前请先填写服务器地址".to_string());
+        }
+
+        let s3_endpoint = self.s3.endpoint.trim();
+        if !s3_endpoint.is_empty()
+            && !s3_endpoint.starts_with("http://")
+            && !s3_endpoint.starts_with("https://")
+        {
+            return Err("S3 Endpoint 必须以 http:// 或 https:// 开头".to_string());
+        }
+
+        if self.s3.enabled {
+            if s3_endpoint.is_empty() {
+                return Err("启用 S3 云同步前请先填写 Endpoint 地址".to_string());
+            }
+            if self.s3.bucket.trim().is_empty() {
+                return Err("启用 S3 云同步前请先填写 Bucket 名称".to_string());
+            }
+            if self.s3.access_key_id.trim().is_empty() {
+                return Err("启用 S3 云同步前请先填写 Access Key ID".to_string());
+            }
+            if self.s3.secret_access_key.is_empty() {
+                return Err("启用 S3 云同步前请先填写 Secret Access Key".to_string());
+            }
         }
 
         Ok(())
@@ -245,6 +272,55 @@ impl Default for WebDavModel {
             username: String::new(),
             password: String::new(),
             remote_folder: "ShiJian".to_string(),
+            sync_mode: "manual".to_string(),
+            merge_on_sync: true,
+            last_sync_at_utc: String::new(),
+            last_sync_status: String::new(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct S3Model {
+    #[serde(rename = "Enabled")]
+    pub enabled: bool,
+    #[serde(rename = "Endpoint")]
+    pub endpoint: String,
+    #[serde(rename = "Region")]
+    pub region: String,
+    #[serde(rename = "Bucket")]
+    pub bucket: String,
+    #[serde(rename = "Prefix")]
+    pub prefix: String,
+    #[serde(rename = "AccessKeyId")]
+    pub access_key_id: String,
+    #[serde(rename = "SecretAccessKey")]
+    pub secret_access_key: String,
+    #[serde(rename = "ForcePathStyle")]
+    pub force_path_style: bool,
+    /// 同步策略: "manual" | "startup" | "hourly" | "daily"
+    #[serde(rename = "SyncMode")]
+    pub sync_mode: String,
+    #[serde(rename = "MergeOnSync")]
+    pub merge_on_sync: bool,
+    #[serde(rename = "LastSyncAtUtc")]
+    pub last_sync_at_utc: String,
+    #[serde(rename = "LastSyncStatus")]
+    pub last_sync_status: String,
+}
+
+impl Default for S3Model {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            endpoint: String::new(),
+            region: "auto".to_string(),
+            bucket: String::new(),
+            prefix: "ShiJian".to_string(),
+            access_key_id: String::new(),
+            secret_access_key: String::new(),
+            force_path_style: true,
             sync_mode: "manual".to_string(),
             merge_on_sync: true,
             last_sync_at_utc: String::new(),

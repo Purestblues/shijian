@@ -295,6 +295,9 @@ public static class ResourceStrings
     public static string WebDavSyncSuccess => GetStringValue("WebDavSyncSuccess");
     public static string WebDavSyncFailed => GetStringValue("WebDavSyncFailed");
     public static string WebDavUrlRequired => GetStringValue("WebDavUrlRequired");
+    public static string WebDavRemoteModalTitle => GetStringValue("WebDavRemoteModalTitle");
+    public static string S3RemoteModalTitle => GetStringValue("S3RemoteModalTitle");
+    public static string S3RequiredFields => GetStringValue("S3RequiredFields");
     public static string YesterdayLabel => GetStringValue("YesterdayLabel");
     public static string UsageRankingTitle => GetStringValue("UsageRankingTitle");
     public static string UsageRankingAll => GetStringValue("UsageRankingAll");

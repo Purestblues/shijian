@@ -12,5 +12,7 @@ public class ConfigModel
 
     public WebDavModel WebDav { get; set; } = new();
 
+    public S3Model S3 { get; set; } = new();
+
     public McpModel Mcp { get; set; } = new();
 }

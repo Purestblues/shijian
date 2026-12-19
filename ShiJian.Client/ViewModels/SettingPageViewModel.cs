@@ -48,8 +48,11 @@ public class SettingPageViewModel : SettingPageModel
     private readonly List<string> _browserReferences = [];
     private bool _isLoadingBrowsers;
     private bool _isLoadingWebDav;
+    private bool _isLoadingS3;
     private bool _isLoadingMcp;
+    private string _activeRemoteSource = "webdav";
     private CancellationTokenSource? _webDavSaveDebounceCts;
+    private CancellationTokenSource? _s3SaveDebounceCts;
     private readonly IToastService _toastService;
     private readonly ConfigModel _config;
     private List<MergeCandidateRow> _allMergeCandidates = [];
@@ -100,6 +103,9 @@ public class SettingPageViewModel : SettingPageModel
         RestoreWebDavMergeCommand = AsyncRelayCommand.CreateFromTask<object>(item => OnRestoreWebDavBackupAsync(item, "merge")).DisposeWith(Disposables);
         RestoreWebDavReplaceCommand = AsyncRelayCommand.CreateFromTask<object>(item => OnRestoreWebDavBackupAsync(item, "replace")).DisposeWith(Disposables);
         CloseWebDavRemoteModalCommand = AsyncRelayCommand.Create<object>(_ => { WebDavRemoteModalVisible = false; }).DisposeWith(Disposables);
+        TestS3Command = AsyncRelayCommand.CreateFromTask(OnTestS3Async).DisposeWith(Disposables);
+        SyncS3Command = AsyncRelayCommand.CreateFromTask(OnSyncS3Async).DisposeWith(Disposables);
+        LoadS3BackupsCommand = AsyncRelayCommand.CreateFromTask(OnLoadS3BackupsAsync).DisposeWith(Disposables);
         CheckUpdate = AsyncRelayCommand.CreateFromTask(OnCheckUpdateAsync).DisposeWith(Disposables);
         DissolveMergeGroupCommand = AsyncRelayCommand.CreateFromTask<object>(OnDissolveMergeGroupAsync).DisposeWith(Disposables);
         ResetMergeGroupsCommand = AsyncRelayCommand.CreateFromTask<object>(OnResetMergeGroupsAsync).DisposeWith(Disposables);
@@ -143,6 +149,17 @@ public class SettingPageViewModel : SettingPageModel
         WhenPropertyChanged(this, x => x.WebDavRemoteFolder, _ => OnWebDavDebouncedTextChangedAsync());
         WhenPropertyChanged(this, x => x.WebDavUsername, _ => OnWebDavDebouncedTextChangedAsync());
         WhenPropertyChanged(this, x => x.WebDavPassword, _ => OnWebDavDebouncedTextChangedAsync());
+
+        WhenPropertyChanged(this, x => x.S3Enabled, _ => OnS3EnabledChangedAsync());
+        WhenPropertyChanged(this, x => x.S3MergeOnSync, _ => OnS3ImmediateSettingChangedAsync());
+        WhenPropertyChanged(this, x => x.S3ForcePathStyle, _ => OnS3ImmediateSettingChangedAsync());
+        WhenPropertyChanged(this, x => x.SelectedS3SyncMode, _ => OnS3ImmediateSettingChangedAsync());
+        WhenPropertyChanged(this, x => x.S3Endpoint, _ => OnS3DebouncedTextChangedAsync());
+        WhenPropertyChanged(this, x => x.S3Region, _ => OnS3DebouncedTextChangedAsync());
+        WhenPropertyChanged(this, x => x.S3Bucket, _ => OnS3DebouncedTextChangedAsync());
+        WhenPropertyChanged(this, x => x.S3Prefix, _ => OnS3DebouncedTextChangedAsync());
+        WhenPropertyChanged(this, x => x.S3AccessKeyId, _ => OnS3DebouncedTextChangedAsync());
+        WhenPropertyChanged(this, x => x.S3SecretAccessKey, _ => OnS3DebouncedTextChangedAsync());
     }
 
     public ICommand DissolveMergeGroupCommand { get; }
@@ -562,6 +579,9 @@ public class SettingPageViewModel : SettingPageModel
     public ICommand RestoreWebDavMergeCommand { get; }
     public ICommand RestoreWebDavReplaceCommand { get; }
     public ICommand CloseWebDavRemoteModalCommand { get; }
+    public ICommand TestS3Command { get; }
+    public ICommand SyncS3Command { get; }
+    public ICommand LoadS3BackupsCommand { get; }
 
     private void OnConfigChanged(object? sender, ConfigChangedEventArgs e)
     {
@@ -575,7 +595,11 @@ public class SettingPageViewModel : SettingPageModel
             if (TabbarData.Count > 5) TabbarData[5] = ResourceStrings.SettingTabAiMcp;
             OnPropertyChanged(nameof(TabbarData));
             RefreshWebDavSyncModeOptions();
+            RefreshS3SyncModeOptions();
             RefreshMcpDerivedViews();
+            RemoteModalTitle = string.Equals(_activeRemoteSource, "s3", StringComparison.OrdinalIgnoreCase)
+                ? ResourceStrings.S3RemoteModalTitle
+                : ResourceStrings.WebDavRemoteModalTitle;
         }
 
         // 别处编辑了 Shortcut 也同步刷新本地输入框
@@ -589,6 +613,11 @@ public class SettingPageViewModel : SettingPageModel
         if (e.HasAnyChange("WebDav.Enabled", "WebDav.Url", "WebDav.SyncMode", "WebDav.LastSyncAtUtc"))
         {
             LoadWebDavFromConfig();
+        }
+
+        if (e.HasAnyChange("S3.Enabled", "S3.Endpoint", "S3.Bucket", "S3.SyncMode", "S3.LastSyncAtUtc"))
+        {
+            LoadS3FromConfig();
         }
 
         if (e.HasAnyChange("Mcp.Enabled", "Mcp.Token"))
@@ -623,8 +652,11 @@ public class SettingPageViewModel : SettingPageModel
         DelDataEndMonthDate = DateTime.Now;
         ExportDataStartMonthDate = DateTime.Now;
         ExportDataEndMonthDate = DateTime.Now;
+        RemoteModalTitle = ResourceStrings.WebDavRemoteModalTitle;
         RefreshWebDavSyncModeOptions();
         LoadWebDavFromConfig();
+        RefreshS3SyncModeOptions();
+        LoadS3FromConfig();
         LoadMcpFromConfig();
     }
 
@@ -747,6 +779,189 @@ public class SettingPageViewModel : SettingPageModel
             : dav.LastSyncAtUtc;
         var status = string.IsNullOrWhiteSpace(dav.LastSyncStatus) ? "OK" : dav.LastSyncStatus;
         WebDavStatusText = string.Format(ResourceStrings.WebDavLastSyncFormat, displayTime, status);
+    }
+
+    private void RefreshS3SyncModeOptions()
+    {
+        var currentKey = ResolveS3SyncModeKey();
+        _isLoadingS3 = true;
+        try
+        {
+            var options = new List<SelectItemModel>
+            {
+                new() { Id = 0, Name = ResourceStrings.WebDavSyncModeManual },
+                new() { Id = 1, Name = ResourceStrings.WebDavSyncModeStartup },
+                new() { Id = 2, Name = ResourceStrings.WebDavSyncModeHourly },
+                new() { Id = 3, Name = ResourceStrings.WebDavSyncModeDaily }
+            };
+            S3SyncModeOptions = options;
+            var idx = Array.FindIndex(WebDavSyncModes, m => string.Equals(m, currentKey, StringComparison.OrdinalIgnoreCase));
+            SelectedS3SyncMode = options[idx < 0 ? 0 : idx];
+            UpdateS3StatusText();
+        }
+        finally
+        {
+            _isLoadingS3 = false;
+        }
+    }
+
+    private string ResolveS3SyncModeKey()
+    {
+        if (SelectedS3SyncMode != null && SelectedS3SyncMode.Id >= 0 && SelectedS3SyncMode.Id < WebDavSyncModes.Length)
+            return WebDavSyncModes[SelectedS3SyncMode.Id];
+        return _config.S3?.SyncMode ?? "manual";
+    }
+
+    private void LoadS3FromConfig()
+    {
+        _isLoadingS3 = true;
+        try
+        {
+            _config.S3 ??= new S3Model();
+            var s3 = _config.S3;
+            S3Enabled = s3.Enabled;
+            S3Endpoint = s3.Endpoint ?? string.Empty;
+            S3Region = string.IsNullOrWhiteSpace(s3.Region) ? "auto" : s3.Region;
+            S3Bucket = s3.Bucket ?? string.Empty;
+            S3Prefix = string.IsNullOrWhiteSpace(s3.Prefix) ? "ShiJian" : s3.Prefix;
+            S3AccessKeyId = s3.AccessKeyId ?? string.Empty;
+            S3SecretAccessKey = s3.SecretAccessKey ?? string.Empty;
+            S3ForcePathStyle = s3.ForcePathStyle;
+            S3MergeOnSync = s3.MergeOnSync;
+            var idx = Array.FindIndex(WebDavSyncModes, m => string.Equals(m, s3.SyncMode ?? "manual", StringComparison.OrdinalIgnoreCase));
+            if (S3SyncModeOptions.Count > 0)
+                SelectedS3SyncMode = S3SyncModeOptions[idx < 0 ? 0 : idx];
+            UpdateS3StatusText();
+        }
+        finally
+        {
+            _isLoadingS3 = false;
+        }
+    }
+
+    private void ApplyS3FieldsToConfig()
+    {
+        _config.S3 ??= new S3Model();
+        _config.S3.Enabled = S3Enabled;
+        _config.S3.Endpoint = S3Endpoint?.Trim() ?? string.Empty;
+        _config.S3.Region = string.IsNullOrWhiteSpace(S3Region) ? "auto" : S3Region.Trim();
+        _config.S3.Bucket = S3Bucket?.Trim() ?? string.Empty;
+        _config.S3.Prefix = string.IsNullOrWhiteSpace(S3Prefix) ? "ShiJian" : S3Prefix.Trim();
+        _config.S3.AccessKeyId = S3AccessKeyId?.Trim() ?? string.Empty;
+        _config.S3.SecretAccessKey = S3SecretAccessKey ?? string.Empty;
+        _config.S3.ForcePathStyle = S3ForcePathStyle;
+        _config.S3.SyncMode = ResolveS3SyncModeKey();
+        _config.S3.MergeOnSync = S3MergeOnSync;
+    }
+
+    private bool HasRequiredS3Fields() =>
+        !string.IsNullOrWhiteSpace(S3Endpoint) &&
+        !string.IsNullOrWhiteSpace(S3Bucket) &&
+        !string.IsNullOrWhiteSpace(S3AccessKeyId) &&
+        !string.IsNullOrEmpty(S3SecretAccessKey);
+
+    private async Task OnS3EnabledChangedAsync()
+    {
+        if (_isLoadingS3) return;
+        if (S3Enabled && !HasRequiredS3Fields())
+        {
+            _toastService.Toast(ResourceStrings.S3RequiredFields, ToastType.Error, IconTypes.IncidentTriangle);
+            _isLoadingS3 = true;
+            try
+            {
+                S3Enabled = false;
+            }
+            finally
+            {
+                _isLoadingS3 = false;
+            }
+            return;
+        }
+
+        ApplyS3FieldsToConfig();
+        try
+        {
+            await _appConfig.SaveAsync();
+        }
+        catch (Exception ex)
+        {
+            Logger.Warn($"保存 S3 开关配置失败：{ex.Message}");
+            _toastService.Toast(ex.Message, ToastType.Error, IconTypes.IncidentTriangle);
+            _isLoadingS3 = true;
+            try
+            {
+                S3Enabled = false;
+                _config.S3.Enabled = false;
+            }
+            finally
+            {
+                _isLoadingS3 = false;
+            }
+        }
+    }
+
+    private async Task OnS3ImmediateSettingChangedAsync()
+    {
+        if (_isLoadingS3) return;
+        ApplyS3FieldsToConfig();
+        try
+        {
+            await _appConfig.SaveAsync();
+        }
+        catch (Exception ex)
+        {
+            Logger.Warn($"保存 S3 配置失败：{ex.Message}");
+            _toastService.Toast(ex.Message, ToastType.Error, IconTypes.IncidentTriangle);
+        }
+    }
+
+    private async Task OnS3DebouncedTextChangedAsync()
+    {
+        if (_isLoadingS3) return;
+        ApplyS3FieldsToConfig();
+
+        _s3SaveDebounceCts?.Cancel();
+        _s3SaveDebounceCts?.Dispose();
+        var cts = new CancellationTokenSource();
+        _s3SaveDebounceCts = cts;
+        try
+        {
+            await Task.Delay(450, cts.Token);
+            ApplyS3FieldsToConfig();
+            await _appConfig.SaveAsync();
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (Exception ex)
+        {
+            Logger.Warn($"自动保存 S3 配置失败：{ex.Message}");
+        }
+    }
+
+    private async Task FlushS3ConfigAsync()
+    {
+        _s3SaveDebounceCts?.Cancel();
+        _s3SaveDebounceCts?.Dispose();
+        _s3SaveDebounceCts = null;
+        ApplyS3FieldsToConfig();
+        await _appConfig.SaveAsync();
+    }
+
+    private void UpdateS3StatusText()
+    {
+        var s3 = _config.S3;
+        if (s3 == null || string.IsNullOrWhiteSpace(s3.LastSyncAtUtc))
+        {
+            S3StatusText = ResourceStrings.WebDavNeverSynced;
+            return;
+        }
+
+        var displayTime = DateTimeOffset.TryParse(s3.LastSyncAtUtc, out var dto)
+            ? dto.LocalDateTime.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.CurrentCulture)
+            : s3.LastSyncAtUtc;
+        var status = string.IsNullOrWhiteSpace(s3.LastSyncStatus) ? "OK" : s3.LastSyncStatus;
+        S3StatusText = string.Format(ResourceStrings.WebDavLastSyncFormat, displayTime, status);
     }
 
     private async Task OnDelDataAsync(object obj)
@@ -971,6 +1186,8 @@ public class SettingPageViewModel : SettingPageModel
         {
             await FlushWebDavConfigAsync();
             var list = await _apiClient.GetWebDavBackupsAsync();
+            _activeRemoteSource = "webdav";
+            RemoteModalTitle = ResourceStrings.WebDavRemoteModalTitle;
             WebDavRemoteBackups = new System.Collections.ObjectModel.ObservableCollection<RemoteBackupItem>(list);
             OnPropertyChanged(nameof(HasWebDavRemoteBackups));
             WebDavRemoteModalVisible = true;
@@ -990,10 +1207,13 @@ public class SettingPageViewModel : SettingPageModel
     {
         if (parameter is not RemoteBackupItem item || string.IsNullOrWhiteSpace(item.FileName)) return;
 
-        WebDavBusy = true;
+        var isS3 = string.Equals(_activeRemoteSource, "s3", StringComparison.OrdinalIgnoreCase);
+        if (isS3) S3Busy = true; else WebDavBusy = true;
         try
         {
-            var result = await _apiClient.RestoreWebDavBackupAsync(item.FileName, mode);
+            var result = isS3
+                ? await _apiClient.RestoreS3BackupAsync(item.FileName, mode)
+                : await _apiClient.RestoreWebDavBackupAsync(item.FileName, mode);
             WebDavRemoteModalVisible = false;
             await RefreshAfterImportAsync();
 
@@ -1012,7 +1232,111 @@ public class SettingPageViewModel : SettingPageModel
         }
         finally
         {
-            WebDavBusy = false;
+            if (isS3) S3Busy = false; else WebDavBusy = false;
+        }
+    }
+
+    private async Task OnTestS3Async()
+    {
+        if (!HasRequiredS3Fields())
+        {
+            _toastService.Toast(ResourceStrings.S3RequiredFields, ToastType.Error, IconTypes.IncidentTriangle);
+            return;
+        }
+
+        S3Busy = true;
+        try
+        {
+            await FlushS3ConfigAsync();
+            var res = await _apiClient.TestS3Async(new S3TestRequest
+            {
+                Endpoint = S3Endpoint.Trim(),
+                Region = string.IsNullOrWhiteSpace(S3Region) ? "auto" : S3Region.Trim(),
+                Bucket = S3Bucket.Trim(),
+                Prefix = string.IsNullOrWhiteSpace(S3Prefix) ? "ShiJian" : S3Prefix.Trim(),
+                AccessKeyId = S3AccessKeyId.Trim(),
+                SecretAccessKey = S3SecretAccessKey,
+                ForcePathStyle = S3ForcePathStyle
+            });
+            if (res.Ok)
+            {
+                _toastService.Success(string.Format(ResourceStrings.WebDavTestSuccess, res.Message));
+            }
+            else
+            {
+                _toastService.Toast(string.Format(ResourceStrings.WebDavTestFailed, res.Message), ToastType.Error, IconTypes.IncidentTriangle);
+            }
+        }
+        catch (Exception ex)
+        {
+            Logger.Error(ex.Message, ex);
+            _toastService.Toast(string.Format(ResourceStrings.WebDavTestFailed, ex.Message), ToastType.Error, IconTypes.IncidentTriangle);
+        }
+        finally
+        {
+            S3Busy = false;
+        }
+    }
+
+    private async Task OnSyncS3Async()
+    {
+        if (!HasRequiredS3Fields())
+        {
+            _toastService.Toast(ResourceStrings.S3RequiredFields, ToastType.Error, IconTypes.IncidentTriangle);
+            return;
+        }
+
+        S3Busy = true;
+        try
+        {
+            await FlushS3ConfigAsync();
+            var res = await _apiClient.SyncS3Async(S3MergeOnSync, AppVersionHelper.GetDisplayVersion());
+            _config.S3.LastSyncAtUtc = res.SyncedAtUtc;
+            _config.S3.LastSyncStatus = res.Message;
+            UpdateS3StatusText();
+            if (res.MergedFiles.Count > 0)
+                await RefreshAfterImportAsync();
+
+            _toastService.Success(string.Format(ResourceStrings.WebDavSyncSuccess, res.MergedFiles.Count, res.UploadedFile));
+        }
+        catch (Exception ex)
+        {
+            Logger.Error(ex.Message, ex);
+            _toastService.Toast(string.Format(ResourceStrings.WebDavSyncFailed, ex.Message), ToastType.Error, IconTypes.IncidentTriangle);
+        }
+        finally
+        {
+            S3Busy = false;
+        }
+    }
+
+    private async Task OnLoadS3BackupsAsync()
+    {
+        if (!HasRequiredS3Fields())
+        {
+            _toastService.Toast(ResourceStrings.S3RequiredFields, ToastType.Error, IconTypes.IncidentTriangle);
+            return;
+        }
+
+        S3Busy = true;
+        try
+        {
+            await FlushS3ConfigAsync();
+            var list = await _apiClient.GetS3BackupsAsync();
+            _activeRemoteSource = "s3";
+            RemoteModalTitle = ResourceStrings.S3RemoteModalTitle;
+            WebDavRemoteBackups = new System.Collections.ObjectModel.ObservableCollection<RemoteBackupItem>(list);
+            OnPropertyChanged(nameof(HasWebDavRemoteBackups));
+            WebDavRemoteModalVisible = true;
+        }
+        catch (Exception ex)
+        {
+            Logger.Error(ex.Message, ex);
+            _toastService.Toast(string.Format(ResourceStrings.WebDavTestFailed, ex.Message), ToastType.Error, IconTypes.IncidentTriangle);
+        }
+        finally
+        {
+            S3Busy = false;
         }
     }
 
@@ -1277,6 +1601,8 @@ public class SettingPageViewModel : SettingPageModel
     {
         _webDavSaveDebounceCts?.Cancel();
         _webDavSaveDebounceCts?.Dispose();
+        _s3SaveDebounceCts?.Cancel();
+        _s3SaveDebounceCts?.Dispose();
         _appConfig.ConfigChanged -= OnConfigChanged;
         base.Dispose();
     }

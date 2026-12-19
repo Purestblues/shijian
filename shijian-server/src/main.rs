@@ -9,6 +9,7 @@ use routes::web_sentry::SentryState;
 use services::backup::BackupPaths;
 use services::category::CategoryService;
 use services::config::ConfigService;
+use services::s3::S3Service;
 use services::web_data::WebDataService;
 use services::webdav::WebDavService;
 use shijian_server::{
@@ -168,6 +169,13 @@ async fn run(exe_dir: &Path) -> anyhow::Result<()> {
     ));
 
     tokio::spawn(WebDavService::run_sync_task(
+        pool.clone(),
+        (*backup_paths).clone(),
+        config_service.clone(),
+        utils::host_timezone().name().to_string(),
+    ));
+
+    tokio::spawn(S3Service::run_sync_task(
         pool.clone(),
         (*backup_paths).clone(),
         config_service.clone(),

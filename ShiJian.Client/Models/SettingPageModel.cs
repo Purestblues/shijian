@@ -43,7 +43,21 @@ public partial class SettingPageModel : ModelBase
     private string _webDavStatusText = string.Empty;
     private bool _webDavBusy;
     private bool _webDavRemoteModalVisible;
+    private string _remoteModalTitle = string.Empty;
     private ObservableCollection<RemoteBackupItem> _webDavRemoteBackups = [];
+    private bool _s3Enabled;
+    private string _s3Endpoint = string.Empty;
+    private string _s3Region = "auto";
+    private string _s3Bucket = string.Empty;
+    private string _s3Prefix = "ShiJian";
+    private string _s3AccessKeyId = string.Empty;
+    private string _s3SecretAccessKey = string.Empty;
+    private bool _s3ForcePathStyle = true;
+    private List<SelectItemModel> _s3SyncModeOptions = [];
+    private SelectItemModel? _selectedS3SyncMode;
+    private bool _s3MergeOnSync = true;
+    private string _s3StatusText = string.Empty;
+    private bool _s3Busy;
     private bool _mcpEnabled;
     private string _mcpToken = string.Empty;
     private bool _mcpTokenRevealed;
@@ -420,6 +434,162 @@ public partial class SettingPageModel : ModelBase
     }
 
     public bool HasWebDavRemoteBackups => _webDavRemoteBackups.Count > 0;
+
+    public string RemoteModalTitle
+    {
+        get => _remoteModalTitle;
+        set
+        {
+            if (_remoteModalTitle == value) return;
+            _remoteModalTitle = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public bool S3Enabled
+    {
+        get => _s3Enabled;
+        set
+        {
+            if (_s3Enabled == value) return;
+            _s3Enabled = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public string S3Endpoint
+    {
+        get => _s3Endpoint;
+        set
+        {
+            if (_s3Endpoint == value) return;
+            _s3Endpoint = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public string S3Region
+    {
+        get => _s3Region;
+        set
+        {
+            if (_s3Region == value) return;
+            _s3Region = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public string S3Bucket
+    {
+        get => _s3Bucket;
+        set
+        {
+            if (_s3Bucket == value) return;
+            _s3Bucket = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public string S3Prefix
+    {
+        get => _s3Prefix;
+        set
+        {
+            if (_s3Prefix == value) return;
+            _s3Prefix = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public string S3AccessKeyId
+    {
+        get => _s3AccessKeyId;
+        set
+        {
+            if (_s3AccessKeyId == value) return;
+            _s3AccessKeyId = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public string S3SecretAccessKey
+    {
+        get => _s3SecretAccessKey;
+        set
+        {
+            if (_s3SecretAccessKey == value) return;
+            _s3SecretAccessKey = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public bool S3ForcePathStyle
+    {
+        get => _s3ForcePathStyle;
+        set
+        {
+            if (_s3ForcePathStyle == value) return;
+            _s3ForcePathStyle = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public List<SelectItemModel> S3SyncModeOptions
+    {
+        get => _s3SyncModeOptions;
+        set
+        {
+            _s3SyncModeOptions = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public SelectItemModel? SelectedS3SyncMode
+    {
+        get => _selectedS3SyncMode;
+        set
+        {
+            if (Equals(_selectedS3SyncMode, value)) return;
+            _selectedS3SyncMode = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public bool S3MergeOnSync
+    {
+        get => _s3MergeOnSync;
+        set
+        {
+            if (_s3MergeOnSync == value) return;
+            _s3MergeOnSync = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public string S3StatusText
+    {
+        get => _s3StatusText;
+        set
+        {
+            if (_s3StatusText == value) return;
+            _s3StatusText = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public bool S3Busy
+    {
+        get => _s3Busy;
+        set
+        {
+            if (_s3Busy == value) return;
+            _s3Busy = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(S3NotBusy));
+        }
+    }
+
+    public bool S3NotBusy => !_s3Busy;
 
     public bool McpEnabled
     {

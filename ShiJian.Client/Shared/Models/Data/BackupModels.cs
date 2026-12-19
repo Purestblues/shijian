@@ -111,3 +111,43 @@ public class WebDavRestoreRequest
     public string FileName { get; set; } = string.Empty;
     public string Mode { get; set; } = "merge";
 }
+
+public class S3TestRequest
+{
+    public string Endpoint { get; set; } = string.Empty;
+    public string Region { get; set; } = "auto";
+    public string Bucket { get; set; } = string.Empty;
+    public string Prefix { get; set; } = "ShiJian";
+    public string AccessKeyId { get; set; } = string.Empty;
+    public string SecretAccessKey { get; set; } = string.Empty;
+    public bool ForcePathStyle { get; set; } = true;
+}
+
+public class S3TestResult
+{
+    public bool Ok { get; set; }
+    public string Message { get; set; } = string.Empty;
+    public string RemoteUrl { get; set; } = string.Empty;
+    public int BackupCount { get; set; }
+}
+
+public class S3SyncRequest
+{
+    public bool? MergeOnSync { get; set; }
+    public string? AppVersion { get; set; }
+}
+
+public class S3SyncResult
+{
+    public string UploadedFile { get; set; } = string.Empty;
+    public List<string> MergedFiles { get; set; } = [];
+    public int SkippedFiles { get; set; }
+    public string SyncedAtUtc { get; set; } = string.Empty;
+    public string Message { get; set; } = string.Empty;
+}
+
+public class S3RestoreRequest
+{
+    public string FileName { get; set; } = string.Empty;
+    public string Mode { get; set; } = "merge";
+}

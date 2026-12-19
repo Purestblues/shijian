@@ -71,6 +71,7 @@ public class ApiAppConfig : IAppConfig
             Behavior = new BehaviorModel(),
             Shortcut = new ShortcutModel(),
             WebDav = new WebDavModel(),
+            S3 = new S3Model(),
             Mcp = new McpModel()
         };
         ApplyConfig(fallback);
@@ -189,9 +190,10 @@ public class ApiAppConfig : IAppConfig
 
     private void ApplyConfig(ConfigModel config)
     {
-        // 老服务端/老缓存可能缺 Shortcut / WebDav / Mcp 字段，归一化后再 apply，避免到处 ?? 兜底
+        // 老服务端/老缓存可能缺 Shortcut / WebDav / S3 / Mcp 字段，归一化后再 apply，避免到处 ?? 兜底
         NormalizeShortcut(config);
         config.WebDav ??= new WebDavModel();
+        config.S3 ??= new S3Model();
         config.Mcp ??= new McpModel();
 
         var previousConfig = _config;
@@ -207,6 +209,7 @@ public class ApiAppConfig : IAppConfig
                 Behavior = new BehaviorModel(),
                 Shortcut = new ShortcutModel(),
                 WebDav = new WebDavModel(),
+                S3 = new S3Model(),
                 Mcp = new McpModel()
             };
             var changes = DetectChanges(emptyConfig, config);
@@ -243,6 +246,7 @@ public class ApiAppConfig : IAppConfig
                 Behavior = new BehaviorModel(),
                 Shortcut = new ShortcutModel(),
                 WebDav = new WebDavModel(),
+                S3 = new S3Model(),
                 Mcp = new McpModel()
             };
         }
@@ -365,6 +369,19 @@ public class ApiAppConfig : IAppConfig
             changes.Add("WebDav.SyncMode");
         if (oldWebDav.LastSyncAtUtc != nextWebDav.LastSyncAtUtc)
             changes.Add("WebDav.LastSyncAtUtc");
+
+        var oldS3 = old.S3 ?? new S3Model();
+        var nextS3 = next.S3 ?? new S3Model();
+        if (oldS3.Enabled != nextS3.Enabled)
+            changes.Add("S3.Enabled");
+        if (oldS3.Endpoint != nextS3.Endpoint)
+            changes.Add("S3.Endpoint");
+        if (oldS3.Bucket != nextS3.Bucket)
+            changes.Add("S3.Bucket");
+        if (oldS3.SyncMode != nextS3.SyncMode)
+            changes.Add("S3.SyncMode");
+        if (oldS3.LastSyncAtUtc != nextS3.LastSyncAtUtc)
+            changes.Add("S3.LastSyncAtUtc");
 
         var oldMcp = old.Mcp ?? new McpModel();
         var nextMcp = next.Mcp ?? new McpModel();

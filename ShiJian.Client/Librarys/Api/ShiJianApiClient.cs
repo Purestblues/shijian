@@ -598,6 +598,42 @@ public class ShiJianApiClient : IShiJianApiClient
         return await ReadApiDataOrThrowAsync<BackupImportResult>(response);
     }
 
+    public async Task<S3TestResult> TestS3Async(S3TestRequest request)
+    {
+        var json = JsonSerializer.Serialize(request, JsonOptions);
+        using var content = new StringContent(json, Encoding.UTF8, "application/json");
+        using var response = await _httpClient.PostAsync("api/s3/test", content);
+        return await ReadApiDataOrThrowAsync<S3TestResult>(response);
+    }
+
+    public async Task<S3SyncResult> SyncS3Async(bool? mergeOnSync = null, string? appVersion = null)
+    {
+        var req = new S3SyncRequest
+        {
+            MergeOnSync = mergeOnSync,
+            AppVersion = appVersion ?? AppVersionHelper.GetDisplayVersion()
+        };
+        var json = JsonSerializer.Serialize(req, JsonOptions);
+        using var content = new StringContent(json, Encoding.UTF8, "application/json");
+        using var response = await _httpClient.PostAsync("api/s3/sync", content);
+        return await ReadApiDataOrThrowAsync<S3SyncResult>(response);
+    }
+
+    public async Task<List<RemoteBackupItem>> GetS3BackupsAsync()
+    {
+        using var response = await _httpClient.GetAsync("api/s3/backups");
+        return await ReadApiDataOrThrowAsync<List<RemoteBackupItem>>(response);
+    }
+
+    public async Task<BackupImportResult> RestoreS3BackupAsync(string fileName, string mode = "merge")
+    {
+        var req = new S3RestoreRequest { FileName = fileName, Mode = mode };
+        var json = JsonSerializer.Serialize(req, JsonOptions);
+        using var content = new StringContent(json, Encoding.UTF8, "application/json");
+        using var response = await _httpClient.PostAsync("api/s3/restore", content);
+        return await ReadApiDataOrThrowAsync<BackupImportResult>(response);
+    }
+
     [UnconditionalSuppressMessage("Trimming", "IL2026")]
     [UnconditionalSuppressMessage("AOT", "IL3050")]
     private static async Task<TResponse> ReadApiDataOrThrowAsync<TResponse>(HttpResponseMessage response)

@@ -4,7 +4,7 @@ use serde_json::{json, Value};
 ///
 /// 红线约定：
 /// - 原始使用记录（时长流水、会话片段、网页浏览流水）仅暴露只读工具，物理隔离任何增删改操作；
-/// - 备份导入/回滚、WebDAV 云同步配置及密码、Mcp.Token 均不注册任何工具。
+/// - 备份导入/回滚、WebDAV/S3 云同步配置及密钥、Mcp.Token 均不注册任何工具。
 pub fn list_tools() -> Vec<Value> {
     vec![
         tool(
@@ -251,7 +251,7 @@ pub fn list_tools() -> Vec<Value> {
         ),
         tool(
             "get_settings",
-            "读取时见系统配置（General 常规与外观、Behavior 统计与忽略/白名单规则、Shortcut 快捷键）。出于安全考虑，WebDAV 云同步配置及密码与 MCP Token 不予返回。",
+            "读取时见系统配置（General 常规与外观、Behavior 统计与忽略/白名单规则、Shortcut 快捷键）。出于安全考虑，WebDAV/S3 云同步配置及密钥与 MCP Token 不予返回。",
             json!({
                 "type": "object",
                 "properties": {}
@@ -259,7 +259,7 @@ pub fn list_tools() -> Vec<Value> {
         ),
         tool(
             "update_settings",
-            "增量修改时见系统配置（支持 General、Behavior、Shortcut 字段，以及便捷增删忽略进程/忽略 URL/进程白名单）。WebDAV 与 MCP Token 受保护不可通过此工具修改。",
+            "增量修改时见系统配置（支持 General、Behavior、Shortcut 字段，以及便捷增删忽略进程/忽略 URL/进程白名单）。WebDAV、S3 与 MCP Token 受保护不可通过此工具修改。",
             json!({
                 "type": "object",
                 "properties": {
@@ -322,7 +322,7 @@ pub fn list_resources() -> Vec<Value> {
         json!({
             "uri": "shijian://settings/public",
             "name": "系统配置（脱敏）",
-            "description": "当前常规、统计规则与快捷键配置（不含 WebDAV 与 MCP Token）",
+            "description": "当前常规、统计规则与快捷键配置（不含 WebDAV、S3 与 MCP Token）",
             "mimeType": "application/json"
         }),
     ]

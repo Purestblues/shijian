@@ -113,4 +113,8 @@ public interface IShiJianApiClient
     Task<WebDavSyncResult> SyncWebDavAsync(bool? mergeOnSync = null, string? appVersion = null);
     Task<List<RemoteBackupItem>> GetWebDavBackupsAsync();
     Task<BackupImportResult> RestoreWebDavBackupAsync(string fileName, string mode = "merge");
+    Task<S3TestResult> TestS3Async(S3TestRequest request);
+    Task<S3SyncResult> SyncS3Async(bool? mergeOnSync = null, string? appVersion = null);
+    Task<List<RemoteBackupItem>> GetS3BackupsAsync();
+    Task<BackupImportResult> RestoreS3BackupAsync(string fileName, string mode = "merge");
 }
