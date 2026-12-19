@@ -34,38 +34,30 @@
 
         <!-- ═══ 轻量生涯摘要条 ═══ -->
         <Border Grid.Row="1" Classes="card" Padding="16,11" Margin="0,0,0,12">
-            <Grid ColumnDefinitions="*,Auto">
-                <StackPanel Orientation="Horizontal" Spacing="20" VerticalAlignment="Center">
-                    <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                        <TextBlock Text="{DynamicResource AppsAllRecordedPrefix}"
-                                   FontSize="12.5" Foreground="{DynamicResource SubTextBrush}"
-                                   VerticalAlignment="Center" />
-                        <TextBlock Text="{Binding AllRecordedTotalText}"
-                                   FontSize="15" FontWeight="SemiBold" LetterSpacing="-0.2" FontFeatures="tnum"
-                                   Foreground="{DynamicResource DefaultTextBrush}"
-                                   VerticalAlignment="Center" />
-                    </StackPanel>
-                    <TextBlock Text="{Binding TrackedSummaryText}"
-                               FontSize="12.5" FontFeatures="tnum"
-                               Foreground="{DynamicResource SubTextBrush}"
+            <StackPanel Orientation="Horizontal" Spacing="20" VerticalAlignment="Center">
+                <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                    <TextBlock Text="{DynamicResource AppsAllRecordedPrefix}"
+                               FontSize="12.5" Foreground="{DynamicResource SubTextBrush}"
                                VerticalAlignment="Center" />
-                    <TextBlock Text="{Binding TopLifetimeText}"
-                               FontSize="12.5" FontWeight="Medium" FontFeatures="tnum"
-                               Foreground="{DynamicResource ThemeBrush}"
-                               IsVisible="{Binding HasTopLifetime}"
+                    <TextBlock Text="{Binding AllRecordedTotalText}"
+                               FontSize="15" FontWeight="SemiBold" LetterSpacing="-0.2" FontFeatures="tnum"
+                               Foreground="{DynamicResource DefaultTextBrush}"
                                VerticalAlignment="Center" />
                 </StackPanel>
-
-                <TextBlock Grid.Column="1"
-                           Text="{DynamicResource AppsWeightedFormulaHint}"
-                           FontSize="11"
+                <TextBlock Text="{Binding TrackedSummaryText}"
+                           FontSize="12.5" FontFeatures="tnum"
                            Foreground="{DynamicResource SubTextBrush}"
                            VerticalAlignment="Center" />
-            </Grid>
+                <TextBlock Text="{Binding TopLifetimeText}"
+                           FontSize="12.5" FontWeight="Medium" FontFeatures="tnum"
+                           Foreground="{DynamicResource ThemeBrush}"
+                           IsVisible="{Binding HasTopLifetime}"
+                           VerticalAlignment="Center" />
+            </StackPanel>
         </Border>
 
-        <!-- ═══ 工具条：搜索 / 类型 / 分类状态 / 排序 ═══ -->
-        <Grid Grid.Row="2" ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="10" Margin="0,0,0,12">
+        <!-- ═══ 工具条：搜索 / 类型 / 排序 ═══ -->
+        <Grid Grid.Row="2" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10" Margin="0,0,0,12">
             <input:InputBox Grid.Column="0"
                             Icon="Search"
                             Text="{Binding SearchInput, Mode=TwoWay}"
@@ -75,12 +67,7 @@
                               IsShowIcon="False"
                               SelectedItem="{Binding TypeMode, Mode=TwoWay}"
                               Options="{Binding TypeOptions}" />
-            <select:TabSwitch Grid.Column="2"
-                              VerticalAlignment="Center"
-                              IsShowIcon="False"
-                              SelectedItem="{Binding FilterMode, Mode=TwoWay}"
-                              Options="{Binding FilterOptions}" />
-            <select:Select Grid.Column="3"
+            <select:Select Grid.Column="2"
                            VerticalAlignment="Center"
                            Height="32" Padding="10,0"
                            SelectedItem="{Binding SortMode, Mode=TwoWay}"

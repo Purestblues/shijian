@@ -264,13 +264,13 @@ public class SparklineChart : Control
         _geometryDirty = false;
     }
 
-    private static StreamGeometry BuildSmoothPath(Point[] pts, double? closedAreaBottom)
+    internal static StreamGeometry BuildSmoothPath(IReadOnlyList<Point> pts, double? closedAreaBottom)
     {
         var geo = new StreamGeometry();
         using var ctx = geo.Open();
         ctx.BeginFigure(pts[0], closedAreaBottom.HasValue);
 
-        for (var i = 1; i < pts.Length; i++)
+        for (var i = 1; i < pts.Count; i++)
         {
             var p0 = pts[i - 1];
             var p1 = pts[i];
@@ -280,7 +280,7 @@ public class SparklineChart : Control
 
         if (closedAreaBottom is { } bottomY)
         {
-            ctx.LineTo(new Point(pts[^1].X, bottomY));
+            ctx.LineTo(new Point(pts[pts.Count - 1].X, bottomY));
             ctx.LineTo(new Point(pts[0].X, bottomY));
             ctx.EndFigure(true);
         }

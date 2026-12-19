@@ -11,13 +11,11 @@ public partial class AppsPageModel : ModelBase
     public AppsPageModel()
     {
         TypeMode = TypeOptions[0];
-        FilterMode = FilterOptions[0];
         SortMode = SortOptions[0];
     }
 
     private string _searchInput = string.Empty;
     private SelectItemModel _typeMode;
-    private SelectItemModel _filterMode;
     private SelectItemModel _sortMode;
     private ObservableCollection<AppsLibraryItem> _filteredItems = [];
     private ObservableCollection<AppsLibraryRow> _filteredRows = [];
@@ -54,23 +52,6 @@ public partial class AppsPageModel : ModelBase
         new() { Id = 0, Name = ResourceStrings.ChartFilterAll },
         new() { Id = 1, Name = ResourceStrings.App },
         new() { Id = 2, Name = ResourceStrings.Website }
-    ];
-
-    [PageState(LookupFrom = nameof(FilterOptions))]
-    public SelectItemModel FilterMode
-    {
-        get => _filterMode;
-        set
-        {
-            _filterMode = value;
-            OnPropertyChanged();
-        }
-    }
-
-    public List<SelectItemModel> FilterOptions { get; } =
-    [
-        new() { Id = 0, Name = ResourceStrings.ChartFilterAll },
-        new() { Id = 1, Name = ResourceStrings.FilterUncategorized }
     ];
 
     [PageState(LookupFrom = nameof(SortOptions))]

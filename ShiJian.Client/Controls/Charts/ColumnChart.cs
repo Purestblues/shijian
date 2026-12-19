@@ -8,12 +8,19 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
+using Avalonia.Threading;
 using ShiJian.Client.Controls.Base;
 using ShiJian.Client.Controls.Charts.Model;
 using ShiJian.Client.Librarys;
 using ShiJian.Client.Shared.Librarys;
 
 namespace ShiJian.Client.Controls.Charts;
+
+public enum ColumnChartDisplayMode
+{
+    Column,
+    Line
+}
 
 public class ColumnChart : TemplatedControl
 {
@@ -101,6 +108,10 @@ public class ColumnChart : TemplatedControl
         AvaloniaProperty.RegisterDirect<ColumnChart, bool>(
             nameof(IsCompareVisible), o => o.IsCompareVisible, (o, v) => o.IsCompareVisible = v);
 
+    public static readonly DirectProperty<ColumnChart, ColumnChartDisplayMode> DisplayModeProperty =
+        AvaloniaProperty.RegisterDirect<ColumnChart, ColumnChartDisplayMode>(
+            nameof(DisplayMode), o => o.DisplayMode, (o, v) => o.DisplayMode = v);
+
     private IEnumerable<ChartsDataModel> _data = [];
     private double _dataMaximum;
     private int _nameIndexStart;
@@ -122,6 +133,7 @@ public class ColumnChart : TemplatedControl
     private double _valuesPopupHorizontalOffset;
     private IEnumerable<double>? _compareValues;
     private bool _isCompareVisible;
+    private ColumnChartDisplayMode _displayMode = ColumnChartDisplayMode.Column;
 
     private ColumnChartCanvas? _chartCanvas;
     private EmptyData? _emptyDataView;
@@ -148,6 +160,7 @@ public class ColumnChart : TemplatedControl
     public double ValuesPopupHorizontalOffset { get => _valuesPopupHorizontalOffset; set => SetAndRaise(ValuesPopupHorizontalOffsetProperty, ref _valuesPopupHorizontalOffset, value); }
     public IEnumerable<double>? CompareValues { get => _compareValues; set => SetAndRaise(CompareValuesProperty, ref _compareValues, value); }
     public bool IsCompareVisible { get => _isCompareVisible; set => SetAndRaise(IsCompareVisibleProperty, ref _isCompareVisible, value); }
+    public ColumnChartDisplayMode DisplayMode { get => _displayMode; set => SetAndRaise(DisplayModeProperty, ref _displayMode, value); }
 
     protected override Type StyleKeyOverride => typeof(ColumnChart);
 
@@ -218,8 +231,14 @@ public class ColumnChart : TemplatedControl
         base.OnPropertyChanged(change);
         if (change.Property == DataProperty || change.Property == DataMaximumProperty ||
             change.Property == IsStackProperty || change.Property == NameIndexStartProperty ||
-            change.Property == CompareValuesProperty || change.Property == IsCompareVisibleProperty)
+            change.Property == CompareValuesProperty || change.Property == IsCompareVisibleProperty ||
+            change.Property == DisplayModeProperty)
         {
+            if (change.Property == DataProperty || change.Property == DisplayModeProperty)
+            {
+                _chartCanvas?.ClearHover();
+                IsShowValuesPopup = false;
+            }
             UpdateVisibility();
             UpdateComputedValues();
             _chartCanvas?.InvalidateVisual();
@@ -326,6 +345,10 @@ public class ColumnChartCanvas : Control
     private int _hoverColumnIndex = -1;
     private double _columnWidth;
     private double _plotLeft;
+    private double _plotWidth;
+    private double _lineStartX;
+    private double _lineSpanX;
+    private double[]? _pointXCoords;
     private int _columnCount;
     private readonly Dictionary<int, List<ChartColumnInfoModel>> _columnPopupData = new();
     private bool _isLegendDefault = true;
@@ -404,6 +427,12 @@ public class ColumnChartCanvas : Control
         _columnCount = columns;
         _owner.SetColumnCount(columns);
 
+        if (_owner.DisplayMode == ColumnChartDisplayMode.Line)
+        {
+            RenderLineChart(context, list, firstData, tempValueArr, maxValue, width, height);
+            return;
+        }
+
         const double colNameHeight = 25;
         const double colNameBottomMargin = 3;
         const double focusInset = 2.0;
@@ -415,7 +444,7 @@ public class ColumnChartCanvas : Control
         var columnNames = firstData.ColumnNames;
         var subTextBrush = TryGetBrush("SubTextBrush") ?? new SolidColorBrush(Color.Parse("#6E7A8A"));
         var refLineBrush = TryGetBrush("ChartRefLineBrush") ?? TryGetBrush("DividerStrongBrush") ?? subTextBrush;
-        var themeColorStr = Application.Current?.FindResource("ThemeColor")?.ToString() ?? StateData.ThemeColor;
+        var themeColorStr = ResolveThemeColorString();
         var themeColor = Color.Parse(themeColorStr);
         var themeBrush = TryGetBrush("ThemeBrush") ?? new SolidColorBrush(themeColor);
 
@@ -621,18 +650,50 @@ public class ColumnChartCanvas : Control
         context.DrawRectangle(null, new Pen(line, BandLineWidth), rect.Value, radius, radius);
     }
 
-    private static SolidColorBrush? TryGetBrush(string resourceKey, double opacityScale = 1)
+    internal SolidColorBrush? TryGetBrush(string resourceKey, double opacityScale = 1)
     {
         try
         {
-            if (Application.Current?.FindResource(resourceKey) is ISolidColorBrush brush)
+            if (this.TryFindResource(resourceKey, ActualThemeVariant, out var res) && res is ISolidColorBrush brush)
                 return new SolidColorBrush(brush.Color) { Opacity = Math.Min(1, brush.Opacity * opacityScale) };
+
+            if (Application.Current is { } app
+                && app.TryGetResource(resourceKey, app.ActualThemeVariant, out var appRes)
+                && appRes is ISolidColorBrush appBrush)
+            {
+                return new SolidColorBrush(appBrush.Color) { Opacity = Math.Min(1, appBrush.Opacity * opacityScale) };
+            }
         }
         catch
         {
         }
 
         return null;
+    }
+
+    private string ResolveThemeColorString()
+    {
+        try
+        {
+            if (this.TryFindResource("ThemeColor", ActualThemeVariant, out var res) && res != null)
+            {
+                var str = res.ToString();
+                if (!string.IsNullOrEmpty(str)) return str;
+            }
+
+            if (Application.Current is { } app
+                && app.TryGetResource("ThemeColor", app.ActualThemeVariant, out var appRes)
+                && appRes != null)
+            {
+                var str = appRes.ToString();
+                if (!string.IsNullOrEmpty(str)) return str;
+            }
+        }
+        catch
+        {
+        }
+
+        return StateData.ThemeColor;
     }
 
     private Rect? GetColumnBandRect(int colIndex, double height)
@@ -766,22 +827,353 @@ public class ColumnChartCanvas : Control
             foreground);
     }
 
+    internal static double[] ComputeLinePointXPositions(
+        int count,
+        double plotLeft,
+        double plotWidth,
+        double edgePadLeft,
+        double edgePadRight)
+    {
+        if (count <= 0) return [];
+
+        var maxPad = Math.Max(0, plotWidth * 0.45);
+        var left = plotLeft + Math.Clamp(edgePadLeft, 0, maxPad);
+        var right = plotLeft + plotWidth - Math.Clamp(edgePadRight, 0, maxPad);
+        if (right < left)
+        {
+            var mid = plotLeft + plotWidth * 0.5;
+            left = mid;
+            right = mid;
+        }
+
+        if (count == 1)
+            return [(left + right) * 0.5];
+
+        var result = new double[count];
+        var span = right - left;
+        for (var i = 0; i < count; i++)
+            result[i] = left + (double)i / (count - 1) * span;
+        return result;
+    }
+
+    internal static int ResolveLineHoverIndex(
+        double pointerX,
+        double plotLeft,
+        double plotWidth,
+        double lineStartX,
+        double lineSpanX,
+        int count)
+    {
+        if (count <= 0 || plotWidth <= 0 || pointerX < plotLeft || pointerX > plotLeft + plotWidth)
+            return -1;
+        if (count == 1 || lineSpanX <= 0)
+            return 0;
+
+        var rel = Math.Clamp((pointerX - lineStartX) / lineSpanX, 0, 1);
+        return (int)Math.Round(rel * (count - 1));
+    }
+
+    private void RenderLineChart(
+        DrawingContext context,
+        List<ChartsDataModel> list,
+        ChartsDataModel firstData,
+        double[] tempValueArr,
+        double maxValue,
+        double width,
+        double height)
+    {
+        var columns = firstData.Values.Length;
+        var columnNames = firstData.ColumnNames;
+
+        const double plotTop = 10.0;
+        const double colNameHeight = 28.0;
+        const double axisPadLeft = 12.0;
+        const double axisPadRight = 4.0;
+        var plotBottom = Math.Max(plotTop + 4, height - colNameHeight);
+        var plotHeight = Math.Max(1, plotBottom - plotTop);
+
+        var subTextBrush = TryGetBrush("SubTextBrush") ?? new SolidColorBrush(Color.Parse("#6E7A8A"));
+        var gridBaseColor = (TryGetBrush("CardBorderBrush") as ISolidColorBrush)?.Color
+                            ?? (TryGetBrush("ChartRefLineBrush") as ISolidColorBrush)?.Color
+                            ?? Color.FromArgb(40, 128, 140, 160);
+        var mutedDotColor = (TryGetBrush("ChartRefLineBrush") as ISolidColorBrush)?.Color ?? gridBaseColor;
+        var cardBgBrush = (IBrush?)TryGetBrush("CardBgBrush") ?? Brushes.White;
+        var themeColorStr = ResolveThemeColorString();
+        var themeColor = Color.Parse(themeColorStr);
+        var primaryColor = Color.TryParse(firstData.Color ?? themeColorStr, out var parsedPrimary)
+            ? parsedPrimary
+            : themeColor;
+        var primaryTextBrush = new SolidColorBrush(primaryColor);
+
+        var avg = tempValueArr.Average();
+        var midY = plotTop + plotHeight * 0.5;
+        var avgY = maxValue > 0
+            ? plotBottom - Math.Clamp(avg / maxValue, 0, 1) * plotHeight
+            : plotBottom;
+
+        var refList = new List<(string Text, double LineY, IBrush LineBrush, IBrush TextBrush, DashStyle Dash, int Priority)>(3)
+        {
+            (_owner!.Maximum, plotTop, new SolidColorBrush(gridBaseColor, 0.85), subTextBrush, new DashStyle([2.0, 3.5], 0), 0),
+            (_owner.Median, midY, new SolidColorBrush(gridBaseColor, 0.85), subTextBrush, new DashStyle([2.0, 3.5], 0), 2)
+        };
+        if (avg > 0)
+        {
+            refList.Add((
+                _owner.CoverValue(avg),
+                avgY,
+                new SolidColorBrush(primaryColor, 0.58),
+                primaryTextBrush,
+                new DashStyle([3.0, 4.0], 0),
+                1));
+        }
+
+        var activeRefs = new List<(FormattedText Text, double LineY, IBrush LineBrush, DashStyle Dash, int Priority)>(refList.Count);
+        double maxAxisLabelWidth = 0;
+        foreach (var r in refList)
+        {
+            if (string.IsNullOrEmpty(r.Text)) continue;
+            var ft = CreateFormattedText(r.Text, 11.5, r.TextBrush);
+            if (ft.Width > maxAxisLabelWidth) maxAxisLabelWidth = ft.Width;
+            activeRefs.Add((ft, r.LineY, r.LineBrush, r.Dash, r.Priority));
+        }
+
+        _plotLeft = 2.0;
+        var rightGutter = maxAxisLabelWidth > 0 ? maxAxisLabelWidth + axisPadLeft + axisPadRight : 4.0;
+        _plotWidth = Math.Max(1, width - _plotLeft - rightGutter);
+        _columnWidth = _plotWidth / columns;
+
+        var colLabels = new string[columns];
+        var labelWidths = new double[columns];
+        double maxColLabelW = 0;
+        for (var i = 0; i < columns; i++)
+        {
+            colLabels[i] = columnNames != null && i < columnNames.Length
+                ? columnNames[i]
+                : (i + _owner.NameIndexStart).ToString();
+            var w = CreateFormattedText(colLabels[i], 11.5, subTextBrush).Width;
+            labelWidths[i] = w;
+            if (w > maxColLabelW) maxColLabelW = w;
+        }
+
+        var edgePadLeft = Math.Max(10.0, labelWidths[0] / 2 + 2);
+        var edgePadRight = Math.Max(10.0, labelWidths[columns - 1] / 2 + 2);
+        var xCoords = ComputeLinePointXPositions(columns, _plotLeft, _plotWidth, edgePadLeft, edgePadRight);
+        _pointXCoords = xCoords;
+        _lineStartX = xCoords[0];
+        _lineSpanX = columns > 1 ? xCoords[columns - 1] - xCoords[0] : 0;
+
+        var plotRight = _plotLeft + _plotWidth;
+        if (activeRefs.Count > 0)
+        {
+            var slots = activeRefs.Select(a => new ReferenceLabelSlot(a.LineY, a.Text.Height, a.Priority)).ToList();
+            var labelTops = ResolveReferenceLabelPositions(slots, 0, plotBottom + 4);
+            for (var i = 0; i < activeRefs.Count; i++)
+            {
+                var item = activeRefs[i];
+                var textX = Math.Max(plotRight + 8, width - axisPadRight - item.Text.Width);
+                context.DrawText(item.Text, new Point(textX, labelTops[i]));
+                if (plotRight > _plotLeft)
+                {
+                    var dashPen = new Pen(item.LineBrush, 1.0, item.Dash);
+                    context.DrawLine(dashPen, new Point(_plotLeft, item.LineY), new Point(plotRight, item.LineY));
+                }
+            }
+        }
+
+        // 底边基线
+        var basePen = new Pen(new SolidColorBrush(gridBaseColor, 1.0), 1.0);
+        context.DrawLine(basePen, new Point(_plotLeft, plotBottom), new Point(plotRight, plotBottom));
+
+        var hoverIndex = _hoverColumnIndex >= 0 && _hoverColumnIndex < columns ? _hoverColumnIndex : -1;
+
+        // 预先计算各序列点坐标并绘制平滑面积与折线
+        var seriesData = new List<(Point[] Points, double[] Values, Color Color, bool AllZero)>(list.Count);
+        foreach (var item in list)
+        {
+            var seriesColor = Color.TryParse(item.Color ?? themeColorStr, out var parsed) ? parsed : primaryColor;
+            var pts = new Point[columns];
+            var vals = new double[columns];
+            var allZero = true;
+
+            for (var i = 0; i < columns; i++)
+            {
+                var raw = i < item.Values.Length ? item.Values[i] : 0;
+                var v = Math.Max(0, raw);
+                vals[i] = v;
+                if (v > 0) allZero = false;
+                var ratio = maxValue > 0 ? Math.Clamp(v / maxValue, 0, 1) : 0;
+                var y = plotBottom - ratio * plotHeight;
+                pts[i] = new Point(xCoords[i], y);
+            }
+
+            seriesData.Add((pts, vals, seriesColor, allZero));
+
+            if (columns >= 2)
+            {
+                if (!allZero)
+                {
+                    var areaGeo = SparklineChart.BuildSmoothPath(pts, plotBottom);
+                    var areaBrush = new LinearGradientBrush
+                    {
+                        StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative),
+                        EndPoint = new RelativePoint(0, 1, RelativeUnit.Relative),
+                        GradientStops =
+                        {
+                            new GradientStop(Color.FromArgb(62, seriesColor.R, seriesColor.G, seriesColor.B), 0),
+                            new GradientStop(Color.FromArgb(4, seriesColor.R, seriesColor.G, seriesColor.B), 1)
+                        }
+                    };
+                    context.DrawGeometry(areaBrush, null, areaGeo);
+                }
+
+                var lineGeo = SparklineChart.BuildSmoothPath(pts, closedAreaBottom: null);
+                var linePen = allZero
+                    ? new Pen(new SolidColorBrush(gridBaseColor), 1.5, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round)
+                    : new Pen(new SolidColorBrush(seriesColor), 2.2, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round);
+                context.DrawGeometry(null, linePen, lineGeo);
+            }
+        }
+
+        // 悬停垂直参考虚线
+        if (hoverIndex >= 0)
+        {
+            var guidePen = new Pen(new SolidColorBrush(primaryColor, 0.35), 1.0, new DashStyle([2.0, 3.0], 0));
+            var hx = xCoords[hoverIndex];
+            context.DrawLine(guidePen, new Point(hx, plotTop), new Point(hx, plotBottom));
+        }
+
+        // 绘制带描边的圆点节点与悬停光晕
+        var ringPen = new Pen(cardBgBrush, 1.5);
+        var hoverRingPen = new Pen(cardBgBrush, 2.0);
+        var mutedDotBrush = new SolidColorBrush(mutedDotColor);
+        var nonZeroR = columns <= 12 ? 3.5 : 3.0;
+        var zeroR = columns <= 12 ? 2.5 : 2.1;
+
+        foreach (var series in seriesData)
+        {
+            var activeDotBrush = new SolidColorBrush(series.Color);
+            var haloBrush = new SolidColorBrush(series.Color, 0.20);
+            for (var i = 0; i < columns; i++)
+            {
+                var dotBrush = series.Values[i] > 0 ? activeDotBrush : mutedDotBrush;
+                if (i == hoverIndex)
+                {
+                    context.DrawEllipse(haloBrush, null, series.Points[i], 8.0, 8.0);
+                    context.DrawEllipse(dotBrush, hoverRingPen, series.Points[i], 4.8, 4.8);
+                }
+                else
+                {
+                    var r = series.Values[i] > 0 ? nonZeroR : zeroR;
+                    context.DrawEllipse(dotBrush, ringPen, series.Points[i], r, r);
+                }
+            }
+        }
+
+        // 填充每个桶的悬停弹窗数据（包含 0 值桶，确保移动鼠标时反馈连续）
+        _columnPopupData.Clear();
+        for (var i = 0; i < columns; i++)
+        {
+            var popupLabel = columnNames != null && i < columnNames.Length
+                ? columnNames[i]
+                : (columns == 24 && _owner.NameIndexStart == 0 ? $"{i:D2}:00" : colLabels[i]);
+
+            var popupList = new List<ChartColumnInfoModel>(list.Count);
+            if (list.Count == 1)
+            {
+                var val = i < list[0].Values.Length ? Math.Max(0, list[0].Values[i]) : 0;
+                popupList.Add(new ChartColumnInfoModel
+                {
+                    Color = list[0].Color ?? themeColorStr,
+                    Name = popupLabel,
+                    Icon = string.Empty,
+                    Text = _owner.CoverValue(val) + _owner.Unit,
+                    Value = val
+                });
+            }
+            else
+            {
+                foreach (var item in list)
+                {
+                    var val = i < item.Values.Length ? Math.Max(0, item.Values[i]) : 0;
+                    popupList.Add(new ChartColumnInfoModel
+                    {
+                        Color = item.Color,
+                        Name = item.Name,
+                        Icon = item.Icon,
+                        Text = _owner.CoverValue(val) + _owner.Unit,
+                        Value = val
+                    });
+                }
+            }
+
+            _columnPopupData[i] = popupList;
+        }
+
+        // 绘制底部横轴标签（窄窗口自动抽稀并高亮当前悬停项）
+        var step = columns > 1 ? _lineSpanX / (columns - 1) : _plotWidth;
+        var stride = step > 0 ? Math.Max(1, (int)Math.Ceiling((maxColLabelW + 6.0) / step)) : 1;
+
+        for (var i = 0; i < columns; i++)
+        {
+            var isHovered = i == hoverIndex;
+            var shouldShow = isHovered || i == 0 || i == columns - 1 || i % stride == 0;
+            if (!shouldShow) continue;
+
+            if (!isHovered && hoverIndex >= 0 && stride > 1)
+            {
+                var minGap = (labelWidths[i] + labelWidths[hoverIndex]) * 0.5 + 4.0;
+                if (Math.Abs(xCoords[i] - xCoords[hoverIndex]) < minGap)
+                    continue;
+            }
+
+            var ft = CreateFormattedText(
+                colLabels[i],
+                11.5,
+                isHovered ? primaryTextBrush : subTextBrush,
+                isHovered ? FontWeight.SemiBold : FontWeight.Normal);
+            var textX = Math.Clamp(xCoords[i] - ft.Width / 2, 0, Math.Max(0, width - ft.Width));
+            var textY = plotBottom + 6;
+            context.DrawText(ft, new Point(textX, textY));
+        }
+
+        FocusVisual.Draw(context, new Size(width, height), _owner);
+    }
+
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
         AppTypography.FontChanged += OnAppFontChanged;
+        ChartColorHelper.ThemeChanged += OnThemeChanged;
+        if (Application.Current is { } app)
+            app.ActualThemeVariantChanged += OnAppThemeVariantChanged;
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         AppTypography.FontChanged -= OnAppFontChanged;
+        ChartColorHelper.ThemeChanged -= OnThemeChanged;
+        if (Application.Current is { } app)
+            app.ActualThemeVariantChanged -= OnAppThemeVariantChanged;
         base.OnDetachedFromVisualTree(e);
     }
 
     private void OnAppFontChanged() => InvalidateVisual();
 
+    private void OnAppThemeVariantChanged(object? sender, EventArgs e) => OnThemeChanged();
+
+    private void OnThemeChanged()
+    {
+        if (Dispatcher.UIThread.CheckAccess())
+            InvalidateVisual();
+        else
+            Dispatcher.UIThread.Post(InvalidateVisual);
+    }
+
     private int GetColumnIndexAt(Point pos)
     {
+        if (_owner?.DisplayMode == ColumnChartDisplayMode.Line)
+            return ResolveLineHoverIndex(pos.X, _plotLeft, _plotWidth, _lineStartX, _lineSpanX, _columnCount);
+
         if (_columnCount <= 0 || _columnWidth <= 0) return -1;
         var relX = pos.X - _plotLeft;
         if (relX < 0 || relX >= _columnCount * _columnWidth) return -1;
@@ -834,7 +1226,11 @@ public class ColumnChartCanvas : Control
                 }
                 _owner.ColumnValuesInfoList = popupList;
 
-                var colCenterX = _plotLeft + colIndex * _columnWidth + _columnWidth / 2;
+                var colCenterX = _owner.DisplayMode == ColumnChartDisplayMode.Line
+                                 && _pointXCoords != null
+                                 && colIndex < _pointXCoords.Length
+                    ? _pointXCoords[colIndex]
+                    : _plotLeft + colIndex * _columnWidth + _columnWidth / 2;
                 var canvasCenterX = Bounds.Width / 2;
                 _owner.ValuesPopupHorizontalOffset = colCenterX - canvasCenterX;
                 _owner.ValuesPopupPlacementTarget = this;
@@ -910,7 +1306,7 @@ public class ColumnChartCanvas : Control
         _isLegendDefault = true;
     }
 
-    private void ClearHover()
+    internal void ClearHover()
     {
         if (_hoverColumnIndex >= 0)
         {

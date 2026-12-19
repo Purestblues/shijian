@@ -222,7 +222,8 @@
 
                     <Border Height="1" Background="{DynamicResource DividerSubtleBrush}" />
 
-                    <charts:ColumnChart IsShowCategory="False"
+                    <charts:ColumnChart DisplayMode="Line"
+                                        IsShowCategory="False"
                                         Height="300"
                                         NameIndexStart="{Binding NameIndexStart}"
                                         Data="{Binding ChartData}"

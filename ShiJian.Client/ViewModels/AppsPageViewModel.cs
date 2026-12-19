@@ -86,10 +86,6 @@ public class AppsPageViewModel : AppsPageModel
             .Skip(1)
             .Subscribe(_ => ApplyFilterAndSort(resetScroll: true))
             .DisposeWith(Disposables);
-        ObservablePropertyChangedExtensions.WhenPropertyChanged(this, x => x.FilterMode)
-            .Skip(1)
-            .Subscribe(_ => ApplyFilterAndSort(resetScroll: true))
-            .DisposeWith(Disposables);
         ObservablePropertyChangedExtensions.WhenPropertyChanged(this, x => x.SortMode)
             .Skip(1)
             .Subscribe(_ => ApplyFilterAndSort(resetScroll: true))
@@ -400,7 +396,7 @@ public class AppsPageViewModel : AppsPageModel
             _allItems,
             SearchInput,
             TypeMode?.Id ?? 0,
-            FilterMode?.Id ?? 0,
+            filterModeId: 0,
             SortMode?.Id ?? 0);
         FilteredItems = new ObservableCollection<AppsLibraryItem>(_filteredList);
         RebuildRows();
@@ -480,7 +476,7 @@ public class AppsPageViewModel : AppsPageModel
             item.CategoryIcon = category.IconFile;
             item.IsUncategorized = category.IsSystem;
 
-            if (FilterMode?.Id == 1 || !string.IsNullOrWhiteSpace(SearchInput))
+            if (!string.IsNullOrWhiteSpace(SearchInput))
                 ApplyFilterAndSort(resetScroll: false);
             _toastService.Success(ResourceStrings.EntityTagChanged);
         }

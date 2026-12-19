@@ -35,7 +35,6 @@ public class DetailPageViewModel : DetailPageModel
     private readonly ICategorys _categoryService;
     private readonly IClipboardService _clipboardService;
     private readonly IData _dataService;
-    private readonly IDialogService _dialogService;
     private readonly IProcessService _processService;
     private readonly IToastService _toastService;
     private readonly INavigationDataService _navigationData;
@@ -51,7 +50,6 @@ public class DetailPageViewModel : DetailPageModel
         IAppConfig appConfig,
         ICategorys categories,
         IAppData appData,
-        IDialogService dialogService,
         IClipboardService clipboardService,
         IProcessService processService,
         IToastService toastService,
@@ -65,7 +63,6 @@ public class DetailPageViewModel : DetailPageModel
         _appConfig = appConfig;
         _categoryService = categories;
         _appDataService = appData;
-        _dialogService = dialogService;
         _clipboardService = clipboardService;
         _processService = processService;
         _toastService = toastService;
@@ -75,8 +72,6 @@ public class DetailPageViewModel : DetailPageModel
         _entityColorStore = entityColorStore;
 
         BlockActionCommand = AsyncRelayCommand.CreateFromTask<object>(OnBlockActionAsync).DisposeWith(Disposables);
-        ClearSelectMonthDataCommand = AsyncRelayCommand.CreateFromTask<object>(OnClearSelectMonthDataAsync)
-            .DisposeWith(Disposables);
         RefreshCommand = AsyncRelayCommand.CreateFromTask<object>(OnRefreshAsync).DisposeWith(Disposables);
         ResetEntityColorCommand = AsyncRelayCommand.CreateFromTask<object>(_ => ResetEntityColorAsync()).DisposeWith(Disposables);
 
@@ -85,7 +80,6 @@ public class DetailPageViewModel : DetailPageModel
     }
 
     public ICommand BlockActionCommand { get; }
-    public ICommand ClearSelectMonthDataCommand { get; }
     public ICommand RefreshCommand { get; }
     public ICommand ResetEntityColorCommand { get; }
 
@@ -318,24 +312,6 @@ public class DetailPageViewModel : DetailPageModel
         await LoadChartDataAsync();
     }
 
-    private async Task OnClearSelectMonthDataAsync(object _)
-    {
-        var isConfirm = await _dialogService.ShowConfirmDialogAsync(
-            ResourceStrings.ClearConfirmation,
-            string.Format(ResourceStrings.WantClearData, Date.Year, Date.Month));
-        if (isConfirm) await ClearAsync();
-    }
-
-    private async Task ClearAsync()
-    {
-        if (App == null) return;
-        _toastService.Toast(ResourceStrings.Processing);
-        await _dataService.ClearAsync(App.ID, Date);
-        await LoadDataAsync();
-        await ExecuteAsync(LoadInfoAsync, trackLoading: false);
-        _toastService.Toast(ResourceStrings.Cleared);
-    }
-
     private async Task OnBlockActionAsync(object obj)
     {
         if (App == null) return;
@@ -383,7 +359,7 @@ public class DetailPageViewModel : DetailPageModel
                (!string.IsNullOrEmpty(file) && WildcardHelper.IsMatch(file, pattern));
     }
 
-    #region 柱状图图表数据加载
+    #region 时长统计图表数据加载
 
     private async Task LoadDayDataAsync(CancellationToken cancellationToken = default)
     {

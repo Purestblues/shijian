@@ -1073,6 +1073,215 @@ public class GuiFixRegressionTests
         public void Execute(object? parameter) => execute();
     }
 
+    [Fact]
+    public void ColumnChartCanvas_ComputeLinePointXPositions_IsMonotonicAndRespectsInsets()
+    {
+        Assert.Empty(ColumnChartCanvas.ComputeLinePointXPositions(0, 2, 400, 12, 12));
+
+        foreach (var count in new[] { 1, 7, 12, 24, 31 })
+        {
+            const double plotLeft = 2.0;
+            const double plotWidth = 500.0;
+            const double padLeft = 18.0;
+            const double padRight = 22.0;
+
+            var xs = ColumnChartCanvas.ComputeLinePointXPositions(count, plotLeft, plotWidth, padLeft, padRight);
+            Assert.Equal(count, xs.Length);
+
+            foreach (var x in xs)
+                Assert.InRange(x, plotLeft, plotLeft + plotWidth);
+
+            if (count == 1)
+            {
+                Assert.Equal(plotLeft + (padLeft + plotWidth - padRight) * 0.5, xs[0], precision: 6);
+            }
+            else
+            {
+                Assert.Equal(plotLeft + padLeft, xs[0], precision: 6);
+                Assert.Equal(plotLeft + plotWidth - padRight, xs[^1], precision: 6);
+                for (var i = 1; i < xs.Length; i++)
+                    Assert.True(xs[i] > xs[i - 1], $"Expected monotonic X positions for count={count}");
+            }
+        }
+    }
+
+    [Fact]
+    public void ColumnChartCanvas_ResolveLineHoverIndex_HandlesBoundsAndSnapping()
+    {
+        const double plotLeft = 2.0;
+        const double plotWidth = 400.0;
+        const double lineStartX = 12.0;
+        const double lineSpanX = 380.0;
+        const int count = 5;
+
+        Assert.Equal(-1, ColumnChartCanvas.ResolveLineHoverIndex(0.5, plotLeft, plotWidth, lineStartX, lineSpanX, count));
+        Assert.Equal(-1, ColumnChartCanvas.ResolveLineHoverIndex(405.0, plotLeft, plotWidth, lineStartX, lineSpanX, count));
+        Assert.Equal(-1, ColumnChartCanvas.ResolveLineHoverIndex(50.0, plotLeft, plotWidth, lineStartX, lineSpanX, 0));
+
+        Assert.Equal(0, ColumnChartCanvas.ResolveLineHoverIndex(12.0, plotLeft, plotWidth, lineStartX, lineSpanX, count));
+        Assert.Equal(0, ColumnChartCanvas.ResolveLineHoverIndex(5.0, plotLeft, plotWidth, lineStartX, lineSpanX, count));
+        Assert.Equal(2, ColumnChartCanvas.ResolveLineHoverIndex(202.0, plotLeft, plotWidth, lineStartX, lineSpanX, count));
+        Assert.Equal(4, ColumnChartCanvas.ResolveLineHoverIndex(392.0, plotLeft, plotWidth, lineStartX, lineSpanX, count));
+        Assert.Equal(4, ColumnChartCanvas.ResolveLineHoverIndex(400.0, plotLeft, plotWidth, lineStartX, lineSpanX, count));
+        Assert.Equal(0, ColumnChartCanvas.ResolveLineHoverIndex(200.0, plotLeft, plotWidth, 200.0, 0, 1));
+    }
+
+    [AvaloniaFact]
+    public void ColumnChart_LineDisplayMode_RendersAllGranularitiesAndHidesBottomBorder()
+    {
+        var chart = new ColumnChart
+        {
+            DisplayMode = ColumnChartDisplayMode.Line,
+            IsShowCategory = false,
+            DataMaximum = 3600,
+            Width = 760,
+            Height = 300,
+            Data =
+            [
+                new ChartsDataModel
+                {
+                    Name = "Antigravity",
+                    Color = "#527CE6",
+                    Values = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 480, 30, 1980, 1740, 0, 0, 1140, 2100, 0, 0, 60, 0]
+                }
+            ]
+        };
+
+        var columnChart = new ColumnChart
+        {
+            IsShowCategory = false,
+            Width = 760,
+            Height = 300,
+            Data =
+            [
+                new ChartsDataModel
+                {
+                    Name = "BarSample",
+                    Color = "#527CE6",
+                    Values = [100, 200, 300, 400]
+                }
+            ]
+        };
+
+        var window = new Window
+        {
+            Width = 820,
+            Height = 700,
+            Content = new StackPanel { Children = { chart, columnChart } }
+        };
+
+        try
+        {
+            window.Show();
+            Dispatcher.UIThread.RunJobs();
+            window.Measure(new Size(820, 700));
+            window.Arrange(new Rect(0, 0, 820, 700));
+            Dispatcher.UIThread.RunJobs();
+
+            var lineBorder = chart.GetVisualDescendants().OfType<Border>().First(b => b.Name == "ChartBorder");
+            var colBorder = columnChart.GetVisualDescendants().OfType<Border>().First(b => b.Name == "ChartBorder");
+            Assert.Equal(new Thickness(0), lineBorder.BorderThickness);
+            Assert.Equal(new Thickness(0, 0, 0, 1), colBorder.BorderThickness);
+
+            // Light 主题下 TryGetBrush 必须解析到浅色 CardBgBrush，而非 ThemeDictionaries 中排在前面的 Dark 画刷
+            var lineCanvas = chart.GetVisualDescendants().OfType<ColumnChartCanvas>().First();
+            var prevTheme = Application.Current!.RequestedThemeVariant;
+            try
+            {
+                window.RequestedThemeVariant = Avalonia.Styling.ThemeVariant.Light;
+                Application.Current.RequestedThemeVariant = Avalonia.Styling.ThemeVariant.Light;
+                Dispatcher.UIThread.RunJobs();
+
+                var lightCardBg = lineCanvas.TryGetBrush("CardBgBrush");
+                Assert.NotNull(lightCardBg);
+                var lightLum = 0.299 * lightCardBg.Color.R + 0.587 * lightCardBg.Color.G + 0.114 * lightCardBg.Color.B;
+                Assert.True(lightLum > 200, $"Expected Light CardBgBrush luminance > 200, got {lightLum:F1} ({lightCardBg.Color})");
+
+                window.RequestedThemeVariant = Avalonia.Styling.ThemeVariant.Dark;
+                Application.Current.RequestedThemeVariant = Avalonia.Styling.ThemeVariant.Dark;
+                Dispatcher.UIThread.RunJobs();
+
+                var darkCardBg = lineCanvas.TryGetBrush("CardBgBrush");
+                Assert.NotNull(darkCardBg);
+                var darkLum = 0.299 * darkCardBg.Color.R + 0.587 * darkCardBg.Color.G + 0.114 * darkCardBg.Color.B;
+                Assert.True(darkLum < 80, $"Expected Dark CardBgBrush luminance < 80, got {darkLum:F1} ({darkCardBg.Color})");
+            }
+            finally
+            {
+                Application.Current.RequestedThemeVariant = prevTheme;
+            }
+
+            // 周：7 点带自定义列名
+            chart.DataMaximum = 0;
+            chart.IsShowValuesPopup = true;
+            chart.Data =
+            [
+                new ChartsDataModel
+                {
+                    Name = "Antigravity",
+                    Color = "#527CE6",
+                    Values = [300, 1200, 0, 2400, 900, 1800, 600],
+                    ColumnNames = ["一", "二", "三", "四", "五", "六", "日"]
+                }
+            ];
+            Dispatcher.UIThread.RunJobs();
+            Assert.False(chart.IsShowValuesPopup);
+            chart.GetVisualDescendants().OfType<ColumnChartCanvas>().First().InvalidateVisual();
+            Dispatcher.UIThread.RunJobs();
+
+            // 月：31 点
+            chart.NameIndexStart = 1;
+            chart.Data =
+            [
+                new ChartsDataModel
+                {
+                    Name = "Antigravity",
+                    Color = "#527CE6",
+                    Values = Enumerable.Range(0, 31).Select(i => (double)((i % 5) * 600)).ToArray()
+                }
+            ];
+            Dispatcher.UIThread.RunJobs();
+
+            // 全零与单点边界
+            chart.Data =
+            [
+                new ChartsDataModel
+                {
+                    Name = "Empty",
+                    Color = "#527CE6",
+                    Values = [0, 0, 0, 0, 0, 0, 0]
+                }
+            ];
+            Dispatcher.UIThread.RunJobs();
+
+            chart.Data =
+            [
+                new ChartsDataModel
+                {
+                    Name = "Single",
+                    Color = "#527CE6",
+                    Values = [120]
+                }
+            ];
+            Dispatcher.UIThread.RunJobs();
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [Fact]
+    public void RemovedUiControls_CorrespondingModelAndViewModelMembersAreRemoved()
+    {
+        var appsModel = typeof(AppsPageModel);
+        Assert.Null(appsModel.GetProperty("FilterMode"));
+        Assert.Null(appsModel.GetProperty("FilterOptions"));
+
+        var detailVm = typeof(DetailPageViewModel);
+        Assert.Null(detailVm.GetProperty("ClearSelectMonthDataCommand"));
+    }
+
     private class StubProxy<T> : DispatchProxy where T : class
     {
         private Dictionary<string, Func<object?[], object?>> _handlers = [];

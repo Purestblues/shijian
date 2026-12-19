@@ -19,6 +19,9 @@
             <Style Selector="controls|ColumnChart[IsShowTotal=False] /template/ StackPanel#ColumnTitle">
                 <Setter Property="IsVisible" Value="False" />
             </Style>
+            <Style Selector="controls|ColumnChart[DisplayMode=Line] /template/ Border#ChartBorder">
+                <Setter Property="BorderThickness" Value="0" />
+            </Style>
         </Styles>
         <Setter Property="Template">
             <ControlTemplate>

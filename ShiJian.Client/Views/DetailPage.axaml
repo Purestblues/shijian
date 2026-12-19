@@ -272,7 +272,8 @@
 
                     <Border Height="1" Background="{DynamicResource DividerSubtleBrush}" />
 
-                    <Charts:ColumnChart IsShowCategory="False"
+                    <Charts:ColumnChart DisplayMode="Line"
+                                        IsShowCategory="False"
                                         DataMaximum="{Binding DataMaximum}"
                                         Height="300"
                                         NameIndexStart="{Binding NameIndexStart}"
@@ -287,19 +288,11 @@
                     BorderThickness="1"
                     CornerRadius="{StaticResource RadiusMedium}">
                 <StackPanel>
-                    <Grid Margin="20,16,20,12" ColumnDefinitions="*,Auto">
+                    <Grid Margin="20,16,20,12" ColumnDefinitions="*">
                         <TextBlock Grid.Column="0"
                                    Text="{DynamicResource MonthlyOverview}"
                                    FontSize="14" FontWeight="SemiBold"
                                    VerticalAlignment="Center" />
-                        <btn:Button Grid.Column="1"
-                                    ToolTip.Tip="{DynamicResource ClearAppTheMonthData}"
-                                    Background="{DynamicResource DangerBrush}"
-                                    Foreground="{DynamicResource OnBrandBrush}"
-                                    Width="120" Margin="0"
-                                    Icon="Delete"
-                                    Command="{Binding ClearSelectMonthDataCommand}"
-                                    Content="{DynamicResource ClearTheMonth}" />
                     </Grid>
 
                     <Border Height="1" Background="{DynamicResource DividerSubtleBrush}" />
