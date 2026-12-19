@@ -48,6 +48,7 @@ enum TimerState {
 pub struct AppTimer {
     state: TimerState,
     pending: Option<AppDurationEvent>,
+    checkpoint_may_exist: bool,
 }
 
 impl AppTimer {
@@ -55,6 +56,7 @@ impl AppTimer {
         Self {
             state: TimerState::Idle,
             pending: None,
+            checkpoint_may_exist: true,
         }
     }
 
@@ -270,7 +272,7 @@ impl AppTimer {
         }
     }
 
-    pub fn checkpoint_now(&self, data_dir: &Option<std::path::PathBuf>) {
+    pub fn checkpoint_now(&mut self, data_dir: &Option<std::path::PathBuf>) {
         let Some(dir) = data_dir else {
             return;
         };
@@ -299,9 +301,14 @@ impl AppTimer {
                     session_id: session_id.clone(),
                     last_seen,
                 };
+                self.checkpoint_may_exist = true;
                 write_checkpoint(dir, &cp);
             }
-            TimerState::Idle | TimerState::Suspended { .. } => clear_checkpoint(data_dir),
+            TimerState::Idle | TimerState::Suspended { .. } => {
+                if self.checkpoint_may_exist {
+                    self.checkpoint_may_exist = !clear_checkpoint(dir);
+                }
+            }
         }
     }
 
@@ -322,8 +329,7 @@ impl AppTimer {
                 }
             }
             TimerState::Idle | TimerState::Suspended { .. } => {
-                // 不活跃/睡眠时不能留下可恢复的进行中会话
-                clear_checkpoint(data_dir);
+                checkpoint_due = self.checkpoint_may_exist;
             }
         }
 
@@ -432,13 +438,14 @@ fn write_checkpoint(dir: &Path, cp: &SessionCheckpoint) {
     }
 }
 
-fn clear_checkpoint(data_dir: &Option<std::path::PathBuf>) {
-    if let Some(dir) = data_dir {
-        let path = dir.join("active_session.json");
-        let _ = std::fs::remove_file(&path);
-        let tmp = dir.join("active_session.json.tmp");
-        let _ = std::fs::remove_file(&tmp);
+fn clear_checkpoint(dir: &Path) -> bool {
+    let mut cleared = true;
+    for name in ["active_session.json", "active_session.json.tmp"] {
+        if let Err(error) = std::fs::remove_file(dir.join(name)) {
+            cleared &= error.kind() == std::io::ErrorKind::NotFound;
+        }
     }
+    cleared
 }
 
 #[cfg(test)]
@@ -463,6 +470,24 @@ mod tests {
             window: WindowInfo::new("class".to_string(), "title".to_string(), 1),
             session_id: session_id.to_string(),
         }
+    }
+
+    #[test]
+    fn idle_cleanup_stops_after_success_and_rearms_on_write() {
+        let path = std::env::temp_dir().join(format!("shijian-cp-{}", std::process::id()));
+        std::fs::create_dir(&path).unwrap();
+        let dir = Some(path.clone());
+        let mut timer = AppTimer::new();
+        timer.checkpoint_now(&dir);
+        assert!(!timer.checkpoint_may_exist);
+        timer.on_app_switch(event("code.exe", "s1"));
+        timer.checkpoint_now(&dir);
+        assert!(timer.checkpoint_may_exist);
+        assert!(path.join("active_session.json").exists());
+        timer.on_sleep_status_changed(SleepStatus::Sleep, String::new());
+        timer.checkpoint_now(&dir);
+        assert!(!timer.checkpoint_may_exist);
+        std::fs::remove_dir(path).unwrap();
     }
 
     #[test]

@@ -8,7 +8,7 @@ use sqlx::SqlitePool;
 use std::collections::HashMap;
 use tracing::{info, warn};
 
-pub(crate) const MIGRATION_STEPS: [&str; 27] = [
+pub(crate) const MIGRATION_STEPS: [&str; 28] = [
     "baseline",
     "add_columns",
     "rename_columns",
@@ -36,6 +36,7 @@ pub(crate) const MIGRATION_STEPS: [&str; 27] = [
     "svg_category_icons",
     "preset_categories",
     "builtin_auto_category",
+    "activity_query_indexes",
 ];
 
 const BASELINE_SQL: &str = r#"
@@ -470,6 +471,16 @@ pub(crate) async fn run(pool: &SqlitePool, tz_id: &str) -> anyhow::Result<()> {
             .context("执行内置自动归类回填")?;
         info!(updated = updated, "已为未分类应用与网站套用内置自动归类规则");
         mark_done(&mut tx, "builtin_auto_category").await?;
+    }
+
+    if !is_done(&mut tx, "activity_query_indexes").await? {
+        execute_batch(&mut tx, r#"
+            CREATE INDEX IF NOT EXISTS idx_appsessions_cross_day ON AppSessions(EndTime, StartTime)
+                WHERE substr(StartTime, 1, 10) < substr(EndTime, 1, 10);
+            CREATE INDEX IF NOT EXISTS idx_webbrowselog_browser ON WebBrowseLogModels(BrowserRef)
+                WHERE BrowserRef IS NOT NULL AND BrowserRef <> '';
+        "#).await?;
+        mark_done(&mut tx, "activity_query_indexes").await?;
     }
 
     tx.commit().await.context("提交迁移事务失败")?;
@@ -1418,7 +1429,7 @@ mod tests {
         let s4 = sqlx::query("INSERT INTO WebSiteModels (Title, Domain, CategoryID, Duration) VALUES ('Orphan', 'orphan.test', 9999, 5)")
             .execute(&mut *tx).await.unwrap().last_insert_rowid();
 
-        for step in &MIGRATION_STEPS[..MIGRATION_STEPS.len() - 4] {
+        for step in MIGRATION_STEPS.iter().take_while(|&&step| step != "unified_categories") {
             mark_done(&mut tx, step).await.unwrap();
         }
         tx.commit().await.unwrap();

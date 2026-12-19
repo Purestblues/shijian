@@ -1,6 +1,7 @@
 #[derive(Debug)]
 pub enum TrayCmd {
     LaunchClient,
+    Shutdown,
 }
 
 #[cfg(target_os = "windows")]

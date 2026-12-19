@@ -130,11 +130,10 @@ public partial class ChartPageViewModel : ChartPageModel
         WhenPropertyChanged(this, x => x.WeekDate, _ => OnWeekDateChangedAsync());
         WhenPropertyChanged(this, x => x.MonthDate, _ => OnMonthDateChangedAsync());
         WhenPropertyChanged(this, x => x.YearDate, _ => OnYearDateChangedAsync());
-        WhenPropertyChanged(this, x => x.SelectedRankingFilter, _ =>
-        {
-            RebuildRankingFromCache();
-            return Task.CompletedTask;
-        });
+        ObservablePropertyChangedExtensions.WhenPropertyChanged(this, x => x.SelectedRankingFilter)
+            .Skip(1).Where(_ => !IsRestoringState)
+            .Subscribe(_ => RebuildRankingFromCache())
+            .DisposeWith(Disposables);
         ObservablePropertyChangedExtensions.WhenPropertyChanged(this, x => x.ColumnSelectedIndex)
             .ObserveOn(AvaloniaContextScheduler.Instance)
             .Select(_ => RxObservable.FromAsync(async ct => await LoadSelectedColDataAsync(ct)))
@@ -401,7 +400,6 @@ public partial class ChartPageViewModel : ChartPageModel
         var listTask = _entityData.GetEntityListAsync(start, end, false, cancellationToken);
         var prevListTask = _entityData.GetEntityListAsync(prevStart, prevEnd, false, cancellationToken);
         var summaryTask = _entityData.GetEntitySummaryAsync(start, end, false, cancellationToken);
-        var prevSummaryTask = _entityData.GetEntitySummaryAsync(prevStart, prevEnd, false, cancellationToken);
         var categoriesTask = _categoryService.GetCategoriesAsync(cancellationToken);
         var sessionStart = start.Date;
         var sessionEnd = end.Date.AddDays(1).AddSeconds(-1);
@@ -414,18 +412,16 @@ public partial class ChartPageViewModel : ChartPageModel
         EntityListModel? entityList;
         EntityListModel? prevEntityList;
         EntitySummaryModel? summary;
-        EntitySummaryModel? prevSummary;
         IReadOnlyList<CategoryModel> categories;
         List<AppSessionModel> sessions;
         try
         {
-            await Task.WhenAll(hoursTask, prevHoursTask, listTask, prevListTask, summaryTask, prevSummaryTask, categoriesTask);
+            await Task.WhenAll(hoursTask, prevHoursTask, listTask, prevListTask, summaryTask, categoriesTask, sessionsTask ?? Task.CompletedTask);
             entityHours = await hoursTask;
             prevEntityHours = await prevHoursTask;
             entityList = await listTask;
             prevEntityList = await prevListTask;
             summary = await summaryTask;
-            prevSummary = await prevSummaryTask;
             categories = await categoriesTask;
             sessions = sessionsTask != null ? (await sessionsTask).ToList() : [];
         }
@@ -545,7 +541,7 @@ public partial class ChartPageViewModel : ChartPageModel
 
         PopulateFocusCard(summary, topEntity);
         PopulateActiveSpanAndHeatmap(summary, sessions, bucketTotals, sessionStart, sessionEnd);
-        ApplyDiffData(prevSummary, prevEntityList, compareLabel);
+        ApplyDiffData(prevEntityList, compareLabel);
 
         CategoryBreakdown = BuildCategoryBreakdown(
             entityHours,
@@ -705,14 +701,10 @@ public partial class ChartPageViewModel : ChartPageModel
             DayHoursData = SliceBucketEntities(_cachedEntityHours, ColumnSelectedIndex, EntityColorResolver.IsDarkTheme());
     }
 
-    private void ApplyDiffData(EntitySummaryModel? prevSummary, EntityListModel? prevEntityList, string compareLabel)
+    private void ApplyDiffData(EntityListModel? prevEntityList, string compareLabel)
     {
-        var lastAppCount = (prevEntityList?.Rows.Count > 0)
-            ? prevEntityList.Rows.Count
-            : (prevSummary?.AppCount ?? 0) + (prevSummary?.SiteCount ?? 0);
-        double lastTotalTime = (prevEntityList?.TotalSeconds ?? 0) > 0
-            ? prevEntityList!.TotalSeconds
-            : prevSummary?.TotalSeconds ?? 0;
+        var lastAppCount = prevEntityList?.Rows.Count ?? 0;
+        double lastTotalTime = prevEntityList?.TotalSeconds ?? 0;
 
         var diffTotalTime = lastTotalTime == 0
             ? (_totalTime > 0 ? 100 : 0)

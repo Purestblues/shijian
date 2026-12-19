@@ -37,6 +37,50 @@ namespace ShiJian.Tests;
 
 public class GuiFixRegressionTests
 {
+    [AvaloniaFact]
+    public async Task DataPage_LoadsDayInputsOnceAndRefetchesOnRefresh()
+    {
+        int sessions = 0, categories = 0, hours = 0, lists = 0;
+        var entityData = StubProxy<IEntityData>.Create(new()
+        {
+            [nameof(IEntityData.GetEntityListAsync)] = _ =>
+            {
+                lists++;
+                return Task.FromResult(new EntityListModel { Rows = [] });
+            },
+            [nameof(IEntityData.GetEntityHoursAsync)] = _ =>
+            {
+                hours++;
+                return Task.FromResult(new EntityHoursModel { Rows = [] });
+            },
+            [nameof(IEntityData.GetEntitySummaryAsync)] = _ => Task.FromResult(new EntitySummaryModel())
+        });
+        var data = StubProxy<IData>.Create(new()
+        {
+            [nameof(IData.GetAppSessionsAsync)] = _ =>
+            {
+                sessions++;
+                return Task.FromResult<IEnumerable<AppSessionModel>>([]);
+            }
+        });
+        var categoryService = StubProxy<ICategorys>.Create(new()
+        {
+            [nameof(ICategorys.GetCategoriesAsync)] = _ =>
+            {
+                categories++;
+                return Task.FromResult(new List<CategoryModel>());
+            }
+        });
+        using var vm = new DataPageViewModel(entityData, StubProxy<IAppData>.Create([]), data,
+            StubProxy<IWebData>.Create([]), categoryService, StubProxy<INavigationService>.Create([]),
+            new StateService(), new AppEventService());
+        await vm.OnNavigatedToAsync();
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal((1, 1, 1, 2), (lists, sessions, categories, hours));
+        await vm.RefreshAsync();
+        Assert.Equal((2, 2, 2, 4), (lists, sessions, categories, hours));
+    }
+
     [Fact]
     public void IndexPageViewModel_BuildOverviewRankings_HandlesEmptyAndShortListsWithoutThrow()
     {

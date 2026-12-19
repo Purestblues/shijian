@@ -161,22 +161,24 @@ public partial class IndexPageViewModel : IndexPageModel
         WhenPropertyChanged(this, x => x.CustomEnd, _ => OnCustomRangeChangedAsync());
         SelectedTreemapColorMode = TreemapColorModeOptions[0];
         SelectedClockColorMode = ClockColorModeOptions[0];
-        WhenPropertyChanged(this, x => x.SelectedClockColorMode, _ =>
-        {
-            DayClock = DataPageViewModel.RebuildLegend(DayClock, UseCategoryClockColor);
-            return Task.CompletedTask;
-        });
-        WhenPropertyChanged(this, x => x.SelectedTreemapColorMode, _ =>
-        {
-            ClearTreemapSelection();
-            RebuildTreemap();
-            return Task.CompletedTask;
-        });
-        WhenPropertyChanged(this, x => x.EntitySearchText, _ =>
-        {
-            ApplyUnifiedEntityFilter();
-            return Task.CompletedTask;
-        });
+        ObservablePropertyChangedExtensions.WhenPropertyChanged(this, x => x.SelectedClockColorMode)
+            .Skip(1).Where(_ => !IsRestoringState)
+            .Subscribe(_ => DayClock = DataPageViewModel.RebuildLegend(DayClock, UseCategoryClockColor))
+            .DisposeWith(Disposables);
+        ObservablePropertyChangedExtensions.WhenPropertyChanged(this, x => x.SelectedTreemapColorMode)
+            .Skip(1).Where(_ => !IsRestoringState)
+            .Subscribe(_ =>
+            {
+                ClearTreemapSelection();
+                RebuildTreemap();
+            })
+            .DisposeWith(Disposables);
+        ObservablePropertyChangedExtensions.WhenPropertyChanged(this, x => x.EntitySearchText)
+            .Skip(1).Where(_ => !IsRestoringState)
+            .Throttle(TimeSpan.FromMilliseconds(150))
+            .ObserveOn(AvaloniaContextScheduler.Instance)
+            .Subscribe(_ => ApplyUnifiedEntityFilter())
+            .DisposeWith(Disposables);
         PeriodLabel = ResourceStrings.Today;
         CanPageForward = false;
     }
@@ -488,7 +490,8 @@ public partial class IndexPageViewModel : IndexPageModel
         EntityHoursModel? prevHours;
         try
         {
-            await Task.WhenAll(pageCountTask, prevPageCountTask, categoriesTask);
+            await Task.WhenAll(entityTask, prevEntityTask, hoursTask, prevHoursTask, pageCountTask,
+                prevPageCountTask, categoriesTask, sessionsTask ?? Task.CompletedTask);
             cancellationToken.ThrowIfCancellationRequested();
 
             entity = await entityTask;
@@ -507,44 +510,27 @@ public partial class IndexPageViewModel : IndexPageModel
         }
 
         var rows = entity?.Rows ?? [];
-        var appRows = rows.Where(row => row.Kind != "site").ToList();
-        var siteRows = rows.Where(row => row.Kind == "site").ToList();
-
-        // 榜单
         CompareCaption = compareCaption;
         HourLabels = labels;
-
-        var appChartData = appRows.Select(ToChartRow).ToList();
-        WeekData = appChartData;
-
-        var webChartData = siteRows.Select(ToChartRow).ToList();
-
-        var (appFrequent, webFrequent, moreData) = BuildOverviewRankings(
-            appChartData, webChartData, FrequentUseNum, MoreNum);
-        AppFrequentUseData = appFrequent;
-        WebFrequentUseData = webFrequent;
-        MoreData = moreData;
 
         // 概览卡片：总额取实体表的总额
         TotalTime = entity?.TotalSeconds ?? 0;
         LastTotalTime = prevEntity?.TotalSeconds ?? 0;
         TotalTimeText = Time.ToString((int)TotalTime);
 
-        AppCount = appRows.Count;
-        LastAppCount = prevEntity?.Rows.Count(row => row.Kind != "site") ?? 0;
-
-        var webTime = siteRows.Sum(row => (double)row.Seconds);
-        WebTime = webTime;
-        LastWebTime = (prevEntity?.Rows ?? []).Where(row => row.Kind == "site").Sum(row => (double)row.Seconds);
-        WebTimeText = Time.ToString((int)webTime);
-
-        WebSiteCount = siteRows.Count;
-        LastWebSiteCount = (prevEntity?.Rows ?? []).Count(row => row.Kind == "site");
+        var previousRows = prevEntity?.Rows ?? [];
+        WebSiteCount = rows.Count(row => row.Kind == "site");
+        LastWebSiteCount = previousRows.Count(row => row.Kind == "site");
+        AppCount = rows.Count - WebSiteCount;
+        LastAppCount = previousRows.Count - LastWebSiteCount;
+        WebTime = rows.Sum(row => row.Kind == "site" ? (double)row.Seconds : 0);
+        LastWebTime = previousRows.Sum(row => row.Kind == "site" ? (double)row.Seconds : 0);
+        WebTimeText = Time.ToString((int)WebTime);
         WebPageCount = await pageCountTask;
         LastWebPageCount = await prevPageCountTask;
 
         // 缓存原始矩阵，换主题时本地重建即可
-        _entityRows = rows.OrderByDescending(r => r.Seconds).ToList();
+        _entityRows = rows;
         _entityHours = hours;
         _prevEntityHours = prevHours;
         _columnCategories = await categoriesTask;
@@ -562,14 +548,16 @@ public partial class IndexPageViewModel : IndexPageModel
         cancellationToken.ThrowIfCancellationRequested();
 
         RebuildUnifiedOverview();
+        var apps = new List<ChartsDataModel>();
+        var sites = new List<ChartsDataModel>();
+        foreach (var item in UnifiedEntities)
+            (item.Data is EntityModel { Kind: "site" } ? sites : apps).Add(item);
+        WeekData = apps;
+        (AppFrequentUseData, WebFrequentUseData, MoreData) = BuildOverviewRankings(apps, sites, FrequentUseNum, MoreNum);
         ApplyChartSeries();
         RebuildHeroSummaries();
         RebuildDayClock();
     }
-
-    /// <summary>实体行 → 榜单/卡片模型；分类徽章与合并成员说明都挂在这里</summary>
-    private static ChartsDataModel ToChartRow(EntityModel entity) =>
-        ChartDataMapper.MapFromEntity(entity, includeBadges: true);
 
     internal static List<ChartsDataModel> BuildCategoryShareSeries(
         IReadOnlyList<ChartsDataModel> currentSeries,

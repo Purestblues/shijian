@@ -135,40 +135,39 @@ impl DataService {
         let (day_start_utc, _) = tz_date_to_utc_range(today, &tz);
         let day_start = day_start_utc.timestamp();
 
-        // 与今日的重叠时长：overlap = max(0, start + Duration - max(start, 今日 0 点))
-        const CLIP: &str = "MAX(0, (CAST(strftime('%s', adr.StartDateTime) AS INTEGER) + adr.Duration) \
-             - MAX(CAST(strftime('%s', adr.StartDateTime) AS INTEGER), ?1))";
-        // 只扫「结束时间在今天之后」的行；表按天清理，全表扫可接受
-        const ONSET: &str = "CAST(strftime('%s', adr.StartDateTime) AS INTEGER) + adr.Duration > ?1";
-
-        let mut apps: Vec<(String, i64)> = sqlx::query_as(&format!(
-            "SELECT adr.ProcessName, SUM({CLIP}) FROM AppDurationRequests adr \
-             WHERE {ONSET} GROUP BY adr.ProcessName ORDER BY 2 DESC LIMIT 200",
-        ))
+        // 单次上报最多 24 小时；多取前一天，按实际结束时间裁剪跨午夜会话。
+        let rows: Vec<(i64, String, i64)> = sqlx::query_as(
+            r#"
+            WITH sessions AS (
+                SELECT ProcessName, CAST(strftime('%s', StartDateTime) AS INTEGER) AS start, Duration
+                FROM AppDurationRequests WHERE StartDateTime >= ?2
+            ), totals AS MATERIALIZED (
+                SELECT ProcessName, SUM(MAX(0, start + Duration - MAX(start, ?1))) AS seconds
+                FROM sessions WHERE start + Duration > ?1 GROUP BY ProcessName
+            )
+            SELECT 0, ProcessName, seconds FROM totals
+            UNION ALL
+            SELECT 1, COALESCE(c.Name, '未分类'), SUM(t.seconds)
+            FROM totals t JOIN AppModels a ON a.Name = t.ProcessName
+            JOIN CategoryModels c ON c.ID = a.CategoryID GROUP BY 2
+            ORDER BY 1, 3 DESC
+            "#,
+        )
         .bind(day_start)
+        .bind((day_start_utc - chrono::Duration::days(1)).format("%Y-%m-%d").to_string())
         .fetch_all(pool)
         .await?;
-
-        // 分类按进程名联 AppModels 近似归属
-        let mut categories: Vec<(String, i64)> = sqlx::query_as(&format!(
-            "SELECT COALESCE(c.Name, '未分类') AS CName, SUM({CLIP}) \
-             FROM AppDurationRequests adr \
-             JOIN AppModels a ON a.Name = adr.ProcessName \
-             JOIN CategoryModels c ON c.ID = a.CategoryID \
-             WHERE {ONSET} \
-             GROUP BY CName ORDER BY 2 DESC",
-        ))
-        .bind(day_start)
-        .fetch_all(pool)
-        .await?;
-
-        // apps 有 LIMIT 200，总量单独求和
-        let mut total_seconds: i64 = sqlx::query_scalar(&format!(
-            "SELECT COALESCE(SUM({CLIP}), 0) FROM AppDurationRequests adr WHERE {ONSET}",
-        ))
-        .bind(day_start)
-        .fetch_one(pool)
-        .await?;
+        let mut apps = Vec::new();
+        let mut categories = Vec::new();
+        let mut total_seconds = 0;
+        for (kind, name, seconds) in rows {
+            if kind == 0 {
+                total_seconds += seconds;
+                apps.push((name, seconds));
+            } else {
+                categories.push((name, seconds));
+            }
+        }
 
         if let Some(ongoing) = ongoing {
             let now = Utc::now().timestamp();
@@ -180,7 +179,6 @@ impl DataService {
                     None => apps.push((ongoing.process.clone(), seconds)),
                 }
                 apps.sort_by(|a, b| b.1.cmp(&a.1));
-                apps.truncate(200);
 
                 let category = sqlx::query_scalar::<_, String>(
                     "SELECT COALESCE(c.Name, '未分类') FROM AppModels a \
@@ -199,6 +197,7 @@ impl DataService {
             }
         }
 
+        apps.truncate(200);
         Ok(TodaySummary {
             date: today.format("%Y-%m-%d").to_string(),
             total_seconds,
@@ -1354,6 +1353,28 @@ fn merge_and_filter_sessions(sessions: Vec<AppSessionModel>) -> Vec<AppSessionMo
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn today_summary_counts_all_processes_before_limiting_display() {
+        let pool = SqlitePool::connect("sqlite::memory:").await.unwrap();
+        crate::migrations::run(&pool, "UTC").await.unwrap();
+        sqlx::query(
+            r#"
+            WITH RECURSIVE ids(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM ids WHERE n < 201)
+            INSERT INTO AppDurationRequests (SessionId, ProcessName, StartDateTime, Duration)
+            SELECT n, 'app' || n, strftime('%Y-%m-%dT%H:%M:%SZ','now'), n FROM ids
+            "#,
+        ).execute(&pool).await.unwrap();
+        sqlx::query(
+            "INSERT INTO AppModels (Name, CategoryID) SELECT ProcessName, (SELECT MIN(ID) FROM CategoryModels) FROM AppDurationRequests",
+        ).execute(&pool).await.unwrap();
+        let summary = DataService::today_summary(&pool, "UTC", None).await.unwrap();
+        assert_eq!(summary.apps.len(), 200);
+        assert_eq!(summary.apps[0].seconds, 201);
+        assert_eq!(summary.apps[199].seconds, 2);
+        assert_eq!(summary.total_seconds, 20301);
+        assert_eq!(summary.categories[0].seconds, summary.total_seconds);
+    }
 
     #[tokio::test]
     async fn today_summary_clips_sessions_crossing_midnight() {

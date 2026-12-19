@@ -1,18 +1,14 @@
 use super::pipe::NamedPipeTransport;
 use std::collections::VecDeque;
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Condvar, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
 use tracing::{debug, warn};
 
 const MAX_QUEUED: usize = 2048;
-const CONSUMER_INTERVAL: Duration = Duration::from_millis(100);
 const MAX_SEND_ATTEMPTS: u32 = 10;
-/// pending 中的消息超过此时间则丢弃，防止 daemon 长期不可用时积压
 const PENDING_TTL: Duration = Duration::from_secs(300);
 
-#[derive(Clone)]
 struct TimedMessage {
     data: Vec<u8>,
     enqueued_at: Instant,
@@ -20,94 +16,58 @@ struct TimedMessage {
 
 pub struct MessageQueue {
     inner: Arc<Inner>,
-    _consumer: Option<thread::JoinHandle<()>>,
 }
 
+#[derive(Default)]
 struct Inner {
-    buf: Mutex<VecDeque<TimedMessage>>,
-    running: AtomicBool,
-    pipe_name: String,
+    state: Mutex<QueueState>,
+    ready: Condvar,
+}
+
+#[derive(Default)]
+struct QueueState {
+    buf: VecDeque<TimedMessage>,
+    closed: bool,
+}
+
+impl Inner {
+    fn receive(&self, pending: &mut VecDeque<TimedMessage>) -> bool {
+        let state = self.state.lock().unwrap_or_else(|e| e.into_inner());
+        let mut state = self
+            .ready
+            .wait_while(state, |s| {
+                !s.closed && s.buf.is_empty() && pending.is_empty()
+            })
+            .unwrap_or_else(|e| e.into_inner());
+        pending.append(&mut state.buf);
+        !state.closed
+    }
 }
 
 impl MessageQueue {
     pub fn new(pipe_name: &str) -> Self {
-        let inner = Arc::new(Inner {
-            buf: Mutex::new(VecDeque::with_capacity(256)),
-            running: AtomicBool::new(true),
-            pipe_name: pipe_name.to_owned(),
-        });
-
-        // 消费者线程：后台 flush 到命名管道
-        let inner_clone = Arc::clone(&inner);
-        let _consumer = thread::spawn(move || {
-            let mut transport = NamedPipeTransport::new(&inner_clone.pipe_name);
-            let mut pending: Vec<TimedMessage> = Vec::new();
-
-            while inner_clone.running.load(Ordering::Relaxed) {
-                // 1. 从共享缓冲取消息
-                let batch = {
-                    let mut buf = inner_clone.buf.lock().unwrap_or_else(|e| e.into_inner());
-                    if buf.is_empty() && pending.is_empty() {
-                        drop(buf);
-                        thread::sleep(CONSUMER_INTERVAL);
-                        continue;
-                    }
-                    // 只丢过期的 current；app 结算和 sleep/wake 状态转换要保留
-                    let now = Instant::now();
-                    pending.retain(|m| {
-                        !is_current_message(&m.data)
-                            || now.duration_since(m.enqueued_at) < PENDING_TTL
-                    });
-                    if pending.len() > MAX_QUEUED {
-                        let overflow = pending.len() - MAX_QUEUED;
-                        pending.drain(0..overflow);
-                        warn!(
-                            target: "message_queue",
-                            "Pending messages overflow, dropped {} oldest", overflow
-                        );
-                    }
-                    // 把 pending 中没发成功的放回队列头部
-                    let mut all: VecDeque<TimedMessage> = pending.drain(..).collect();
-                    all.append(&mut *buf);
-                    all.into_iter().collect::<Vec<_>>()
-                };
-
-                // 2. 尝试发送所有消息
-                match send_batch(&mut transport, &batch) {
-                    Ok(()) => {
-                        pending.clear();
-                    }
-                    Err(unsent) => {
-                        pending = unsent;
-                        // 连接失败，等一会再试
-                        thread::sleep(Duration::from_millis(500));
-                    }
+        let inner = Arc::new(Inner::default());
+        let consumer = Arc::clone(&inner);
+        let pipe_name = pipe_name.to_owned();
+        thread::spawn(move || {
+            let mut transport = NamedPipeTransport::new(&pipe_name);
+            let mut pending = VecDeque::new();
+            while consumer.receive(&mut pending) {
+                send_batch(&mut transport, &mut pending);
+                if !pending.is_empty() {
+                    thread::sleep(Duration::from_millis(500));
+                    trim_pending(&mut pending);
                 }
             }
-
-            // 退出前最后一次尝试
-            if !pending.is_empty() {
-                let batch: Vec<TimedMessage> = {
-                    let mut buf = inner_clone.buf.lock().unwrap_or_else(|e| e.into_inner());
-                    let mut all: VecDeque<TimedMessage> = pending.drain(..).collect();
-                    all.append(&mut *buf);
-                    all.into_iter().collect()
-                };
-                let _ = send_batch(&mut transport, &batch);
-            }
+            send_batch(&mut transport, &mut pending);
         });
-
-        Self {
-            inner,
-            _consumer: Some(_consumer),
-        }
+        Self { inner }
     }
 
-    /// 主线程调用：将消息加入缓冲
     pub fn enqueue(&self, data: Vec<u8>) {
-        let mut buf = self.inner.buf.lock().unwrap_or_else(|e| e.into_inner());
+        let mut state = self.inner.state.lock().unwrap_or_else(|e| e.into_inner());
+        let buf = &mut state.buf;
         if buf.len() >= MAX_QUEUED {
-            // 优先丢一条 current；结算和 sleep/wake 尽量保留
             if let Some(pos) = buf.iter().position(|m| is_current_message(&m.data)) {
                 buf.remove(pos);
                 warn!(target: "message_queue", "Queue full, dropped one current message");
@@ -120,6 +80,31 @@ impl MessageQueue {
             data,
             enqueued_at: Instant::now(),
         });
+        drop(state);
+        self.inner.ready.notify_one();
+    }
+}
+
+impl Drop for MessageQueue {
+    fn drop(&mut self) {
+        self.inner
+            .state
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .closed = true;
+        self.inner.ready.notify_one();
+    }
+}
+
+fn trim_pending(pending: &mut VecDeque<TimedMessage>) {
+    let now = Instant::now();
+    pending.retain(|m| {
+        !is_current_message(&m.data) || now.duration_since(m.enqueued_at) < PENDING_TTL
+    });
+    if pending.len() > MAX_QUEUED {
+        let overflow = pending.len() - MAX_QUEUED;
+        pending.drain(..overflow);
+        warn!(target: "message_queue", "Pending messages overflow, dropped {} oldest", overflow);
     }
 }
 
@@ -127,9 +112,43 @@ fn is_current_message(data: &[u8]) -> bool {
     data.starts_with(br#"{"t":"current""#)
 }
 
+fn send_batch(transport: &mut NamedPipeTransport, pending: &mut VecDeque<TimedMessage>) {
+    if pending.is_empty() {
+        return;
+    }
+    if !transport.is_connected() {
+        if let Err(e) = transport.connect() {
+            debug!(target: "message_queue", "Pipe connect failed: {}", e);
+            return;
+        }
+        debug!(target: "message_queue", "Pipe connected");
+    }
+
+    // 只在成功后出队，失败时保留原始缓冲及后续消息的顺序。
+    while let Some(msg) = pending.front() {
+        for attempt in 1..=MAX_SEND_ATTEMPTS {
+            match transport.send(&msg.data) {
+                Ok(()) => break,
+                Err(e) => {
+                    warn!(target: "message_queue", "Pipe send failed (attempt {}): {}", attempt, e);
+                    transport.disconnect();
+                    if attempt == MAX_SEND_ATTEMPTS {
+                        return;
+                    }
+                    thread::sleep(Duration::from_millis(500 * attempt as u64));
+                    if let Err(e) = transport.connect() {
+                        warn!(target: "message_queue", "Reconnect failed: {}", e);
+                    }
+                }
+            }
+        }
+        pending.pop_front();
+    }
+}
+
 #[cfg(test)]
 mod tests {
-    use super::is_current_message;
+    use super::*;
 
     #[test]
     fn distinguishes_current_from_state_changes() {
@@ -138,62 +157,27 @@ mod tests {
         assert!(!is_current_message(br#"{"t":"sleep"}"#));
         assert!(!is_current_message(br#"{"t":"wake"}"#));
     }
-}
 
-/// 尝试发送一批消息。成功返回 Ok(())，失败返回 Err(未发送的消息)。
-fn send_batch(
-    transport: &mut NamedPipeTransport,
-    batch: &[TimedMessage],
-) -> Result<(), Vec<TimedMessage>> {
-    if batch.is_empty() {
-        return Ok(());
-    }
-
-    // 如果没有连接，先连接
-    if !transport.is_connected() {
-        if let Err(e) = transport.connect() {
-            debug!(target: "message_queue", "Pipe connect failed: {}", e);
-            return Err(batch.to_vec());
+    #[test]
+    fn retry_preserves_order_and_only_expires_current() {
+        let inner = Arc::new(Inner::default());
+        let queue = MessageQueue {
+            inner: inner.clone(),
+        };
+        queue.enqueue(br#"{"t":"app"}"#.to_vec());
+        queue.enqueue(br#"{"t":"current"}"#.to_vec());
+        let mut pending = VecDeque::new();
+        assert!(inner.receive(&mut pending));
+        for msg in &mut pending {
+            msg.enqueued_at -= PENDING_TTL;
         }
-        debug!(target: "message_queue", "Pipe connected");
-    }
-
-    // 逐条发送，每条失败时重试 MAX_SEND_ATTEMPTS 次
-    let mut unsent: Vec<TimedMessage> = Vec::new();
-    for (idx, msg) in batch.iter().enumerate() {
-        let mut ok = false;
-        for attempt in 1..=MAX_SEND_ATTEMPTS {
-            match transport.send(&msg.data) {
-                Ok(()) => {
-                    ok = true;
-                    break;
-                }
-                Err(e) => {
-                    warn!(
-                        target: "message_queue",
-                        "Pipe send failed (attempt {}): {}", attempt, e
-                    );
-                    transport.disconnect();
-                    if attempt < MAX_SEND_ATTEMPTS {
-                        thread::sleep(Duration::from_millis(500 * attempt as u64));
-                        // 尝试重新连接
-                        if let Err(e) = transport.connect() {
-                            warn!(target: "message_queue", "Reconnect failed: {}", e);
-                        }
-                    }
-                }
-            }
-        }
-        if !ok {
-            // 当前消息失败后，后续所有消息也都发不出去了，全部保留
-            unsent.extend(batch[idx..].iter().cloned());
-            break;
-        }
-    }
-
-    if unsent.is_empty() {
-        Ok(())
-    } else {
-        Err(unsent)
+        trim_pending(&mut pending);
+        queue.enqueue(br#"{"t":"sleep"}"#.to_vec());
+        assert!(inner.receive(&mut pending));
+        assert_eq!(pending.len(), 2);
+        assert_eq!(pending[0].data, br#"{"t":"app"}"#);
+        assert_eq!(pending[1].data, br#"{"t":"sleep"}"#);
+        drop(queue);
+        assert!(!inner.receive(&mut VecDeque::new()));
     }
 }

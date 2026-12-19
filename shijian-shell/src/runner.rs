@@ -1,7 +1,7 @@
 use std::path::PathBuf;
-use std::sync::mpsc::{self, RecvTimeoutError};
+use std::sync::mpsc;
 use std::thread;
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use crate::constants::{default_data_dir, SHELL_MUTEX_NAME};
 use crate::platform::{run_tray, try_acquire_single_instance, TrayCmd};
@@ -73,7 +73,7 @@ pub fn run(data_dir: Option<PathBuf>) -> anyhow::Result<()> {
     // 阻塞到托盘事件循环结束
     tracing::info!(target: "shijian_shell::lifecycle", "entering tray event loop (main thread)");
     let tray_started = Instant::now();
-    let result = run_tray(cmd_tx, tray_config, shutdown.clone());
+    let result = run_tray(cmd_tx.clone(), tray_config, shutdown.clone());
     let tray_elapsed = tray_started.elapsed();
 
     match &result {
@@ -92,6 +92,8 @@ pub fn run(data_dir: Option<PathBuf>) -> anyhow::Result<()> {
 
     tracing::info!(target: "shijian_shell::lifecycle", "requesting shutdown and joining worker threads");
     shutdown.request();
+    // 队列满时接收方已能唤醒，下一轮会检查 shutdown。
+    let _ = cmd_tx.try_send(TrayCmd::Shutdown);
 
     let action_started = Instant::now();
     let _ = action_handle.join();
@@ -126,7 +128,7 @@ pub fn run(data_dir: Option<PathBuf>) -> anyhow::Result<()> {
 fn run_action_loop(rx: mpsc::Receiver<TrayCmd>, shutdown: Shutdown) {
     tracing::debug!(target: "shijian_shell::runner", "tray action loop started");
     while !shutdown.is_requested() {
-        match rx.recv_timeout(Duration::from_millis(100)) {
+        match rx.recv() {
             Ok(TrayCmd::LaunchClient) => {
                 tracing::info!(target: "shijian_shell::runner", "tray action received: LaunchClient");
                 let started = Instant::now();
@@ -144,8 +146,8 @@ fn run_action_loop(rx: mpsc::Receiver<TrayCmd>, shutdown: Shutdown) {
                     ),
                 }
             }
-            Err(RecvTimeoutError::Timeout) => continue,
-            Err(RecvTimeoutError::Disconnected) => {
+            Ok(TrayCmd::Shutdown) => break,
+            Err(_) => {
                 tracing::info!(
                     target: "shijian_shell::runner",
                     "tray command channel disconnected; action loop exiting"

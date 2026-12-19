@@ -61,11 +61,12 @@ pub(crate) struct SiteHourAttribution {
 }
 
 pub(crate) struct WindowAttribution {
+    all_apps: Vec<AppAgg>,
     pub(crate) app_seconds: i64,
     pub(crate) apps: Vec<AppAgg>,
     pub(crate) app_hours: HashMap<i64, Vec<(i64, i64)>>,
     pub(crate) browser_apps: HashMap<String, i64>,
-    pub(crate) default_browser: String,
+    default_browser: Option<String>,
     pub(crate) site_hours: HashMap<(i64, i64), SiteHourAttribution>,
     pub(crate) browser_hour_credits: HashMap<i64, HashMap<i64, i64>>,
     pub(crate) overflow_seconds: i64,
@@ -120,10 +121,9 @@ pub(crate) async fn compute_window_attribution(
 
     let hour_rows: Vec<WindowHourRow> = sqlx::query_as(
         r#"
-        SELECT AppModelID, DataTime AS Hour, SUM(Time) AS total
+        SELECT AppModelID, DataTime AS Hour, Time AS total
         FROM HoursLogModels
         WHERE DataTime >= ? AND DataTime < ?
-        GROUP BY AppModelID, DataTime
         "#,
     )
     .bind(utc_start)
@@ -134,18 +134,15 @@ pub(crate) async fn compute_window_attribution(
     let mut app_seconds: i64 = 0;
     let mut app_totals: HashMap<i64, i64> = HashMap::new();
     let mut app_hours: HashMap<i64, Vec<(i64, i64)>> = HashMap::new();
-    let mut app_hour_budgets: HashMap<(i64, i64), i64> = HashMap::new();
 
     for row in hour_rows {
         if excluded.contains(&row.app_id) || !app_meta.contains_key(&row.app_id) {
             continue;
         }
         let ts = row.hour.timestamp();
-        let hour_ts = ts.div_euclid(3600) * 3600;
         app_seconds += row.total;
         *app_totals.entry(row.app_id).or_insert(0) += row.total;
         app_hours.entry(row.app_id).or_default().push((ts, row.total));
-        *app_hour_budgets.entry((row.app_id, hour_ts)).or_insert(0) += row.total;
     }
 
     let apps: Vec<AppAgg> = app_totals
@@ -159,14 +156,21 @@ pub(crate) async fn compute_window_attribution(
         .collect();
 
     let browser_apps = resolve_browser_apps(&apps, &excluded);
-    let default_browser = if configured_browser.is_empty() {
-        recommend_default_browser(pool, &browser_apps).await?
-    } else {
-        configured_browser
-    };
-
-    let sessions = load_session_intervals(pool, utc_start, utc_end).await?;
     let logs = load_browse_logs(pool, utc_start, utc_end).await?;
+    // 只有缺少浏览器标识的日志和列表响应需要全库推荐结果。
+    let default_browser = if !configured_browser.is_empty() {
+        Some(configured_browser)
+    } else if logs.iter().any(|log| log.browser.trim().is_empty()) {
+        Some(recommend_default_browser(pool, &browser_apps).await?)
+    } else {
+        None
+    };
+    let browser_ids: HashSet<i64> = browser_apps.values().copied().collect();
+    let sessions = if logs.is_empty() || browser_ids.is_empty() {
+        HashMap::new()
+    } else {
+        load_session_intervals(pool, utc_start, utc_end, &browser_ids).await?
+    };
 
     let mut site_hours: HashMap<(i64, i64), SiteHourAttribution> = HashMap::new();
     let mut matched_raw: HashMap<(i64, i64), HashMap<i64, i64>> = HashMap::new();
@@ -207,13 +211,13 @@ pub(crate) async fn compute_window_attribution(
             continue;
         }
 
-        let reference = if log.browser.trim().is_empty() {
-            default_browser.as_str()
-        } else {
-            log.browser.trim()
+        let reference = match log.browser.trim() {
+            "" => default_browser.as_deref().unwrap_or_default(),
+            reference => reference,
         };
-        let reference_lower = reference.to_lowercase();
-        let browser_app = browser_apps.get(&reference_lower).copied();
+        let browser_app = browser_apps.iter().find_map(|(name, &id)| {
+            name.eq_ignore_ascii_case(reference).then_some(id)
+        });
 
         let mut cursor = clip_start;
         while cursor < clip_end {
@@ -255,6 +259,16 @@ pub(crate) async fn compute_window_attribution(
         }
     }
 
+    let mut app_hour_budgets: HashMap<(i64, i64), i64> = HashMap::new();
+    for app_id in browser_ids {
+        if let Some(hours) = app_hours.get(&app_id) {
+            for &(ts, total) in hours {
+                let hour = ts.div_euclid(3600) * 3600;
+                *app_hour_budgets.entry((app_id, hour)).or_default() += total;
+            }
+        }
+    }
+
     // 同一小时内同一浏览器的所有站点共享该浏览器在本小时的 HoursLogModels 预算，超出部分等比缩限并记入 overflow
     for ((app_id, hour_ts), site_raw_map) in matched_raw {
         let budget = app_hour_budgets
@@ -292,6 +306,7 @@ pub(crate) async fn compute_window_attribution(
     }
 
     Ok(WindowAttribution {
+        all_apps,
         app_seconds,
         apps,
         app_hours,
@@ -359,14 +374,15 @@ impl EntityService {
         let tz = parse_timezone(tz_id);
         let utc_start = tz_date_to_utc_range(start, &tz).0;
         let utc_end = tz_date_to_utc_range(end, &tz).1;
-        let excluded = config_service.get_excluded_app_id_set(pool).await;
-
         let attrib = compute_window_attribution(pool, config_service, utc_start, utc_end, &tz).await?;
         let app_seconds = attrib.app_seconds;
-        let apps = attrib.apps;
+        let visible_apps = attrib.apps;
         let browser_apps = attrib.browser_apps;
         let browser_app_ids: HashSet<i64> = browser_apps.values().copied().collect();
-        let default_browser = attrib.default_browser;
+        let default_browser = match attrib.default_browser {
+            Some(browser) => browser,
+            None => recommend_default_browser(pool, &browser_apps).await?,
+        };
         let overflow_seconds = attrib.overflow_seconds;
         let unmatched_seconds = attrib.unmatched_seconds;
 
@@ -389,13 +405,8 @@ impl EntityService {
         fill_site_details(pool, &mut sites).await?;
 
         // 4. 合并组：先把自动组落库，再统一按持久化的组（含 app / site / mixed）折叠应用与站点
-        sync_auto_groups(pool).await?;
+        sync_auto_groups(pool, attrib.all_apps).await?;
         let groups = load_groups(pool).await?;
-
-        let visible_apps: Vec<&AppAgg> = apps
-            .iter()
-            .filter(|agg| !excluded.contains(&agg.app.app_id.unwrap_or(0)))
-            .collect();
 
         let mut app_to_group: HashMap<String, usize> = HashMap::new();
         let mut site_to_group: HashMap<String, usize> = HashMap::new();
@@ -449,7 +460,6 @@ impl EntityService {
         for (g_idx, group) in groups.iter().enumerate() {
             let group_apps: Vec<&AppAgg> = visible_apps
                 .iter()
-                .copied()
                 .filter(|a| {
                     a.app
                         .app_name
@@ -776,7 +786,7 @@ impl EntityService {
 
     pub async fn merge_groups(pool: &SqlitePool) -> Result<MergeGroupListModel, AppError> {
         // 设置页可能先于概览页被打开：这里也跑一次自动判定，组才不会等到进概览页才出现
-        sync_auto_groups(pool).await?;
+        sync_auto_groups(pool, load_app_aggregates_all(pool).await?).await?;
         let groups = load_groups(pool).await?;
         let suppressed = load_suppressions(pool).await?;
         Ok(MergeGroupListModel {
@@ -1058,6 +1068,7 @@ impl EntityService {
         let tz = parse_timezone(tz_id);
         let windows = bucket_windows(start, end, &tz, buckets);
         let bucket_count = windows.len();
+        let bucket_index = bucket_lookup(&windows);
         if bucket_count == 0 {
             return Ok(EntityHoursModel {
                 labels: Vec::new(),
@@ -1079,7 +1090,7 @@ impl EntityService {
         let mut app_matrix: HashMap<i64, Vec<i64>> = HashMap::new();
         for (app_id, entries) in &attrib.app_hours {
             for &(hour_ts, total) in entries {
-                if let Some(index) = bucket_index(&windows, hour_ts) {
+                if let Some(index) = bucket_index(hour_ts) {
                     let entry = app_matrix
                         .entry(*app_id)
                         .or_insert_with(|| vec![0_i64; bucket_count]);
@@ -1100,7 +1111,7 @@ impl EntityService {
                 continue;
             }
             let effective_ts = hour_ts.max(windows[0].0);
-            let Some(index) = bucket_index(&windows, effective_ts) else {
+            let Some(index) = bucket_index(effective_ts) else {
                 continue;
             };
 
@@ -1109,7 +1120,7 @@ impl EntityService {
                 .or_insert_with(|| vec![0_i64; bucket_count]);
             site[index] += item.credited;
 
-            if item.unmatched > 0 {
+            if browser_merged && item.unmatched > 0 {
                 let unmatched_entry = site_unmatched_matrix
                     .entry(site_id)
                     .or_insert_with(|| vec![0_i64; bucket_count]);
@@ -1145,7 +1156,7 @@ impl EntityService {
         fill_site_details(pool, &mut site_aggs).await?;
 
         let window_apps: Vec<AppAgg> = attrib.apps;
-        sync_auto_groups(pool).await?;
+        sync_auto_groups(pool, attrib.all_apps).await?;
         let groups = load_groups(pool).await?;
 
         let mut app_to_group: HashMap<String, usize> = HashMap::new();
@@ -1503,29 +1514,20 @@ impl EntityService {
         }
 
         // 未入组的站点行：关闭合并时全部出现；打开合并时只留「未归属到活跃浏览器」的剩余秒数
-        for (site_id, values) in &site_matrix {
-            if values.iter().all(|value| *value <= 0) || grouped_site_ids.contains(site_id) {
+        for (site_id, values) in site_matrix {
+            if values.iter().all(|value| *value <= 0) || grouped_site_ids.contains(&site_id) {
                 continue;
             }
             let emitted_values = if browser_merged {
-                match site_unmatched_matrix.get(site_id) {
-                    Some(unmatched_vals) => {
-                        if unmatched_vals.iter().all(|v| *v <= 0) {
-                            continue;
-                        }
-                        unmatched_vals.clone()
-                    }
-                    None => {
-                        if attributed_sites.contains(site_id) {
-                            continue;
-                        }
-                        values.clone()
-                    }
+                match site_unmatched_matrix.remove(&site_id) {
+                    Some(unmatched_vals) => unmatched_vals,
+                    None if attributed_sites.contains(&site_id) => continue,
+                    None => values,
                 }
             } else {
-                values.clone()
+                values
             };
-            let agg = site_aggs.get(site_id);
+            let agg = site_aggs.get(&site_id);
             rows.push(EntityHoursRow {
                 key: format!("site:{}", site_id),
                 kind: "site".to_string(),
@@ -1541,12 +1543,8 @@ impl EntityService {
             });
         }
 
-        rows.sort_by(|a, b| {
-            let sum_a: i64 = a.values.iter().sum();
-            let sum_b: i64 = b.values.iter().sum();
-            sum_b
-                .cmp(&sum_a)
-                .then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase()))
+        rows.sort_by_cached_key(|row| {
+            (std::cmp::Reverse(row.values.iter().sum::<i64>()), row.name.to_lowercase())
         });
 
         let labels = windows
@@ -1698,10 +1696,16 @@ fn bucket_windows(
     result
 }
 
-fn bucket_index(windows: &[(i64, i64)], timestamp: i64) -> Option<usize> {
-    windows
-        .iter()
-        .position(|(from, to)| timestamp >= *from && timestamp < *to)
+fn bucket_lookup(windows: &[(i64, i64)]) -> impl Fn(i64) -> Option<usize> + '_ {
+    // 夏令时缺失的本地小时可能使 UTC 边界倒退，保留原来的首次匹配语义。
+    let ordered = windows.is_sorted_by_key(|&(_, end)| end);
+    move |timestamp| {
+        if !ordered {
+            return windows.iter().position(|&(from, to)| from <= timestamp && timestamp < to);
+        }
+        let index = windows.partition_point(|&(_, end)| end <= timestamp);
+        windows.get(index).filter(|&&(from, _)| from <= timestamp).map(|_| index)
+    }
 }
 
 // ---------------------------------------------------------------- 数据装载
@@ -1756,19 +1760,33 @@ struct SessionRow {
     end_time: DateTime<Utc>,
 }
 
-/// 每个应用的会话区间，已按窗口裁剪并按开始时间排序、合并重叠
+// 通过跨日索引确定最早可能相交的开始时间，不假设备份导入的会话有时长上限。
+const SESSION_WINDOW_SQL: &str = r#"
+    SELECT AppModelID, StartTime, EndTime FROM AppSessions
+    WHERE EndTime > ?1 AND StartTime < ?2 AND StartTime >= COALESCE((
+        SELECT MIN(StartTime) FROM AppSessions INDEXED BY idx_appsessions_cross_day
+        WHERE substr(StartTime, 1, 10) < substr(EndTime, 1, 10)
+          AND EndTime > ?1 AND StartTime < substr(?1, 1, 10)
+    ), substr(?1, 1, 10))
+"#;
+
 async fn load_session_intervals(
     pool: &SqlitePool,
     utc_start: DateTime<Utc>,
     utc_end: DateTime<Utc>,
+    browser_ids: &HashSet<i64>,
 ) -> Result<HashMap<i64, Vec<(i64, i64)>>, AppError> {
-    let rows: Vec<SessionRow> = sqlx::query_as(
-        "SELECT AppModelID, StartTime, EndTime FROM AppSessions WHERE EndTime > ? AND StartTime < ?",
-    )
-    .bind(utc_start)
-    .bind(utc_end)
-    .fetch_all(pool)
-    .await?;
+    // SQLx 的匿名参数独立计数，不能与窗口的 ?1、?2 混用。
+    let placeholders = (3..3 + browser_ids.len())
+        .map(|n| format!("?{n}"))
+        .collect::<Vec<_>>()
+        .join(", ");
+    let sql = format!("{SESSION_WINDOW_SQL} AND AppModelID IN ({placeholders})");
+    let mut query = sqlx::query_as(&sql).bind(utc_start).bind(utc_end);
+    for &id in browser_ids {
+        query = query.bind(id);
+    }
+    let rows: Vec<SessionRow> = query.fetch_all(pool).await?;
 
     let mut by_app: HashMap<i64, Vec<(i64, i64)>> = HashMap::new();
     for row in rows {
@@ -1868,13 +1886,12 @@ async fn summarize_app_sessions(
     const SAME_ENTITY_MERGE_GAP_SECS: i64 = 60;
     const MIN_DURATION_SECS: i64 = 3;
 
-    let rows: Vec<SessionRow> = sqlx::query_as(
-        "SELECT AppModelID, StartTime, EndTime FROM AppSessions WHERE EndTime > ? AND StartTime < ? ORDER BY StartTime ASC",
-    )
-    .bind(utc_start)
-    .bind(utc_end)
-    .fetch_all(pool)
-    .await?;
+    let sql = format!("{SESSION_WINDOW_SQL} ORDER BY StartTime ASC, ID ASC");
+    let rows: Vec<SessionRow> = sqlx::query_as(&sql)
+        .bind(utc_start)
+        .bind(utc_end)
+        .fetch_all(pool)
+        .await?;
 
     // 合并组成员的连续会话视作同一个实体
     let groups = load_groups(pool).await?;
@@ -2097,13 +2114,13 @@ async fn fill_site_details(
         let Some(agg) = sites.get_mut(&site_id) else {
             continue;
         };
-        agg.domain = row.site_domain.clone().unwrap_or_default();
-        agg.title = row.site_title.clone();
-        agg.alias = row.site_alias.clone();
-        agg.icon_file = row.site_icon_file.clone();
+        agg.domain = row.site_domain.unwrap_or_default();
+        agg.title = row.site_title;
+        agg.alias = row.site_alias;
+        agg.icon_file = row.site_icon_file;
         agg.category_id = row.site_category_id.unwrap_or(0);
-        agg.category_name = row.cat_name.clone();
-        agg.category_color = row.cat_color.clone();
+        agg.category_name = row.cat_name;
+        agg.category_color = row.cat_color;
     }
     Ok(())
 }
@@ -2163,10 +2180,9 @@ async fn load_suppressions(pool: &SqlitePool) -> Result<HashSet<String>, AppErro
 }
 
 /// 自动组落库（幂等、并发安全）。判定用全量应用表：只看本窗口会让「今天没跑的成员」整组消失。
-async fn sync_auto_groups(pool: &SqlitePool) -> Result<(), AppError> {
+async fn sync_auto_groups(pool: &SqlitePool, all: Vec<AppAgg>) -> Result<(), AppError> {
     let _guard = AUTO_GROUP_SYNC_LOCK.lock().await;
 
-    let all = load_app_aggregates_all(pool).await?;
     let no_excluded: HashSet<i64> = HashSet::new();
     let browser_ids: HashSet<i64> = resolve_browser_apps(&all, &no_excluded)
         .values()
@@ -2192,7 +2208,7 @@ async fn sync_auto_groups(pool: &SqlitePool) -> Result<(), AppError> {
         .collect();
 
     let candidates: Vec<MergeCandidate> = all
-        .iter()
+        .into_iter()
         .filter(|agg| !browser_ids.contains(&agg.app.app_id.unwrap_or(0)))
         .filter(|agg| {
             agg.app
@@ -2201,9 +2217,9 @@ async fn sync_auto_groups(pool: &SqlitePool) -> Result<(), AppError> {
                 .is_none_or(|name| !manual_app_names.contains(name))
         })
         .map(|agg| MergeCandidate {
-            name: agg.app.app_name.clone().unwrap_or_default(),
-            file: agg.app.app_file.clone(),
-            publisher: agg.app.app_publisher.clone(),
+            name: agg.app.app_name.unwrap_or_default(),
+            file: agg.app.app_file,
+            publisher: agg.app.app_publisher,
             seconds: agg.seconds,
         })
         .collect();
@@ -2437,7 +2453,7 @@ async fn recommend_default_browser(
         SELECT BrowserRef FROM WebBrowseLogModels
         WHERE BrowserRef IS NOT NULL AND BrowserRef <> ''
         GROUP BY BrowserRef
-        ORDER BY COUNT(*) DESC
+        ORDER BY COUNT(*) DESC, BrowserRef DESC
         LIMIT 1
         "#,
     )
@@ -2459,13 +2475,11 @@ async fn recommend_default_browser(
 
 // ---------------------------------------------------------------- 纯函数
 
-/// 一个区间与一串（已排序、可重叠的）会话区间的交集长度
 fn overlap_seconds(intervals: &[(i64, i64)], start: i64, end: i64) -> i64 {
+    // 会话已按开始时间排序并合并重叠，结束时间也单调递增。
+    let first = intervals.partition_point(|&(_, e)| e <= start);
     let mut total = 0;
-    for &(s, e) in intervals {
-        if e <= start {
-            continue;
-        }
+    for &(s, e) in &intervals[first..] {
         if s >= end {
             break;
         }
@@ -2512,19 +2526,14 @@ fn resolve_browser_apps(
     excluded: &HashSet<i64>,
 ) -> HashMap<String, i64> {
     let mut resolved: HashMap<String, (i64, i64)> = HashMap::new();
-    for (reference, family) in BROWSER_FAMILIES {
-        for agg in apps {
-            let app_id = match agg.app.app_id {
-                Some(id) => id,
-                None => continue,
-            };
-            if excluded.contains(&app_id) {
-                continue;
-            }
-            let name = agg.app.app_name.clone().unwrap_or_default().to_lowercase();
-            if name.is_empty() {
-                continue;
-            }
+    for agg in apps {
+        let Some(app_id) = agg.app.app_id else { continue };
+        if excluded.contains(&app_id) {
+            continue;
+        }
+        let Some(name) = agg.app.app_name.as_deref() else { continue };
+        let name = name.to_lowercase();
+        for (reference, family) in BROWSER_FAMILIES {
             if !family.iter().any(|stem| name.contains(stem)) {
                 continue;
             }
@@ -2566,6 +2575,20 @@ mod tests {
         assert_eq!(clip_interval(ts(10), ts(20), 15, 100), 5);
         assert_eq!(clip_interval(ts(10), ts(20), 0, 15), 5);
         assert_eq!(clip_interval(ts(30), ts(20), 0, 100), 0);
+    }
+
+    #[test]
+    fn bucket_lookup_matches_first_half_open_interval_across_dst() {
+        for day in [(2026, 3, 8), (2026, 11, 1), (2026, 12, 1)] {
+            let date = NaiveDate::from_ymd_opt(day.0, day.1, day.2).unwrap();
+            let windows = bucket_windows(date, date, &parse_timezone("America/New_York"), "hour");
+            let lookup = bucket_lookup(&windows);
+            for &(from, to) in &windows {
+                for ts in [from - 1, from, to - 1, to] {
+                    assert_eq!(lookup(ts), windows.iter().position(|&(s, e)| s <= ts && ts < e));
+                }
+            }
+        }
     }
 
     #[test]
@@ -2677,6 +2700,39 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn browser_recommendation_breaks_frequency_ties_consistently() {
+        let pool = test_pool().await;
+        seed(&pool).await;
+        sqlx::query("INSERT INTO WebBrowseLogModels (UrlId, LogTime, Duration, SiteId, BrowserRef) SELECT UrlId, '2026-11-12T05:00:00+00:00', Duration, SiteId, 'firefox' FROM WebBrowseLogModels")
+            .execute(&pool).await.unwrap();
+        let browser = recommend_default_browser(&pool, &HashMap::new()).await.unwrap();
+        assert_eq!(browser, "firefox");
+    }
+
+    #[tokio::test]
+    async fn session_window_keeps_cross_day_rows_once_and_filters_browsers() {
+        let pool = test_pool().await;
+        let start = Utc.with_ymd_and_hms(2026, 11, 12, 1, 0, 0).unwrap();
+        let end = start + Duration::hours(1);
+        for (app, from, to) in [(1, -48, 1), (1, -2, 0), (2, -1, 2), (3, 0, 1), (1, 1, 2)] {
+            sqlx::query("INSERT INTO AppSessions (AppModelID, StartTime, EndTime) VALUES (?, ?, ?)")
+                .bind(app)
+                .bind(start + Duration::hours(from))
+                .bind(start + Duration::hours(to))
+                .execute(&pool).await.unwrap();
+        }
+        let sql = format!("{SESSION_WINDOW_SQL} ORDER BY StartTime ASC, ID ASC");
+        let rows: Vec<SessionRow> = sqlx::query_as(&sql).bind(start).bind(end)
+            .fetch_all(&pool).await.unwrap();
+        assert_eq!(rows.iter().map(|row| row.app_model_id).collect::<Vec<_>>(), [1, 2, 3]);
+        let sessions = load_session_intervals(&pool, start, end, &HashSet::from([1, 2])).await.unwrap();
+        assert_eq!(sessions.len(), 2);
+        for app in [1, 2] {
+            assert_eq!(sessions[&app], [(start.timestamp(), end.timestamp())]);
+        }
+    }
+
+    #[tokio::test]
     async fn list_splits_browser_into_balance_and_sites() {
         let pool = test_pool().await;
         let (_app_id, _site_id) = seed(&pool).await;
@@ -2699,6 +2755,7 @@ mod tests {
         assert_eq!(list.balance_seconds, 1800);
         assert_eq!(list.total_seconds, 3600);
         assert_eq!(list.overflow_seconds, 0);
+        assert_eq!(list.default_browser, "chrome");
 
         let other = list.rows.iter().find(|row| row.kind == "other").expect("balance row");
         assert_eq!(other.seconds, 1800);
@@ -2707,6 +2764,25 @@ mod tests {
         // 关闭合并时浏览器本身不占行，它的时间全在站点行与差额行里
         assert!(!list.rows.iter().any(|row| row.kind == "app"));
         assert_eq!(list.rows.iter().map(|row| row.seconds).sum::<i64>(), 3600);
+    }
+
+    #[tokio::test]
+    async fn missing_browser_ref_uses_the_only_active_browser() {
+        let pool = test_pool().await;
+        seed(&pool).await;
+        sqlx::query("UPDATE WebBrowseLogModels SET BrowserRef = NULL")
+            .execute(&pool)
+            .await
+            .unwrap();
+        let config = ConfigService::new(&test_config_dir("missing-browser"));
+        let day = NaiveDate::from_ymd_opt(2026, 11, 12).unwrap();
+        let list = EntityService::list(&pool, &config, day, day, "Asia/Shanghai", false, None)
+            .await
+            .unwrap();
+        assert_eq!(list.default_browser, "chrome");
+        assert_eq!(list.unmatched_seconds, 0);
+        assert_eq!(list.balance_seconds, 1800);
+        assert_eq!(list.total_seconds, 3600);
     }
 
     #[tokio::test]

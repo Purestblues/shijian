@@ -26,7 +26,6 @@ public class ModelBase : UINotifyPropertyChanged, IDisposable
     private bool _isRestoringState;
     protected readonly CompositeDisposable Disposables = new();
     private readonly object _loadCtsGate = new();
-    private readonly List<CancellationTokenSource> _retiredLoadCts = [];
     private CancellationTokenSource _loadCts = new();
     private bool _disposed;
 
@@ -100,9 +99,8 @@ public class ModelBase : UINotifyPropertyChanged, IDisposable
             if (_disposed) return;
             previous = _loadCts;
             _loadCts = new CancellationTokenSource();
-            _retiredLoadCts.Add(previous);
         }
-        previous.Cancel();
+        using (previous) previous.Cancel();
     }
 
     protected async Task ExecuteAsync(Func<CancellationToken, Task> action, bool trackLoading = true)
@@ -245,16 +243,15 @@ public class ModelBase : UINotifyPropertyChanged, IDisposable
 
     public virtual void Dispose()
     {
-        List<CancellationTokenSource> sources;
         lock (_loadCtsGate)
         {
             if (_disposed) return;
             _disposed = true;
-            sources = [.. _retiredLoadCts, _loadCts];
-            _retiredLoadCts.Clear();
         }
-        foreach (var source in sources) source.Cancel();
-        Disposables.Dispose();
-        foreach (var source in sources) source.Dispose();
+        using (_loadCts)
+        {
+            _loadCts.Cancel();
+            Disposables.Dispose();
+        }
     }
 }

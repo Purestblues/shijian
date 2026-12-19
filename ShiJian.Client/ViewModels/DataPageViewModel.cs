@@ -41,15 +41,6 @@ public partial class DataPageViewModel : DataPageModel
     private readonly IStateService _stateService;
     private readonly IAppEventService _appEventService;
 
-    // 会话 / 浏览记录只缓存最近一次请求：一次加载里环形时钟和看板用的是同一段区间，
-    // 命中缓存就不会把几 MB 的会话数据拉两遍
-    private DateTime _sessionCacheStart;
-    private DateTime _sessionCacheEnd;
-    private List<AppSessionModel>? _sessionCache;
-    private DateTime _browseCacheStart;
-    private DateTime _browseCacheEnd;
-    private List<WebBrowseLogModel>? _browseCache;
-
     public DataPageViewModel(
         IEntityData entityData,
         IAppData appData,
@@ -121,6 +112,12 @@ public partial class DataPageViewModel : DataPageModel
         MonthDate = new DateTime(DateTime.Now.Year, DateTime.Now.Month, 1);
         YearDate = new DateTime(DateTime.Now.Year, 1, 1);
 
+        SelectedPeriod = PeriodOptions[0];
+        SelectedColorMode = ColorModeOptions[0];
+        SelectedMultiDayFilter = MultiDayFilterOptions[0];
+        SelectedMultiDayLayout = MultiDayLayoutOptions[0];
+        TabbarSelectedIndex = 0;
+
         WhenPropertyChanged(this, x => x.DayDate, date => OnDateChangedAsync(date, 0));
         WhenPropertyChanged(this, x => x.WeekDate, date => OnDateChangedAsync(date, 1));
         WhenPropertyChanged(this, x => x.MonthDate, date => OnDateChangedAsync(date, 2));
@@ -167,30 +164,23 @@ public partial class DataPageViewModel : DataPageModel
                 : DataPageInsight.Empty;
             RebuildMultiDayList();
             await LoadDataAsync(date, dataType);
-        }, skipInitial: false);
-
-        // 配色模式只影响扇区取色与图例口径，数据不用重拉：扇区里两种颜色都已备好
-        WhenPropertyChanged(this, x => x.UseCategoryColor, _ =>
-        {
-            DayClock = RebuildLegend(DayClock);
-            return Task.CompletedTask;
         });
 
-        SelectedPeriod = PeriodOptions[0];
-        SelectedColorMode = ColorModeOptions[0];
-        SelectedMultiDayFilter = MultiDayFilterOptions[0];
-        SelectedMultiDayLayout = MultiDayLayoutOptions[0];
-        WhenPropertyChanged(this, x => x.SelectedMultiDayFilter, _ =>
-        {
-            RebuildMultiDayList();
-            return Task.CompletedTask;
-        });
-        WhenPropertyChanged(this, x => x.MultiDaySearchText, _ =>
-        {
-            RebuildMultiDayList();
-            return Task.CompletedTask;
-        });
-        TabbarSelectedIndex = 0;
+        // 本地筛选和配色不应取消尚在进行的周期加载。
+        ObservablePropertyChangedExtensions.WhenPropertyChanged(this, x => x.UseCategoryColor)
+            .Skip(1).Where(_ => !IsRestoringState)
+            .Subscribe(_ => DayClock = RebuildLegend(DayClock))
+            .DisposeWith(Disposables);
+        ObservablePropertyChangedExtensions.WhenPropertyChanged(this, x => x.SelectedMultiDayFilter)
+            .Skip(1).Where(_ => !IsRestoringState)
+            .Subscribe(_ => RebuildMultiDayList())
+            .DisposeWith(Disposables);
+        ObservablePropertyChangedExtensions.WhenPropertyChanged(this, x => x.MultiDaySearchText)
+            .Skip(1).Where(_ => !IsRestoringState)
+            .Throttle(TimeSpan.FromMilliseconds(150))
+            .ObserveOn(AvaloniaContextScheduler.Instance)
+            .Subscribe(_ => RebuildMultiDayList())
+            .DisposeWith(Disposables);
     }
 
 
@@ -204,7 +194,7 @@ public partial class DataPageViewModel : DataPageModel
             restored,
             _stateService,
             _appEventService,
-            () => LoadDataAsync(DayDate, 0));
+            RefreshAsync);
     }
 
     public override void OnNavigatedFrom()
@@ -411,7 +401,6 @@ public partial class DataPageViewModel : DataPageModel
             {
                 case 0:
                     Data = chartData;
-                    DayClock = await BuildDayClockAsync(date, ct);
                     break;
                 case 1:
                     WeekData = chartData;
@@ -429,10 +418,24 @@ public partial class DataPageViewModel : DataPageModel
 
             ct.ThrowIfCancellationRequested();
 
-            // 看板只算当前页签，避免同时预热四个周期时重复请求会话流水
-            if (dataType != TabbarSelectedIndex) return;
+            if (dataType != 0 && dataType != TabbarSelectedIndex) return;
 
-            var insight = await BuildInsightAsync(date, dataType, ct);
+            var bucketMode = dataType switch { 0 => "hour", 3 => "month", _ => "day" };
+            var hoursTask = _entityData.GetEntityHoursAsync(start, end, bucketMode, false, ct);
+            var categoriesTask = _categoryService.GetCategoriesAsync(ct);
+            var sessionsTask = _dataService.GetAppSessionsAsync(start, end, ct);
+            if (dataType == 0)
+            {
+                await Task.WhenAll(sessionsTask, hoursTask, categoriesTask);
+                ct.ThrowIfCancellationRequested();
+                var sessions = await sessionsTask;
+                DayClock = BuildDayClock(start, sessions as IReadOnlyList<AppSessionModel> ?? sessions.ToList(),
+                    await hoursTask, await categoriesTask);
+            }
+
+            if (dataType != TabbarSelectedIndex) return;
+            var insight = await BuildInsightAsync(date, dataType, bucketMode, hoursTask, categoriesTask, sessionsTask, ct);
+            ct.ThrowIfCancellationRequested();
             ApplyInsight(dataType, insight ?? DataPageInsight.Empty);
         });
     }
@@ -741,20 +744,11 @@ public partial class DataPageViewModel : DataPageModel
     }
 
     /// <summary>当天：用真实会话铺时段，并将浏览器时段按同小时归属的网站秒数子拆分</summary>
-    private async Task<ClockRingData> BuildDayClockAsync(DateTime date, CancellationToken ct)
+    private ClockRingData BuildDayClock(DateTime dayStart, IReadOnlyList<AppSessionModel> sessions,
+        EntityHoursModel? entityHours, List<Shared.Models.CategoryModel> categories)
     {
-        var dayStart = date.Date;
         var dayEnd = dayStart.AddDays(1);
-
-        var sessionsTask = GetSessionsCachedAsync(dayStart, dayEnd.AddSeconds(-1), ct);
-        var hoursTask = _entityData.GetEntityHoursAsync(dayStart, dayStart, "hour", false, ct);
-        var categoriesTask = _categoryService.GetCategoriesAsync(ct);
-        await Task.WhenAll(sessionsTask, hoursTask, categoriesTask);
-        ct.ThrowIfCancellationRequested();
-
-        var sessions = await sessionsTask;
-        var entityHours = await hoursTask;
-        var categoryMap = (await categoriesTask).ToDictionary(c => c.ID);
+        var categoryMap = categories.ToDictionary(c => c.ID);
 
         var segments = BuildDayClockSegments(dayStart, sessions, entityHours, categoryMap, IsDarkTheme());
         return BuildRingData(segments, ClockTickMode.Hour, dayStart, dayEnd,
@@ -983,24 +977,21 @@ public partial class DataPageViewModel : DataPageModel
         if (dataType == TabbarSelectedIndex) CurrentInsight = insight;
     }
 
-    private async Task<DataPageInsight?> BuildInsightAsync(DateTime date, int dataType, CancellationToken ct)
+    private async Task<DataPageInsight?> BuildInsightAsync(DateTime date, int dataType, string bucketMode,
+        Task<EntityHoursModel?> currentHoursTask, Task<List<Shared.Models.CategoryModel>> categoriesTask,
+        Task<IEnumerable<AppSessionModel>> sessionsTask, CancellationToken ct)
     {
         var (start, end) = GetDateRange(date, dataType);
         var previousDate = PreviousDate(date, dataType);
         var (prevStart, prevEnd) = GetDateRange(previousDate, dataType);
-        var bucketMode = dataType switch { 0 => "hour", 3 => "month", _ => "day" };
-
-        var currentHoursTask = _entityData.GetEntityHoursAsync(start, end, bucketMode, false, ct);
         var prevHoursTask = _entityData.GetEntityHoursAsync(prevStart, prevEnd, bucketMode, false, ct);
         var summaryTask = _entityData.GetEntitySummaryAsync(start, end, false, ct);
         var prevSummaryTask = _entityData.GetEntitySummaryAsync(prevStart, prevEnd, false, ct);
-        var categoriesTask = _categoryService.GetCategoriesAsync(ct);
-        var spansTask = GetSpansAsync(start, end, isWeb: false, ct);
 
         try
         {
             await Task.WhenAll(currentHoursTask, prevHoursTask, summaryTask, prevSummaryTask,
-                categoriesTask, spansTask);
+                categoriesTask, sessionsTask);
         }
         catch (Exception ex) when (ex is HttpRequestException or InvalidOperationException)
         {
@@ -1016,7 +1007,11 @@ public partial class DataPageViewModel : DataPageModel
         var summary = await summaryTask;
         var prevSummary = await prevSummaryTask;
         var categories = await categoriesTask;
-        var spans = await spansTask;
+        var spans = (await sessionsTask)
+            .Select(session => (Start: ToLocal(session.StartTime), End: ToLocal(session.EndTime),
+                Name: session.AppModel?.GetDisplayName() ?? string.Empty))
+            .Where(x => x.End > x.Start)
+            .ToList();
         var periodSpans = spans.Select(s => (s.Start, s.End)).ToList();
 
         var buckets = ChartDataMapper.SumAllBuckets(currentHours);
@@ -1241,58 +1236,6 @@ public partial class DataPageViewModel : DataPageModel
         HeatmapBuilder.Build(dataType, namedSpans, spans, dayBuckets, rangeStart, rangeEnd, HeatmapTopRows);
 
     #endregion
-
-    /// <summary>会话 / 浏览记录统一成「本地时间片段 + 名称」，热力图和使用习惯共用</summary>
-    private async Task<IReadOnlyList<(DateTime Start, DateTime End, string Name)>> GetSpansAsync(
-        DateTime start, DateTime end, bool isWeb, CancellationToken ct)
-    {
-        if (isWeb)
-        {
-            var logs = await GetBrowseLogsCachedAsync(start, end, ct);
-            return logs
-                .Select(log =>
-                {
-                    var logStart = ToLocal(log.LogTime);
-                    var name = log.Site?.Title ?? log.Site?.Domain ?? string.Empty;
-                    return (Start: logStart, End: logStart.AddSeconds(Math.Max(1, log.Duration)), Name: name);
-                })
-                .Where(x => x.End > x.Start)
-                .ToList();
-        }
-
-        var sessions = await GetSessionsCachedAsync(start, end, ct);
-        return sessions
-            .Select(session => (Start: ToLocal(session.StartTime), End: ToLocal(session.EndTime),
-                Name: session.AppModel?.GetDisplayName() ?? string.Empty))
-            .Where(x => x.End > x.Start)
-            .ToList();
-    }
-
-    private async Task<List<AppSessionModel>> GetSessionsCachedAsync(DateTime start, DateTime end,
-        CancellationToken ct)
-    {
-        if (_sessionCache != null && _sessionCacheStart == start && _sessionCacheEnd == end)
-            return _sessionCache;
-
-        var list = (await _dataService.GetAppSessionsAsync(start, end, ct)).ToList();
-        _sessionCacheStart = start;
-        _sessionCacheEnd = end;
-        _sessionCache = list;
-        return list;
-    }
-
-    private async Task<List<WebBrowseLogModel>> GetBrowseLogsCachedAsync(DateTime start, DateTime end,
-        CancellationToken ct)
-    {
-        if (_browseCache != null && _browseCacheStart == start && _browseCacheEnd == end)
-            return _browseCache;
-
-        var list = (await _webDataService.GetBrowseLogListAsync(start, end, cancellationToken: ct)).ToList();
-        _browseCacheStart = start;
-        _browseCacheEnd = end;
-        _browseCache = list;
-        return list;
-    }
 
     #endregion
 
