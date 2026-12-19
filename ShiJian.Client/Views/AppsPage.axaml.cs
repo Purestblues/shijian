@@ -2,7 +2,9 @@ using System;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.VisualTree;
 using ShiJian.Client.Controls;
+using ShiJian.Client.Librarys;
 using ShiJian.Client.Models;
 using ShiJian.Client.ViewModels;
 
@@ -18,8 +20,16 @@ public partial class AppsPage : TPage
         InitializeComponent();
         _vm = ServiceLocator.GetRequiredService<AppsPageViewModel>();
         DataContext = _vm;
+        _vm.FilterResetRequested += OnFilterResetRequested;
 
         SizeChanged += OnPageSizeChanged;
+    }
+
+    private void OnFilterResetRequested()
+    {
+        if (AppsListBox?.FindDescendantOfType<ScrollViewer>() is not { } sv) return;
+        SmoothScroll.CancelAnimation(sv);
+        sv.Offset = Vector.Zero;
     }
 
     private void OnPageSizeChanged(object? sender, SizeChangedEventArgs e)
@@ -80,6 +90,8 @@ public partial class AppsPage : TPage
     protected override void OnUnloaded(Avalonia.Interactivity.RoutedEventArgs e)
     {
         base.OnUnloaded(e);
+        if (_vm != null)
+            _vm.FilterResetRequested -= OnFilterResetRequested;
         _cardMenu?.Close();
         _cardMenu = null;
         SizeChanged -= OnPageSizeChanged;

@@ -554,7 +554,11 @@ public partial class IndexPageViewModel : IndexPageModel
         var iconPaths = _entityRows.Select(r => r.Icon);
         if (_daySessions != null)
             iconPaths = iconPaths.Concat(_daySessions.Select(s => s.AppModel?.IconFile));
-        await Imager.EnsureDominantColorsAsync(iconPaths, cancellationToken);
+        var prewarmIcons = iconPaths
+            .Where(path => !string.IsNullOrWhiteSpace(path))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Take(32);
+        await Imager.EnsureDominantColorsAsync(prewarmIcons, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
 
         RebuildUnifiedOverview();

@@ -358,7 +358,7 @@
                                             CornerRadius="6"
                                             Background="{DynamicResource ListItemIconBgBrush}"
                                             VerticalAlignment="Center">
-                                        <base:Img Width="16" Height="16" DecodeWidth="64"
+                                        <base:Img Width="16" Height="16" DecodeWidth="20"
                                                   URL="{Binding Url.IconFile}"
                                                   FallbackText="{Binding Url.Title}"
                                                   HorizontalAlignment="Center" VerticalAlignment="Center" />

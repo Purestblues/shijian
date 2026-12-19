@@ -445,8 +445,13 @@ public partial class ChartPageViewModel : ChartPageModel
         _activeStart = start;
         _activeEnd = end;
 
-        var prewarmIcons = (entityList?.Rows.Select(r => r.Icon) ?? [])
-            .Concat(entityHours?.Rows.Select(r => r.Icon) ?? []);
+        var prewarmIcons = (entityList?.Rows
+                .OrderByDescending(r => r.Seconds)
+                .Select(r => r.Icon) ?? [])
+            .Concat(entityHours?.Rows.Select(r => r.Icon) ?? [])
+            .Where(path => !string.IsNullOrWhiteSpace(path))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Take(32);
         await Imager.EnsureDominantColorsAsync(prewarmIcons, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
 

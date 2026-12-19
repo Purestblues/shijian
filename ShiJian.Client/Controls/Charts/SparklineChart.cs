@@ -31,6 +31,30 @@ public class SparklineChart : Control
 
     private int _hoverIndex = -1;
 
+    // 几何与画刷缓存：悬停移动等轻重绘路径零对象分配
+    private bool _geometryDirty = true;
+    private bool _brushesDirty = true;
+    private double _cachedWidth = -1;
+    private double _cachedHeight = -1;
+    private bool _cachedAllZero = true;
+    private Point[]? _cachedPoints;
+    private double[]? _cachedValuesSnapshot;
+    private StreamGeometry? _cachedLineGeo;
+    private StreamGeometry? _cachedAreaGeo;
+
+    private static readonly DashStyle GridDashStyle = new([2, 3], 0);
+    private static readonly Color DefaultGridColor = Color.FromArgb(40, 128, 140, 160);
+    private static readonly Color DefaultStrokeColor = Color.Parse("#5E81AC");
+
+    private Pen? _dashedPen;
+    private Pen? _basePen;
+    private Pen? _activeLinePen;
+    private Pen? _zeroLinePen;
+    private Pen? _ringPen;
+    private SolidColorBrush? _mutedDotBrush;
+    private SolidColorBrush? _activeDotBrush;
+    private LinearGradientBrush? _areaBrush;
+
     static SparklineChart()
     {
         AffectsRender<SparklineChart>(
@@ -39,6 +63,31 @@ public class SparklineChart : Control
             StrokeHexProperty,
             TrackBrushProperty,
             DotCenterBrushProperty);
+    }
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+
+        if (change.Property == ValuesProperty)
+        {
+            _geometryDirty = true;
+            if (_hoverIndex != -1)
+            {
+                _hoverIndex = -1;
+                ToolTip.SetTip(this, null);
+            }
+            else if (ToolTip.GetTip(this) != null)
+            {
+                ToolTip.SetTip(this, null);
+            }
+        }
+        else if (change.Property == StrokeHexProperty
+                 || change.Property == TrackBrushProperty
+                 || change.Property == DotCenterBrushProperty)
+        {
+            _brushesDirty = true;
+        }
     }
 
     public IReadOnlyList<double>? Values
@@ -86,78 +135,133 @@ public class SparklineChart : Control
         var plotH = height - padTop - padBottom;
         if (plotW <= 4 || plotH <= 4) return;
 
-        var gridColor = (TrackBrush as ISolidColorBrush)?.Color ?? Color.FromArgb(40, 128, 140, 160);
-        var dashedPen = new Pen(new SolidColorBrush(gridColor, 0.55), 1, new DashStyle([2, 3], 0));
-        var basePen = new Pen(new SolidColorBrush(gridColor, 0.8), 1);
+        EnsureBrushes();
 
-        context.DrawLine(dashedPen, new Point(padX, padTop), new Point(width - padX, padTop));
-        context.DrawLine(dashedPen, new Point(padX, padTop + plotH * 0.5), new Point(width - padX, padTop + plotH * 0.5));
-        context.DrawLine(basePen, new Point(padX, padTop + plotH), new Point(width - padX, padTop + plotH));
+        context.DrawLine(_dashedPen!, new Point(padX, padTop), new Point(width - padX, padTop));
+        context.DrawLine(_dashedPen!, new Point(padX, padTop + plotH * 0.5), new Point(width - padX, padTop + plotH * 0.5));
+        context.DrawLine(_basePen!, new Point(padX, padTop + plotH), new Point(width - padX, padTop + plotH));
 
         var values = Values;
         if (values == null || values.Count == 0) return;
 
+        EnsureGeometry(values, width, height, padX, padTop, plotW, plotH);
+
+        var pts = _cachedPoints;
+        var vals = _cachedValuesSnapshot;
+        if (pts == null || vals == null || pts.Length == 0) return;
+
+        var count = pts.Length;
+        if (count >= 2 && _cachedLineGeo != null)
+        {
+            if (!_cachedAllZero && _cachedAreaGeo != null && _areaBrush != null)
+                context.DrawGeometry(_areaBrush, null, _cachedAreaGeo);
+
+            var linePen = _cachedAllZero ? _zeroLinePen! : _activeLinePen!;
+            context.DrawGeometry(null, linePen, _cachedLineGeo);
+        }
+
+        var mutedDotBrush = _mutedDotBrush!;
+        var activeDotBrush = _activeDotBrush!;
+        var ringPen = _ringPen!;
+
+        for (var i = 0; i < count; i++)
+        {
+            var isHovered = i == _hoverIndex;
+            var isLast = i == count - 1;
+            var r = isHovered ? 4.4 : (isLast ? 3.2 : 2.3);
+            var brush = vals[i] > 0 ? activeDotBrush : mutedDotBrush;
+            context.DrawEllipse(brush, ringPen, pts[i], r, r);
+        }
+    }
+
+    private void EnsureBrushes()
+    {
+        if (!_brushesDirty && _dashedPen != null) return;
+
+        var gridColor = (TrackBrush as ISolidColorBrush)?.Color ?? DefaultGridColor;
+        var strokeColor = Color.TryParse(StrokeHex, out var c) ? c : DefaultStrokeColor;
+        var dotFillCenter = DotCenterBrush ?? Brushes.White;
+
+        _dashedPen = new Pen(new SolidColorBrush(gridColor, 0.55), 1, GridDashStyle);
+        _basePen = new Pen(new SolidColorBrush(gridColor, 0.8), 1);
+        _activeLinePen = new Pen(new SolidColorBrush(strokeColor), 2.1, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round);
+        _zeroLinePen = new Pen(new SolidColorBrush(gridColor), 1.5, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round);
+        _ringPen = new Pen(dotFillCenter, 1.4);
+        _mutedDotBrush = new SolidColorBrush(gridColor);
+        _activeDotBrush = new SolidColorBrush(strokeColor);
+        _areaBrush = new LinearGradientBrush
+        {
+            StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative),
+            EndPoint = new RelativePoint(0, 1, RelativeUnit.Relative),
+            GradientStops =
+            {
+                new GradientStop(Color.FromArgb(62, strokeColor.R, strokeColor.G, strokeColor.B), 0),
+                new GradientStop(Color.FromArgb(4, strokeColor.R, strokeColor.G, strokeColor.B), 1)
+            }
+        };
+
+        _brushesDirty = false;
+    }
+
+    private void EnsureGeometry(
+        IReadOnlyList<double> values,
+        double width,
+        double height,
+        double padX,
+        double padTop,
+        double plotW,
+        double plotH)
+    {
+        if (!_geometryDirty
+            && Math.Abs(_cachedWidth - width) < 0.01
+            && Math.Abs(_cachedHeight - height) < 0.01
+            && _cachedPoints != null
+            && _cachedPoints.Length == values.Count)
+        {
+            return;
+        }
+
         var count = values.Count;
         double maxVal = 0;
         var allZero = true;
+        var snapshot = new double[count];
         for (var i = 0; i < count; i++)
         {
-            var v = Math.Max(0, values[i]);
+            var raw = values[i];
+            snapshot[i] = raw;
+            var v = Math.Max(0, raw);
             if (v > 0) allZero = false;
             if (v > maxVal) maxVal = v;
         }
         if (maxVal < 60) maxVal = 60; // 至少 1 分钟量程，避免极小波动放大
 
-        var strokeColor = Color.TryParse(StrokeHex, out var c) ? c : Color.Parse("#5E81AC");
-        var effectiveColor = allZero ? gridColor : strokeColor;
-        var dotFillCenter = DotCenterBrush ?? Brushes.White;
-
         var pts = new Point[count];
         for (var i = 0; i < count; i++)
         {
             var x = count == 1 ? padX + plotW * 0.5 : padX + (double)i / (count - 1) * plotW;
-            var ratio = Math.Clamp(Math.Max(0, values[i]) / maxVal, 0, 1);
+            var ratio = Math.Clamp(Math.Max(0, snapshot[i]) / maxVal, 0, 1);
             var y = padTop + plotH - ratio * plotH;
             pts[i] = new Point(x, y);
         }
 
+        _cachedPoints = pts;
+        _cachedValuesSnapshot = snapshot;
+        _cachedAllZero = allZero;
+        _cachedWidth = width;
+        _cachedHeight = height;
+
         if (count >= 2)
         {
-            var lineGeo = BuildSmoothPath(pts, closedAreaBottom: null);
-            var areaGeo = BuildSmoothPath(pts, padTop + plotH);
-
-            if (!allZero)
-            {
-                var areaBrush = new LinearGradientBrush
-                {
-                    StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative),
-                    EndPoint = new RelativePoint(0, 1, RelativeUnit.Relative),
-                    GradientStops =
-                    {
-                        new GradientStop(Color.FromArgb(62, strokeColor.R, strokeColor.G, strokeColor.B), 0),
-                        new GradientStop(Color.FromArgb(4, strokeColor.R, strokeColor.G, strokeColor.B), 1)
-                    }
-                };
-                context.DrawGeometry(areaBrush, null, areaGeo);
-            }
-
-            var linePen = new Pen(new SolidColorBrush(effectiveColor), allZero ? 1.5 : 2.1, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round);
-            context.DrawGeometry(null, linePen, lineGeo);
+            _cachedLineGeo = BuildSmoothPath(pts, closedAreaBottom: null);
+            _cachedAreaGeo = allZero ? null : BuildSmoothPath(pts, padTop + plotH);
         }
-
-        var mutedDotBrush = new SolidColorBrush(gridColor);
-        var activeDotBrush = new SolidColorBrush(strokeColor);
-        var ringPen = new Pen(dotFillCenter, 1.4);
-
-        for (var i = 0; i < count; i++)
+        else
         {
-            var v = values[i];
-            var isHovered = i == _hoverIndex;
-            var isLast = i == count - 1;
-            var r = isHovered ? 4.4 : (isLast ? 3.2 : 2.3);
-            var brush = v > 0 ? activeDotBrush : mutedDotBrush;
-            context.DrawEllipse(brush, ringPen, pts[i], r, r);
+            _cachedLineGeo = null;
+            _cachedAreaGeo = null;
         }
+
+        _geometryDirty = false;
     }
 
     private static StreamGeometry BuildSmoothPath(Point[] pts, double? closedAreaBottom)

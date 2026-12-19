@@ -919,47 +919,95 @@
                                         Placeholder="{DynamicResource MergeGroupSearchPlaceholder}"
                                         Margin="0,0,0,8" />
 
-                        <!-- 候选应用 + 网站列表 -->
-                        <ScrollViewer Grid.Row="3" VerticalScrollBarVisibility="Auto" ClipToBounds="True">
-                            <ItemsControl ItemsSource="{Binding MergeEditorCandidates}">
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate x:DataType="models:MergeCandidateRow">
-                                        <Button HorizontalAlignment="Stretch"
-                                                HorizontalContentAlignment="Stretch"
-                                                Background="Transparent"
-                                                BorderThickness="0"
-                                                Padding="8,6"
-                                                Command="{Binding #MergeModalRoot.((model:SettingPageViewModel)DataContext).ToggleMergeCandidateCommand}"
-                                                CommandParameter="{Binding}">
-                                            <Grid ColumnDefinitions="Auto,24,*,Auto" ColumnSpacing="10">
-                                                <CheckBox Grid.Column="0"
-                                                          IsChecked="{Binding IsSelected, Mode=OneWay}"
-                                                          IsHitTestVisible="False"
-                                                          VerticalAlignment="Center" />
-                                                <base:Img Grid.Column="1" Width="20" Height="20"
-                                                          DecodeWidth="20"
-                                                          URL="{Binding Icon}"
-                                                          VerticalAlignment="Center" />
-                                                <StackPanel Grid.Column="2" VerticalAlignment="Center">
-                                                    <TextBlock Text="{Binding Name}" FontSize="13"
-                                                               TextTrimming="CharacterEllipsis" />
-                                                    <TextBlock Text="{Binding Subtitle}" FontSize="11"
-                                                               Foreground="{DynamicResource SubTextBrush}"
-                                                               TextTrimming="CharacterEllipsis" />
-                                                </StackPanel>
-                                                <Border Grid.Column="3"
-                                                        Background="{DynamicResource Surface3Brush}"
-                                                        CornerRadius="4" Padding="6,2"
-                                                        VerticalAlignment="Center">
-                                                    <TextBlock Text="{Binding TypeBadge}" FontSize="10"
-                                                               Foreground="{DynamicResource SubTextBrush}" />
-                                                </Border>
-                                            </Grid>
-                                        </Button>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                        </ScrollViewer>
+                        <!-- 候选应用 + 网站列表（虚拟化） -->
+                        <ListBox Grid.Row="3"
+                                 ItemsSource="{Binding MergeEditorCandidates}"
+                                 AutoScrollToSelectedItem="False"
+                                 Background="Transparent"
+                                 BorderThickness="0"
+                                 Padding="0"
+                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                            <ListBox.Styles>
+                                <Style Selector="ListBox">
+                                    <Setter Property="Template">
+                                        <ControlTemplate>
+                                            <ScrollViewer VerticalScrollBarVisibility="Auto"
+                                                          HorizontalScrollBarVisibility="Disabled"
+                                                          ClipToBounds="True">
+                                                <ItemsPresenter ItemsPanel="{TemplateBinding ItemsPanel}" />
+                                            </ScrollViewer>
+                                        </ControlTemplate>
+                                    </Setter>
+                                </Style>
+                                <Style Selector="ListBoxItem">
+                                    <Setter Property="Padding" Value="0" />
+                                    <Setter Property="Margin" Value="0" />
+                                    <Setter Property="Background" Value="Transparent" />
+                                    <Setter Property="BorderThickness" Value="0" />
+                                    <Setter Property="Focusable" Value="False" />
+                                    <Setter Property="HorizontalAlignment" Value="Stretch" />
+                                    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                    <Setter Property="Template">
+                                        <ControlTemplate>
+                                            <ContentPresenter Name="PART_ContentPresenter"
+                                                              Background="Transparent"
+                                                              Content="{TemplateBinding Content}"
+                                                              ContentTemplate="{TemplateBinding ContentTemplate}" />
+                                        </ControlTemplate>
+                                    </Setter>
+                                    <Style Selector="^:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+                                        <Setter Property="Background" Value="Transparent" />
+                                    </Style>
+                                    <Style Selector="^:selected /template/ ContentPresenter#PART_ContentPresenter">
+                                        <Setter Property="Background" Value="Transparent" />
+                                    </Style>
+                                    <Style Selector="^:pressed /template/ ContentPresenter#PART_ContentPresenter">
+                                        <Setter Property="Background" Value="Transparent" />
+                                    </Style>
+                                </Style>
+                            </ListBox.Styles>
+                            <ListBox.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <VirtualizingStackPanel />
+                                </ItemsPanelTemplate>
+                            </ListBox.ItemsPanel>
+                            <ListBox.ItemTemplate>
+                                <DataTemplate x:DataType="models:MergeCandidateRow">
+                                    <Button HorizontalAlignment="Stretch"
+                                            HorizontalContentAlignment="Stretch"
+                                            Background="Transparent"
+                                            BorderThickness="0"
+                                            Padding="8,6"
+                                            Command="{Binding #MergeModalRoot.((model:SettingPageViewModel)DataContext).ToggleMergeCandidateCommand}"
+                                            CommandParameter="{Binding}">
+                                        <Grid ColumnDefinitions="Auto,24,*,Auto" ColumnSpacing="10">
+                                            <CheckBox Grid.Column="0"
+                                                      IsChecked="{Binding IsSelected, Mode=OneWay}"
+                                                      IsHitTestVisible="False"
+                                                      VerticalAlignment="Center" />
+                                            <base:Img Grid.Column="1" Width="20" Height="20"
+                                                      DecodeWidth="20"
+                                                      URL="{Binding Icon}"
+                                                      VerticalAlignment="Center" />
+                                            <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding Name}" FontSize="13"
+                                                           TextTrimming="CharacterEllipsis" />
+                                                <TextBlock Text="{Binding Subtitle}" FontSize="11"
+                                                           Foreground="{DynamicResource SubTextBrush}"
+                                                           TextTrimming="CharacterEllipsis" />
+                                            </StackPanel>
+                                            <Border Grid.Column="3"
+                                                    Background="{DynamicResource Surface3Brush}"
+                                                    CornerRadius="4" Padding="6,2"
+                                                    VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding TypeBadge}" FontSize="10"
+                                                           Foreground="{DynamicResource SubTextBrush}" />
+                                            </Border>
+                                        </Grid>
+                                    </Button>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
                     </Grid>
 
                     <!-- 底部错误提示与操作按钮 -->

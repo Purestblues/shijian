@@ -32,6 +32,7 @@ public class Imager
     private static readonly ConcurrentDictionary<string, IconTone> ToneCache = new();
     private static readonly ConcurrentDictionary<string, string?> DominantColorCache = new();
     private static readonly SemaphoreSlim DecodeSemaphore = new(4, 4);
+    private static readonly ConcurrentDictionary<string, Task<Bitmap>> InFlightLoads = new();
 
     /// <summary>当异步加载或预热新提取出图标主色时触发（参数：规范化路径、Hex 颜色）</summary>
     public static event Action<string, string>? IconColorExtracted;
@@ -78,14 +79,33 @@ public class Imager
         if (!noCache && Cache.TryGet(cacheKey, out var cachedBitmap))
             return cachedBitmap;
 
+        if (noCache)
+        {
+            return await LoadUncachedCoreAsync(filePath, defaultPath, decodeWidth, decodeHeight, failureKey, cancellationToken)
+                .ConfigureAwait(false);
+        }
+
+        var sharedTask = InFlightLoads.GetOrAdd(
+            cacheKey,
+            _ => LoadAndCacheCoreAsync(filePath, defaultPath, decodeWidth, decodeHeight, cacheKey, failureKey));
+
+        return await sharedTask.WaitAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    private static async Task<Bitmap> LoadAndCacheCoreAsync(
+        string filePath,
+        string? defaultPath,
+        int decodeWidth,
+        int decodeHeight,
+        string cacheKey,
+        string failureKey)
+    {
         var sw = Stopwatch.StartNew();
         Logger.Debug($"[Imager] 开始异步加载: {filePath}, decode=({decodeWidth}x{decodeHeight})");
 
         try
         {
-            cancellationToken.ThrowIfCancellationRequested();
-
-            var bytes = await Task.Run(() => TryReadFileBytes(filePath), cancellationToken);
+            var bytes = await Task.Run(() => TryReadFileBytes(filePath)).ConfigureAwait(false);
             if (bytes == null)
             {
                 Logger.Debug($"[Imager] 文件不存在或无法读取: {filePath}");
@@ -98,19 +118,22 @@ public class Imager
             if (bytes.Length == 0 || !IsSupportedImageHeader(bytes))
             {
                 Logger.Debug($"[Imager] 跳过无效或非图片文件: {filePath}, size={bytes.Length} bytes");
-                if (!noCache)
-                    Cache.MarkFailed(failureKey);
+                Cache.MarkFailed(failureKey);
                 return GetDefaultBitmap(defaultPath);
             }
 
             Logger.Debug($"[Imager] 文件读取完成 [{sw.ElapsedMilliseconds}ms]: {filePath}, size={bytes.Length} bytes");
 
             Bitmap bitmap;
-            await DecodeSemaphore.WaitAsync(cancellationToken);
+            await DecodeSemaphore.WaitAsync().ConfigureAwait(false);
             try
             {
-                cancellationToken.ThrowIfCancellationRequested();
-                bitmap = await Task.Run(() => BytesToBitmap(bytes, decodeWidth, decodeHeight, cancellationToken), cancellationToken);
+                bitmap = await Task.Run(() =>
+                {
+                    var decoded = BytesToBitmap(bytes, decodeWidth, decodeHeight, CancellationToken.None);
+                    RecordBitmapAnalysis(failureKey, decoded);
+                    return decoded;
+                }).ConfigureAwait(false);
                 Logger.Debug($"[Imager] 解码完成 [{sw.ElapsedMilliseconds}ms]: {filePath}, pixel={bitmap.PixelSize.Width}x{bitmap.PixelSize.Height}");
             }
             finally
@@ -118,17 +141,61 @@ public class Imager
                 DecodeSemaphore.Release();
             }
 
-            cancellationToken.ThrowIfCancellationRequested();
-            RecordBitmapAnalysis(failureKey, bitmap);
-
-            if (noCache)
-            {
-                Logger.Debug($"[Imager] 加载完成(无缓存) [{sw.ElapsedMilliseconds}ms]: {filePath}");
-                return bitmap;
-            }
             var result = Cache.Add(cacheKey, bitmap, failureKey);
             Logger.Debug($"[Imager] 加载完成 [{sw.ElapsedMilliseconds}ms]: {filePath}");
             return result;
+        }
+        catch (Exception ex)
+        {
+            // 损坏的 ico/png 会让解码器抛异常，属于可预期的数据问题，按文件维度记住失败状态
+            Logger.Debug($"[Imager] 图片无法解码，已降级: {filePath} ({ex.GetType().Name})");
+            Cache.MarkFailed(failureKey);
+            return GetDefaultBitmap(defaultPath);
+        }
+        finally
+        {
+            InFlightLoads.TryRemove(cacheKey, out _);
+        }
+    }
+
+    private static async Task<Bitmap> LoadUncachedCoreAsync(
+        string filePath,
+        string? defaultPath,
+        int decodeWidth,
+        int decodeHeight,
+        string failureKey,
+        CancellationToken cancellationToken)
+    {
+        var sw = Stopwatch.StartNew();
+        Logger.Debug($"[Imager] 开始异步加载(无缓存): {filePath}, decode=({decodeWidth}x{decodeHeight})");
+
+        try
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+
+            var bytes = await Task.Run(() => TryReadFileBytes(filePath), cancellationToken).ConfigureAwait(false);
+            if (bytes == null || bytes.Length == 0 || !IsSupportedImageHeader(bytes))
+                return GetDefaultBitmap(defaultPath);
+
+            Bitmap bitmap;
+            await DecodeSemaphore.WaitAsync(cancellationToken).ConfigureAwait(false);
+            try
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                bitmap = await Task.Run(() =>
+                {
+                    var decoded = BytesToBitmap(bytes, decodeWidth, decodeHeight, cancellationToken);
+                    RecordBitmapAnalysis(failureKey, decoded);
+                    return decoded;
+                }, cancellationToken).ConfigureAwait(false);
+                Logger.Debug($"[Imager] 解码完成(无缓存) [{sw.ElapsedMilliseconds}ms]: {filePath}, pixel={bitmap.PixelSize.Width}x{bitmap.PixelSize.Height}");
+            }
+            finally
+            {
+                DecodeSemaphore.Release();
+            }
+
+            return bitmap;
         }
         catch (OperationCanceledException)
         {
@@ -137,10 +204,7 @@ public class Imager
         }
         catch (Exception ex)
         {
-            // 损坏的 ico/png 会让解码器抛异常，属于可预期的数据问题，按文件维度记住失败状态
-            Logger.Debug($"[Imager] 图片无法解码，已降级: {filePath} ({ex.GetType().Name})");
-            if (!noCache)
-                Cache.MarkFailed(failureKey);
+            Logger.Debug($"[Imager] 图片无法解码(无缓存)，已降级: {filePath} ({ex.GetType().Name})");
             return GetDefaultBitmap(defaultPath);
         }
     }
@@ -201,7 +265,15 @@ public class Imager
 
         if (pending.Count == 0) return;
 
-        await Task.WhenAll(pending.Select(item => PrewarmSingleIconAsync(item.RawPath, item.Key, cancellationToken)));
+        await Parallel.ForEachAsync(
+            pending,
+            new ParallelOptions
+            {
+                MaxDegreeOfParallelism = 4,
+                CancellationToken = cancellationToken
+            },
+            async (item, ct) => await PrewarmSingleIconAsync(item.RawPath, item.Key, ct).ConfigureAwait(false))
+            .ConfigureAwait(false);
     }
 
     private static async Task PrewarmSingleIconAsync(string rawPath, string failureKey, CancellationToken cancellationToken)
@@ -210,19 +282,22 @@ public class Imager
 
         try
         {
-            var bytes = await Task.Run(() => TryReadFileBytes(rawPath), cancellationToken);
+            var bytes = await Task.Run(() => TryReadFileBytes(rawPath), cancellationToken).ConfigureAwait(false);
             if (bytes == null || bytes.Length == 0 || !IsSupportedImageHeader(bytes))
             {
                 DominantColorCache.TryAdd(failureKey, null);
                 return;
             }
 
-            await DecodeSemaphore.WaitAsync(cancellationToken);
+            await DecodeSemaphore.WaitAsync(cancellationToken).ConfigureAwait(false);
             try
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                using var bitmap = await Task.Run(() => BytesToBitmap(bytes, 32, 0, cancellationToken), cancellationToken);
-                RecordBitmapAnalysis(failureKey, bitmap);
+                await Task.Run(() =>
+                {
+                    using var bitmap = BytesToBitmap(bytes, 32, 0, cancellationToken);
+                    RecordBitmapAnalysis(failureKey, bitmap);
+                }, cancellationToken).ConfigureAwait(false);
             }
             finally
             {

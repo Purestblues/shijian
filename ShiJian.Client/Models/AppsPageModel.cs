@@ -20,6 +20,7 @@ public partial class AppsPageModel : ModelBase
     private SelectItemModel _filterMode;
     private SelectItemModel _sortMode;
     private ObservableCollection<AppsLibraryItem> _filteredItems = [];
+    private ObservableCollection<AppsLibraryRow> _filteredRows = [];
     private int _columns = 2;
     private string _allRecordedTotalText = "0s";
     private string _trackedSummaryText = string.Empty;
@@ -101,7 +102,18 @@ public partial class AppsPageModel : ModelBase
         }
     }
 
-    public bool HasFilteredItems => FilteredItems.Count > 0;
+    public ObservableCollection<AppsLibraryRow> FilteredRows
+    {
+        get => _filteredRows;
+        set
+        {
+            _filteredRows = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(HasFilteredItems));
+        }
+    }
+
+    public bool HasFilteredItems => FilteredRows.Count > 0;
 
     public int Columns
     {

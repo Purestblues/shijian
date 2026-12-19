@@ -114,6 +114,8 @@ public class CategoryPageViewModel : CategoryPageModel
             .DisposeWith(Disposables);
         ObservablePropertyChangedExtensions.WhenPropertyChanged(this, x => x.EntitySearchInput)
             .Skip(1)
+            .Throttle(TimeSpan.FromMilliseconds(150))
+            .ObserveOn(AvaloniaContextScheduler.Instance)
             .Subscribe(_ => ApplyEntityFilterAndSort(resetScroll: true))
             .DisposeWith(Disposables);
         ObservablePropertyChangedExtensions.WhenPropertyChanged(this, x => x.EntityTypeMode)

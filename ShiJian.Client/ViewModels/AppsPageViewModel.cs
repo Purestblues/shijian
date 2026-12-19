@@ -5,6 +5,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Input;
+using Avalonia.Threading;
 using ShiJian.Client.Events;
 using ShiJian.Client.Foundation;
 using ShiJian.Client.Foundation.Rx;
@@ -39,7 +40,13 @@ public class AppsPageViewModel : AppsPageModel
     private readonly IAppEventService _appEventService;
 
     private List<AppsLibraryItem> _allItems = [];
+    private List<AppsLibraryItem> _filteredList = [];
+    private volatile Dictionary<string, List<AppsLibraryItem>> _itemsByIconKey = new(StringComparer.OrdinalIgnoreCase);
     private List<Shared.Models.CategoryModel> _categories = [];
+    private volatile bool _disposed;
+
+    /// <summary>筛选/搜索/排序切换后通知视图将虚拟化列表复位到顶部</summary>
+    public event Action? FilterResetRequested;
 
     public AppsPageViewModel(
         IAppData appData,
@@ -69,13 +76,32 @@ public class AppsPageViewModel : AppsPageModel
         RefreshCommand = AsyncRelayCommand.CreateFromTask<object>(_ => LoadDataAsync(default)).DisposeWith(Disposables);
         OpenDetailCommand = AsyncRelayCommand.CreateFromTask<object?>(OnOpenDetailAsync).DisposeWith(Disposables);
 
-        WhenPropertyChanged(this, x => x.SearchInput, _ => { ApplyFilterAndSort(); return Task.CompletedTask; });
-        WhenPropertyChanged(this, x => x.TypeMode, _ => { ApplyFilterAndSort(); return Task.CompletedTask; });
-        WhenPropertyChanged(this, x => x.FilterMode, _ => { ApplyFilterAndSort(); return Task.CompletedTask; });
-        WhenPropertyChanged(this, x => x.SortMode, _ => { ApplyFilterAndSort(); return Task.CompletedTask; });
+        ObservablePropertyChangedExtensions.WhenPropertyChanged(this, x => x.SearchInput)
+            .Skip(1)
+            .Throttle(TimeSpan.FromMilliseconds(180))
+            .ObserveOn(AvaloniaContextScheduler.Instance)
+            .Subscribe(_ => ApplyFilterAndSort(resetScroll: true))
+            .DisposeWith(Disposables);
+        ObservablePropertyChangedExtensions.WhenPropertyChanged(this, x => x.TypeMode)
+            .Skip(1)
+            .Subscribe(_ => ApplyFilterAndSort(resetScroll: true))
+            .DisposeWith(Disposables);
+        ObservablePropertyChangedExtensions.WhenPropertyChanged(this, x => x.FilterMode)
+            .Skip(1)
+            .Subscribe(_ => ApplyFilterAndSort(resetScroll: true))
+            .DisposeWith(Disposables);
+        ObservablePropertyChangedExtensions.WhenPropertyChanged(this, x => x.SortMode)
+            .Skip(1)
+            .Subscribe(_ => ApplyFilterAndSort(resetScroll: true))
+            .DisposeWith(Disposables);
+        ObservablePropertyChangedExtensions.WhenPropertyChanged(this, x => x.Columns)
+            .Skip(1)
+            .Subscribe(_ => RebuildRows())
+            .DisposeWith(Disposables);
 
         ChartColorHelper.ThemeChanged += OnThemeChanged;
         EntityColorResolver.EntityColorChanged += OnEntityColorChanged;
+        Imager.IconColorExtracted += OnIconColorExtracted;
 
         RefreshOnChange(
             _appEventService.AppChanged,
@@ -173,11 +199,6 @@ public class AppsPageViewModel : AppsPageModel
         var groups = groupsTask.Result;
         var hours7 = hours7Task.Result;
 
-        await Imager.EnsureDominantColorsAsync(
-            apps.Select(a => a.IconFile).Concat(sites.Select(s => s.IconFile)),
-            cancellationToken);
-        cancellationToken.ThrowIfCancellationRequested();
-
         _categories = categories;
         var isDark = EntityColorResolver.IsDarkTheme();
         var items = BuildLibraryItems(
@@ -191,6 +212,7 @@ public class AppsPageViewModel : AppsPageModel
             isDark);
 
         _allItems = items;
+        _itemsByIconKey = BuildIconIndex(items);
 
         var totalRecorded = items.Sum(i => i.TotalSeconds);
         AllRecordedTotalText = totalRecorded > 0 ? Time.ToString((int)Math.Round(totalRecorded)) : "0s";
@@ -205,7 +227,43 @@ public class AppsPageViewModel : AppsPageModel
             ? string.Format(ResourceStrings.AppsTopLifetimeFormat, topItem.Name, topItem.TotalText)
             : string.Empty;
 
-        ApplyFilterAndSort();
+        ApplyFilterAndSort(resetScroll: false);
+    }
+
+    /// <summary>将过滤排序后的卡片列表按列数打包为按行虚拟化模型</summary>
+    public static List<AppsLibraryRow> PackIntoRows(IReadOnlyList<AppsLibraryItem> items, int columns)
+    {
+        if (items == null || items.Count == 0) return [];
+
+        var cols = columns >= 2 ? 2 : 1;
+        var rows = new List<AppsLibraryRow>(cols == 2 ? (items.Count + 1) / 2 : items.Count);
+        for (var i = 0; i < items.Count; i += cols)
+        {
+            rows.Add(new AppsLibraryRow
+            {
+                Left = items[i],
+                Right = cols == 2 && i + 1 < items.Count ? items[i + 1] : null,
+                IsTwoColumn = cols == 2
+            });
+        }
+        return rows;
+    }
+
+    private static Dictionary<string, List<AppsLibraryItem>> BuildIconIndex(IReadOnlyList<AppsLibraryItem> items)
+    {
+        var index = new Dictionary<string, List<AppsLibraryItem>>(StringComparer.OrdinalIgnoreCase);
+        foreach (var item in items)
+        {
+            if (string.IsNullOrWhiteSpace(item.Icon)) continue;
+            var key = Imager.NormalizeFailureKey(item.Icon);
+            if (!index.TryGetValue(key, out var list))
+            {
+                list = [];
+                index[key] = list;
+            }
+            list.Add(item);
+        }
+        return index;
     }
 
     internal static List<AppsLibraryItem> BuildLibraryItems(
@@ -336,15 +394,49 @@ public class AppsPageViewModel : AppsPageModel
         }
     }
 
-    private void ApplyFilterAndSort()
+    private void ApplyFilterAndSort(bool resetScroll = false)
     {
-        var desired = FilterAndSortItems(
+        _filteredList = FilterAndSortItems(
             _allItems,
             SearchInput,
             TypeMode?.Id ?? 0,
             FilterMode?.Id ?? 0,
             SortMode?.Id ?? 0);
-        FilteredItems = new ObservableCollection<AppsLibraryItem>(desired);
+        FilteredItems = new ObservableCollection<AppsLibraryItem>(_filteredList);
+        RebuildRows();
+        if (resetScroll)
+            FilterResetRequested?.Invoke();
+    }
+
+    private void RebuildRows()
+    {
+        FilteredRows = new ObservableCollection<AppsLibraryRow>(PackIntoRows(_filteredList, Columns));
+    }
+
+    private void OnIconColorExtracted(string normalizedIconKey, string _)
+    {
+        if (_disposed || string.IsNullOrWhiteSpace(normalizedIconKey)) return;
+        var index = _itemsByIconKey;
+        if (!index.TryGetValue(normalizedIconKey, out var affected) || affected.Count == 0)
+            return;
+
+        // 拷贝小列表引用，避免 UI 线程执行前集合发生变化
+        var targets = affected.ToArray();
+        void UpdateColors()
+        {
+            if (_disposed) return;
+            var isDark = EntityColorResolver.IsDarkTheme();
+            foreach (var item in targets)
+            {
+                item.SeriesColorHex = EntityColorResolver.ResolveEntityColor(
+                    item.Key, item.Name, item.Icon, isDark);
+            }
+        }
+
+        if (Dispatcher.UIThread.CheckAccess())
+            UpdateColors();
+        else
+            Dispatcher.UIThread.Post(UpdateColors, DispatcherPriority.Background);
     }
 
     private void OnThemeChanged()
@@ -388,7 +480,8 @@ public class AppsPageViewModel : AppsPageModel
             item.CategoryIcon = category.IconFile;
             item.IsUncategorized = category.IsSystem;
 
-            ApplyFilterAndSort();
+            if (FilterMode?.Id == 1 || !string.IsNullOrWhiteSpace(SearchInput))
+                ApplyFilterAndSort(resetScroll: false);
             _toastService.Success(ResourceStrings.EntityTagChanged);
         }
         catch (Exception ex)
@@ -426,10 +519,15 @@ public class AppsPageViewModel : AppsPageModel
 
     public override void Dispose()
     {
+        _disposed = true;
         ChartColorHelper.ThemeChanged -= OnThemeChanged;
         EntityColorResolver.EntityColorChanged -= OnEntityColorChanged;
+        Imager.IconColorExtracted -= OnIconColorExtracted;
+        _itemsByIconKey = new(StringComparer.OrdinalIgnoreCase);
         _allItems = [];
+        _filteredList = [];
         FilteredItems.Clear();
+        FilteredRows.Clear();
         base.Dispose();
     }
 }

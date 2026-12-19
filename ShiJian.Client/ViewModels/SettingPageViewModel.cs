@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
 using System.Globalization;
 using System.IO;
 using System.Linq;
@@ -136,11 +137,12 @@ public class SettingPageViewModel : SettingPageModel
 
         // 默认浏览器下拉框换项即保存（没有「保存」按钮，和其他设置项一致）
         WhenPropertyChanged(this, x => x.SelectedBrowser, _ => OnSelectedBrowserChangedAsync());
-        WhenPropertyChanged(this, x => x.MergeEditorSearch, _ =>
-        {
-            FilterMergeCandidates();
-            return Task.CompletedTask;
-        });
+        ObservablePropertyChangedExtensions.WhenPropertyChanged(this, x => x.MergeEditorSearch)
+            .Skip(1)
+            .Throttle(TimeSpan.FromMilliseconds(150))
+            .ObserveOn(AvaloniaContextScheduler.Instance)
+            .Subscribe(_ => FilterMergeCandidates())
+            .DisposeWith(Disposables);
 
         WhenPropertyChanged(this, x => x.WebDavEnabled, _ => OnWebDavImmediateSettingChangedAsync());
         WhenPropertyChanged(this, x => x.WebDavMergeOnSync, _ => OnWebDavImmediateSettingChangedAsync());
@@ -424,11 +426,7 @@ public class SettingPageViewModel : SettingPageModel
                 c.Name.Contains(keyword, StringComparison.OrdinalIgnoreCase)
                 || c.Subtitle.Contains(keyword, StringComparison.OrdinalIgnoreCase));
 
-        MergeEditorCandidates.Clear();
-        foreach (var item in filtered.Take(120))
-        {
-            MergeEditorCandidates.Add(item);
-        }
+        MergeEditorCandidates = new ObservableCollection<MergeCandidateRow>(filtered);
     }
 
     private async Task OnSaveMergeGroupAsync()

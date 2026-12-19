@@ -57,7 +57,8 @@
                                 </Setter>
                             </Style>
                             <Style Selector="ListBoxItem">
-                                <Setter Property="Width" Value="240" />
+                                <Setter Property="HorizontalAlignment" Value="Stretch" />
+                                <Setter Property="HorizontalContentAlignment" Value="Stretch" />
                                 <Setter Property="Template">
                                     <ControlTemplate>
                                         <Border>
@@ -76,7 +77,7 @@
                         </ListBox.Styles>
                         <ListBox.ItemsPanel>
                             <ItemsPanelTemplate>
-                                <WrapPanel />
+                                <VirtualizingStackPanel />
                             </ItemsPanelTemplate>
                         </ListBox.ItemsPanel>
                         <ListBox.ItemTemplate>
@@ -104,7 +105,8 @@
                                 </Setter>
                             </Style>
                             <Style Selector="ListBoxItem">
-                                <Setter Property="Width" Value="240" />
+                                <Setter Property="HorizontalAlignment" Value="Stretch" />
+                                <Setter Property="HorizontalContentAlignment" Value="Stretch" />
                                 <Setter Property="Template">
                                     <ControlTemplate>
                                         <Border>
@@ -123,7 +125,7 @@
                         </ListBox.Styles>
                         <ListBox.ItemsPanel>
                             <ItemsPanelTemplate>
-                                <WrapPanel />
+                                <VirtualizingStackPanel />
                             </ItemsPanelTemplate>
                         </ListBox.ItemsPanel>
                         <ListBox.ItemTemplate>

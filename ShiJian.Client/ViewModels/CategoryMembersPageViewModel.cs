@@ -100,6 +100,8 @@ public class CategoryMembersPageViewModel : ModelBase
 
         ObservablePropertyChangedExtensions.WhenPropertyChanged(this, x => x.MainSearchInput)
             .Skip(1)
+            .Throttle(TimeSpan.FromMilliseconds(150))
+            .ObserveOn(AvaloniaContextScheduler.Instance)
             .Subscribe(_ => ApplyMainFilter())
             .DisposeWith(Disposables);
 

@@ -77,10 +77,17 @@ public class Img : TemplatedControl
     private static readonly IBrush DarkContrastPlateBrush = new SolidColorBrush(Color.Parse("#3B4252"));
     private static readonly IBrush LightContrastPlateBrush = new SolidColorBrush(Color.Parse("#D8DEE9"));
 
-    /// <summary>占位色：同一域名每次都拿到同一个颜色</summary>
-    private static readonly string[] FallbackPalette =
+    /// <summary>占位色：同一域名每次都拿到同一个颜色（预解析复用静态画刷，避免容器复用反复分配）</summary>
+    private static readonly IBrush[] FallbackBrushes =
     [
-        "#7C6BF0", "#3D8BE0", "#2FA98C", "#D08A2C", "#D45F80", "#6E7FA8", "#9A6BD0", "#4F9E6A"
+        new SolidColorBrush(Color.Parse("#7C6BF0")),
+        new SolidColorBrush(Color.Parse("#3D8BE0")),
+        new SolidColorBrush(Color.Parse("#2FA98C")),
+        new SolidColorBrush(Color.Parse("#D08A2C")),
+        new SolidColorBrush(Color.Parse("#D45F80")),
+        new SolidColorBrush(Color.Parse("#6E7FA8")),
+        new SolidColorBrush(Color.Parse("#9A6BD0")),
+        new SolidColorBrush(Color.Parse("#4F9E6A"))
     ];
 
     public Img()
@@ -121,7 +128,7 @@ public class Img : TemplatedControl
     public string URL
     {
         get => _url;
-        set => SetAndRaise(URLProperty, ref _url, value);
+        set => SetAndRaise(URLProperty, ref _url, value ?? string.Empty);
     }
 
     public string? FallbackText
@@ -195,7 +202,7 @@ public class Img : TemplatedControl
         FallbackGlyph = FirstGlyph(seed);
         FallbackBrush = FallbackGlyph.Length == 0
             ? Brushes.Transparent
-            : new SolidColorBrush(Color.Parse(FallbackPalette[(int)(Hash(seed) % FallbackPalette.Length)]));
+            : FallbackBrushes[(int)(Hash(seed) % FallbackBrushes.Length)];
         UpdateFallbackVisibility();
     }
 
