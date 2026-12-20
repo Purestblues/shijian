@@ -116,7 +116,7 @@ public class ChartsItemTypePie : Control
 
         if (_hoveredIndex >= 0 && Data != null && _hoveredIndex < Data.Count)
         {
-            DrawTooltip(context, center, innerRadius, outerRadius, Data[_hoveredIndex], totalValue);
+            DrawTooltip(context, center, Data[_hoveredIndex], totalValue);
         }
     }
 
@@ -220,7 +220,7 @@ public class ChartsItemTypePie : Control
         context.DrawEllipse(null, new Pen(borderBrush, 1), center, innerRadius, innerRadius);
     }
 
-    private void DrawTooltip(DrawingContext context, Point center, double innerRadius, double outerRadius, ChartsDataModel item, double totalValue)
+    private void DrawTooltip(DrawingContext context, Point center, ChartsDataModel item, double totalValue)
     {
         var percentage = item.Value / totalValue * 100;
         var nameText = item.Name;

@@ -54,20 +54,6 @@ public class Time
         return new[] { weekStartDate, weekEndDate };
     }
 
-    public static DateTime[] GetLastWeekDate()
-    {
-        DateTime weekStartDate = DateTime.Now, weekEndDate = DateTime.Now;
-
-        var weekNum = (int)DateTime.Now.DayOfWeek;
-        if (weekNum == 0) weekNum = 7;
-
-
-        weekStartDate = DateTime.Now.Date.AddDays(-6 - weekNum);
-        weekEndDate = weekStartDate.AddDays(6);
-
-        return new[] { weekStartDate, weekEndDate };
-    }
-
     public static DateTime[] GetMonthDate(DateTime date)
     {
         var dateStart = new DateTime(date.Year, date.Month, 1);

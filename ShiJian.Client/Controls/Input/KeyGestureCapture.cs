@@ -64,8 +64,8 @@ public class KeyGestureCapture : TemplatedControl
     static KeyGestureCapture()
     {
         FocusableProperty.OverrideDefaultValue<KeyGestureCapture>(true);
-        GotFocusEvent.AddClassHandler<KeyGestureCapture>((c, e) => c.OnFocusGained(e));
-        LostFocusEvent.AddClassHandler<KeyGestureCapture>((c, e) => c.OnFocusLost(e));
+        GotFocusEvent.AddClassHandler<KeyGestureCapture>((c, _) => c.IsCapturing = true);
+        LostFocusEvent.AddClassHandler<KeyGestureCapture>((c, _) => c.IsCapturing = false);
     }
 
     public string? Value
@@ -131,21 +131,6 @@ public class KeyGestureCapture : TemplatedControl
     }
 
     protected override Type StyleKeyOverride => typeof(KeyGestureCapture);
-
-    protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
-    {
-        base.OnApplyTemplate(e);
-    }
-
-    private void OnFocusGained(RoutedEventArgs e)
-    {
-        IsCapturing = true;
-    }
-
-    private void OnFocusLost(RoutedEventArgs e)
-    {
-        IsCapturing = false;
-    }
 
     protected override void OnKeyDown(KeyEventArgs e)
     {

@@ -358,8 +358,6 @@ public class ColumnChartCanvas : Control
 
     private const double BandRadius = 8;
     private const double BandInset = 2;
-    private const double SelectedHaloWidth = 3;
-    private const double HoverHaloWidth = 2.5;
     private const double BandLineWidth = 1;
 
     private const double FallbackHoverFillOpacity = 0.08;

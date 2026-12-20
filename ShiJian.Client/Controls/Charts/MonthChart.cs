@@ -29,14 +29,12 @@ public class MonthChart : TemplatedControl
         AvaloniaProperty.RegisterDirect<MonthChart, ContextMenu>(
             nameof(ItemMenu), o => o.ItemMenu, (o, v) => o.ItemMenu = v);
 
-    private IEnumerable<ChartsDataModel>? _data;
     private int _showLimit;
     private ICommand _clickCommand;
     private ContextMenu _itemMenu;
     private Grid _monthContainer;
     private EmptyData _emptyDataView;
-    private double _maxValue;
-    private readonly HashSet<Control> _clickHandledControls = [];
+    private readonly List<ChartsItemTypeMonth> _clickHandledControls = [];
 
     public event EventHandler? OnItemClick;
 
@@ -85,16 +83,20 @@ public class MonthChart : TemplatedControl
     protected override void OnUnloaded(Avalonia.Interactivity.RoutedEventArgs e)
     {
         base.OnUnloaded(e);
-        foreach (var kvp in _clickHandledControls.ToList())
-        {
-            if (kvp != null) kvp.PointerPressed -= OnItemPointerPressed;
-        }
+        DetachItemHandlers();
+    }
+
+    private void DetachItemHandlers()
+    {
+        foreach (var control in _clickHandledControls)
+            control.PointerPressed -= OnItemPointerPressed;
         _clickHandledControls.Clear();
     }
 
     private void Render()
     {
         if (_monthContainer == null) return;
+        DetachItemHandlers();
         _monthContainer.Children.Clear();
 
         var list = Data?.ToList();
@@ -111,7 +113,7 @@ public class MonthChart : TemplatedControl
 
         var month = list[0].DateTime;
         var days = DateTime.DaysInMonth(month.Year, month.Month);
-        _maxValue = list.Count > 0 ? list.Max(m => m.Value) : 0;
+        var maxValue = list.Max(m => m.Value);
 
         string[] week =
         [
@@ -171,10 +173,11 @@ public class MonthChart : TemplatedControl
             var chartsItem = new ChartsItemTypeMonth
             {
                 Data = item,
-                MaxValue = _maxValue
+                MaxValue = maxValue
             };
             ToolTip.SetTip(chartsItem, item.PopupText);
-            HandleItemClick(chartsItem, item);
+            chartsItem.PointerPressed += OnItemPointerPressed;
+            _clickHandledControls.Add(chartsItem);
 
             var location = CalGridLocation(item.DateTime);
             Grid.SetColumn(chartsItem, location[0]);
@@ -212,12 +215,6 @@ public class MonthChart : TemplatedControl
         res[0] = col;
         res[1] = row;
         return res;
-    }
-
-    private void HandleItemClick(Control el, ChartsDataModel data)
-    {
-        if (!_clickHandledControls.Add(el)) return;
-        el.PointerPressed += OnItemPointerPressed;
     }
 
     private void OnItemPointerPressed(object? sender, PointerPressedEventArgs e)

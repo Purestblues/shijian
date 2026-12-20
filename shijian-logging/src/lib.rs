@@ -307,7 +307,6 @@ pub fn log_dir() -> PathBuf {
         {
             return dir;
         }
-        return PathBuf::from("Logs");
     }
 
     #[cfg(target_os = "macos")]

@@ -134,13 +134,13 @@ public class Tabbar : TemplatedControl
 
     private void OnItemsContainerSizeChanged(object? sender, SizeChangedEventArgs e)
     {
-        if (IsLoaded) ScrollToActive(SelectedIndex);
+        if (IsLoaded) ScrollToActive();
     }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        if (change.Property == SelectedIndexProperty) OnSelectedItemChanged(change);
+        if (change.Property == SelectedIndexProperty && change.NewValue != change.OldValue) ScrollToActive();
         if (change.Property == IconsProperty && ItemsContainer != null) Render();
         if (change.Property == SelectedTextColorProperty ||
             change.Property == UnselectedTextColorProperty)
@@ -161,17 +161,7 @@ public class Tabbar : TemplatedControl
         }
     }
 
-    private static void OnSelectedItemChanged(AvaloniaPropertyChangedEventArgs change)
-    {
-        var control = change.Sender as Tabbar;
-        if (change.NewValue != change.OldValue)
-        {
-            var oldIndex = change.OldValue is int i ? i : 0;
-            control?.ScrollToActive(oldIndex);
-        }
-    }
-
-    private void ScrollToActive(int oldSelectedIndex = 0)
+    private void ScrollToActive()
     {
         if (ItemsDictionary.Count == 0 || ItemWrappers.Count == 0 || !IsLoaded ||
             SelectedIndex < 0 || SelectedIndex >= ItemWrappers.Count) return;
@@ -287,14 +277,14 @@ public class Tabbar : TemplatedControl
             };
             wrapper.SizeChanged += (_, _) =>
             {
-                if (col == SelectedIndex && IsLoaded) ScrollToActive(SelectedIndex);
+                if (col == SelectedIndex && IsLoaded) ScrollToActive();
             };
             if (isLast)
                 wrapper.Loaded += (e, c) =>
                 {
                     if (SelectedIndex >= 0 && SelectedIndex < ItemWrappers.Count)
                     {
-                        ScrollToActive(SelectedIndex);
+                        ScrollToActive();
                     }
                     Reset();
                 };

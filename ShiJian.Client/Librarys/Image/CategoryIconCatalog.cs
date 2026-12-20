@@ -100,12 +100,6 @@ public static class CategoryIconCatalog
 
     public static bool IsSvgIcon(string? rawIcon) => ResolveKey(rawIcon) != null;
 
-    public static string? GetPathData(string? rawIcon)
-    {
-        var key = ResolveKey(rawIcon);
-        return key != null && ByKey.TryGetValue(key, out var entry) ? entry.PathData : null;
-    }
-
     public static bool TryGetGeometry(string? rawIcon, out Geometry? geometry)
     {
         geometry = null;

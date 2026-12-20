@@ -60,8 +60,6 @@ mod imp {
     use super::*;
     use tokio::net::windows::named_pipe::{NamedPipeServer, ServerOptions};
 
-    const PIPE_NAME: &str = r"\\.\pipe\ShiJianDaemon";
-
     pub async fn start(state: Arc<SentryState>, pool: SqlitePool, plugins: std::sync::Arc<crate::plugins::PluginState>) {
         let mut server = match create_server(true) {
             Ok(s) => s,

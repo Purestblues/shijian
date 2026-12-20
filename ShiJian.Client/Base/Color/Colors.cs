@@ -57,21 +57,6 @@ public class Colors
 
     public static string[] TimelinePaletteLight { get; } = GenerateTimelinePalette(45, isDark: false);
 
-    // 颜色缓存，避免重复计算 hash
-    private static readonly System.Collections.Concurrent.ConcurrentDictionary<(string Key, bool IsDark), string> _timelineColorCache = new();
-
-    public static string GetTimelinePaletteColor(string key, bool isDark)
-    {
-        if (string.IsNullOrEmpty(key)) return isDark ? TimelinePaletteDark[0] : TimelinePaletteLight[0];
-        return _timelineColorCache.GetOrAdd((key, isDark), static k =>
-        {
-            var palette = k.IsDark ? TimelinePaletteDark : TimelinePaletteLight;
-            var hash = k.Key.GetHashCode();
-            var index = System.Math.Abs(hash) % palette.Length;
-            return palette[index];
-        });
-    }
-
     private static string[] GenerateTimelinePalette(int count, bool isDark)
     {
         var baseL = isDark ? 0.66 : 0.52;

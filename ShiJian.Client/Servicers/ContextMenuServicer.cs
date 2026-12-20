@@ -153,39 +153,6 @@ public class ContextMenuServicer : IContextMenuServicer, IDisposable
             : ResourceStrings.AddWhitelist;
     }
 
-    private ContextMenu BuildAppDetailMenu(ChartsDataModel data)
-    {
-        var app = GetApp(data);
-        var menu = new ContextMenu();
-
-        var blockItem = new MenuItem { Header = ResourceStrings.IgnoreThisApplication };
-        blockItem.Click += (_, _) => RunGuarded(() => OnBlockAppAsync(data));
-        var whiteListItem = new MenuItem { Header = ResourceStrings.AddWhitelist };
-        whiteListItem.Click += (_, _) => RunGuarded(() => OnWhiteListAppAsync(data));
-        var setCategoryItem = new MenuItem { Header = ResourceStrings.SetCategory };
-
-        menu.Opening += (_, _) => UpdateBlockWhiteListState(data, blockItem, whiteListItem);
-
-        menu.Items.Add(CreateMenuItem(ResourceStrings.StartApplication, () => RunApp(data)));
-        menu.Items.Add(new Separator());
-        menu.Items.Add(CreateMenuItem(ResourceStrings.Refresh, RefreshCurrentPage));
-        menu.Items.Add(new Separator());
-        menu.Items.Add(setCategoryItem);
-        menu.Items.Add(CreateMenuItem(ResourceStrings.EditAlias, () => EditAppAliasAsync(data)));
-        menu.Items.Add(new Separator());
-        menu.Items.Add(CreateMenuItem(ResourceStrings.CopyApplicationProcessName, () => CopyAppName(data)));
-        menu.Items.Add(CreateMenuItem(ResourceStrings.CopyApplicationFilePath, () => CopyAppFile(data)));
-        var openDirItem = CreateMenuItem(ResourceStrings.OpenApplicationDirectory, () => OpenAppDir(data));
-        openDirItem.IsVisible = !PlatformHelper.IsMacOS;
-        menu.Items.Add(openDirItem);
-        menu.Items.Add(new Separator());
-        menu.Items.Add(CreateMenuItem(ResourceStrings.ClearStatistics, () => ClearAppDataAsync(data)));
-        menu.Items.Add(blockItem);
-        menu.Items.Add(whiteListItem);
-
-        return menu;
-    }
-
     private async Task<ContextMenu> BuildAppDetailMenuAsync(ChartsDataModel data)
     {
         var app = GetApp(data);
@@ -490,31 +457,6 @@ public class ContextMenuServicer : IContextMenuServicer, IDisposable
         var isIgnored = config.Behavior.IgnoreUrlList.Contains(site.Domain);
         blockItem.Header = isIgnored ? ResourceStrings.UnignoreSite : ResourceStrings.IgnoreSite;
         blockItem.IsEnabled = !IsRegexIgnored(site.Domain);
-    }
-
-    private ContextMenu BuildWebSiteDetailMenu(ChartsDataModel data)
-    {
-        var menu = new ContextMenu();
-
-        var site = GetSite(data);
-
-        var blockItem = new MenuItem { Header = ResourceStrings.IgnoreSite };
-        blockItem.Click += (_, _) => RunGuarded(() => OnBlockWebSiteAsync(data));
-        var setCategoryItem = new MenuItem { Header = ResourceStrings.SetCategory };
-
-        menu.Opening += (_, _) => UpdateWebSiteBlockState(data, blockItem);
-
-        menu.Items.Add(CreateMenuItem(ResourceStrings.OpenWebsite, () => OpenWebSite(data)));
-        menu.Items.Add(CreateMenuItem(ResourceStrings.Refresh, RefreshCurrentPage));
-        menu.Items.Add(CreateMenuItem(ResourceStrings.CopyDomain, () => CopyDomain(data)));
-        menu.Items.Add(new Separator());
-        menu.Items.Add(setCategoryItem);
-        menu.Items.Add(CreateMenuItem(ResourceStrings.EditAlias, () => EditWebSiteAliasAsync(data)));
-        menu.Items.Add(new Separator());
-        menu.Items.Add(blockItem);
-        menu.Items.Add(CreateMenuItem(ResourceStrings.ClearStatistics, () => ClearWebSiteDataAsync(data)));
-
-        return menu;
     }
 
     private async Task<ContextMenu> BuildWebSiteDetailMenuAsync(ChartsDataModel data)

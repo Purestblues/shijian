@@ -204,7 +204,7 @@ public class WebSiteDetailPageViewModel : WebSiteDetailPageModel
 
         if (changeType.HasFlag(AppChangeType.WebSiteCategory))
         {
-            _ = ReloadCategoryAndRefreshAsync(updatedSite.CategoryID);
+            _ = ReloadCategoryAndRefreshAsync();
         }
         else
         {
@@ -212,7 +212,7 @@ public class WebSiteDetailPageViewModel : WebSiteDetailPageModel
         }
     }
 
-    private async Task ReloadCategoryAndRefreshAsync(int categoryId)
+    private async Task ReloadCategoryAndRefreshAsync()
     {
         await LoadCategoriesAsync(CancellationToken.None);
         await UpdateContextMenuDataAsync();
@@ -378,12 +378,6 @@ public class WebSiteDetailPageViewModel : WebSiteDetailPageModel
     {
         var ignoreUrlList = _appConfig.GetConfig().Behavior.IgnoreUrlList;
         return ignoreUrlList.Any(item => IsUrlMatch(url, item));
-    }
-
-    private bool IsUrlRegexIgnore(string url)
-    {
-        var ignoreUrlList = _appConfig.GetConfig().Behavior.IgnoreUrlList;
-        return ignoreUrlList.Any(item => IsRegexPattern(item) && IsRegexMatch(url, item));
     }
 
     private static bool IsUrlMatch(string url, string pattern)

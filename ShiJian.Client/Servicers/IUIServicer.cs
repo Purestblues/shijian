@@ -21,13 +21,6 @@ public enum CategoryType
 /// <param name="Color">颜色</param>
 public record CategoryResult(string Name, string? IconFile, string? Color);
 
-/// <summary>
-/// 输入验证结果
-/// </summary>
-/// <param name="IsValid">是否有效</param>
-/// <param name="ErrorMessage">错误消息（无效时）</param>
-public record ValidationResult(bool IsValid, string? ErrorMessage = null);
-
 public interface IUIServicer
 {
     Task<bool> ShowConfirmDialogAsync(string title, string message);

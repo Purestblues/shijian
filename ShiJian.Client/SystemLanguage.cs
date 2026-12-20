@@ -79,9 +79,8 @@ public class SystemLanguage
 
     public static CultureInfo GetCurrentSystemLanguage()
     {
-        if (Cultures.TryGetValue(CultureInfo.CurrentUICulture, out var culture)) return CultureInfo.CurrentUICulture;
-
-        return new CultureInfo("zh-CN");
+        var culture = CultureInfo.CurrentUICulture;
+        return Cultures.ContainsKey(culture) ? culture : new CultureInfo("zh-CN");
     }
 
     public static CultureInfo ConvertToCultureInfo(CultureCode culture)

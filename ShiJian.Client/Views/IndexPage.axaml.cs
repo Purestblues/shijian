@@ -17,9 +17,6 @@ public partial class IndexPage : UserControl
     /// <summary>总览卡错峰进场（比整页动得轻一点）。整页淡入由 PageContainer 统一播放</summary>
     private static readonly Animation CardAnimation = CreateFade((int)MotionTokens.M.TotalMilliseconds);
 
-    /// <summary>相邻两张卡的开始间隔，太小看不出错峰，太大整页显得拖拉</summary>
-    private const int CardStaggerMs = 40;
-
     private bool _entered;
 
     private IndexPageViewModel? _viewModel;

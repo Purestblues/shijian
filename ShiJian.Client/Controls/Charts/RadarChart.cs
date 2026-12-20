@@ -292,17 +292,4 @@ public class RadarChart : Control
         foreach (var point in points)
             context.DrawEllipse(centerBrush, vertexOutline, point, 3.5, 3.5);
     }
-
-
-    private Size MeasureRotatedString(TextBlock textBlock)
-    {
-        var formattedText = new FormattedText(
-            textBlock.Text,
-            CultureInfo.CurrentCulture,
-            FlowDirection.LeftToRight,
-            new Typeface(textBlock.FontFamily, textBlock.FontStyle, textBlock.FontWeight, textBlock.FontStretch),
-            textBlock.FontSize,
-            Brushes.Black);
-        return new Size(formattedText.Height, formattedText.Width);
-    }
 }

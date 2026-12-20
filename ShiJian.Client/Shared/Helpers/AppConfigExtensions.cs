@@ -20,15 +20,6 @@ public static class AppConfigExtensions
     public static IDisposable WhenLanguageChanged(this IAppConfig config, Action handler)
         => config.WhenChanged("General.Language", handler);
 
-    public static IDisposable WhenThemeChanged(this IAppConfig config, Action handler)
-        => config.WhenChanged("General.Theme", handler);
-
-    public static IDisposable WhenThemeColorChanged(this IAppConfig config, Action handler)
-        => config.WhenChanged("General.ThemeColor", handler);
-
-    public static IDisposable WhenWindowGradientChanged(this IAppConfig config, Action handler)
-        => config.WhenChanged("General.WindowGradientScheme", handler);
-
     public static IDisposable WhenAnyThemeRelatedChanged(this IAppConfig config, Action handler)
     {
         EventHandler<ConfigChangedEventArgs> wrapper = (s, e) =>

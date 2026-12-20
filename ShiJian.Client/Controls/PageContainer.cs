@@ -186,11 +186,6 @@ public class PageContainer : TemplatedControl
         }
     }
 
-    public void ClearHistorys()
-    {
-        Historys.Clear();
-    }
-
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);

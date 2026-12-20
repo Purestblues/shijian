@@ -1,5 +1,4 @@
 using System;
-using System.Runtime.InteropServices;
 
 namespace ShiJian.Client.Shared.Librarys;
 
@@ -23,9 +22,4 @@ public static class TimeZoneHelper
         // 终极兜底
         return "UTC";
     }
-    
-    /// <summary>
-    /// 获取当前系统平台
-    /// </summary>
-    public static string GetPlatform() => RuntimeInformation.OSDescription;
 }

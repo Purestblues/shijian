@@ -230,7 +230,7 @@ public class DetailPageViewModel : DetailPageModel
     {
         if (App == null) return;
 
-        IsIgnore = IsProcessIgnore(App.Name, App.File);
+        IsIgnore = IsProcessIgnore(App.Name);
         IsRegexIgnore = IsProcessRegexIgnore(App.Name, App.File);
         await LoadCategorys(App.CategoryID);
     }
@@ -334,7 +334,7 @@ public class DetailPageViewModel : DetailPageModel
 
     private static readonly char[] RegexMetaChars = ['^', '$', '[', ']', '(', ')', '{', '}', '|', '+', '\\'];
 
-    private bool IsProcessIgnore(string name, string? file)
+    private bool IsProcessIgnore(string name)
     {
         var ignoreList = _appConfig.GetConfig().Behavior.IgnoreProcessList;
         return ignoreList.Contains(name);

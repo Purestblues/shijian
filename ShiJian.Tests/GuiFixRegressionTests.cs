@@ -13,6 +13,7 @@ using ShiJian.Client.Behaviors;
 using ShiJian.Client.Controls.Base;
 using ShiJian.Client.Controls.Charts;
 using ShiJian.Client.Controls.Charts.Model;
+using ShiJian.Client.Controls.List;
 using ShiJian.Client.Controls.Select;
 using ShiJian.Client.Controls.Timeline;
 using ShiJian.Client.Events;
@@ -37,6 +38,32 @@ namespace ShiJian.Tests;
 
 public class GuiFixRegressionTests
 {
+    [AvaloniaFact]
+    public void BaseList_RemovesReaddedItemAndStopsTrackingReplacedCollection()
+    {
+        var list = new BaseList { Items = ["A"] };
+        var window = new Window { Content = list };
+        try
+        {
+            window.Show();
+            Dispatcher.UIThread.RunJobs();
+            var original = list.Items;
+            original.Remove("A");
+            original.Add("A");
+            Assert.Single(list.GetVisualDescendants().OfType<BaseListItem>());
+            original.Remove("A");
+            Assert.Empty(list.GetVisualDescendants().OfType<BaseListItem>());
+
+            list.Items = ["B"];
+            original.Add("C");
+            Assert.Equal("B", Assert.Single(list.GetVisualDescendants().OfType<BaseListItem>()).Text);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
     [AvaloniaFact]
     public async Task DataPage_LoadsDayInputsOnceAndRefetchesOnRefresh()
     {

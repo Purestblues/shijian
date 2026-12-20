@@ -154,11 +154,11 @@ public class CardChart : TemplatedControl
         }
         else if (e.GetCurrentPoint(el).Properties.IsRightButtonPressed)
         {
-            ShowContextMenu(clickData, el, e);
+            ShowContextMenu(clickData, el);
         }
     }
 
-    private async void ShowContextMenu(ChartsDataModel data, Control target, PointerPressedEventArgs e)
+    private async void ShowContextMenu(ChartsDataModel data, Control target)
     {
         var seq = ++_menuRequestSeq;
         var menu = await CreateMenuForDataAsync(data);

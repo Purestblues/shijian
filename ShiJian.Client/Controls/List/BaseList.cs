@@ -25,18 +25,16 @@ public class BaseList : TemplatedControl
             o => o.SelectedItem,
             (o, v) => o.SelectedItem = v);
 
-    private readonly List<BaseListItem> ItemsMap;
+    private readonly List<BaseListItem> ItemsMap = new();
     private ObservableCollection<string> _items = new();
 
     private string? _selectedItem;
 
-    private StackPanel Container;
-    private ScrollViewer ScrollViewer;
+    private StackPanel? Container;
+    private ScrollViewer ScrollViewer = null!;
 
     public BaseList()
     {
-        Items = new ObservableCollection<string>();
-        ItemsMap = new List<BaseListItem>();
         AddCollectionChangedHandler();
     }
 
@@ -57,18 +55,17 @@ public class BaseList : TemplatedControl
     /// <summary>
     /// 选择项更改后发生
     /// </summary>
-    public event EventHandler SelectedItemChanged;
+    public event EventHandler? SelectedItemChanged;
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
         if (change.Property == ItemsProperty)
         {
-            var (oldVal, newVal) = change.GetOldAndNewValue<ObservableCollection<string>>();
+            var (oldVal, _) = change.GetOldAndNewValue<ObservableCollection<string>>();
             if (oldVal != null) oldVal.CollectionChanged -= Items_CollectionChanged;
-            var control = change.Sender as BaseList;
-            control.Render();
-            control.AddCollectionChangedHandler();
+            Render();
+            AddCollectionChangedHandler();
         }
     }
 
@@ -83,59 +80,41 @@ public class BaseList : TemplatedControl
     {
         base.OnUnloaded(e);
         UnsubscribeEvents();
-        if (Items != null) Items.CollectionChanged -= Items_CollectionChanged;
+        Items.CollectionChanged -= Items_CollectionChanged;
     }
 
     public void UnsubscribeEvents()
     {
-        if (ItemsMap != null)
+        foreach (var item in ItemsMap)
         {
-            foreach (var item in ItemsMap)
-                if (item != null)
-                {
-                    item.PointerPressed -= ItemClick;
-                    item.Loaded -= HandleLoaded;
-                }
-
-            ItemsMap.Clear();
+            item.PointerPressed -= ItemClick;
+            item.Loaded -= HandleLoaded;
         }
 
-
-        if (Container?.Children != null)
-        {
-            foreach (var item in Container.Children)
-                if (item != null)
-                {
-                    item.PointerPressed -= ItemClick;
-                    item.Loaded -= HandleLoaded;
-                }
-
-            Container.Children.Clear();
-        }
-
-        ItemsMap?.Clear();
-        Container?.Children?.Clear();
+        ItemsMap.Clear();
+        Container?.Children.Clear();
     }
 
     private void AddCollectionChangedHandler()
     {
-        if (Items == null) return;
-
         Items.CollectionChanged -= Items_CollectionChanged;
         Items.CollectionChanged += Items_CollectionChanged;
     }
 
     private void Items_CollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
-        if (e.Action == NotifyCollectionChangedAction.Add)
-            foreach (var item in e.NewItems)
-                AddItem(item as string);
-
-        if (e.Action == NotifyCollectionChangedAction.Remove)
-            foreach (var item in e.OldItems)
-                RemoveItem(item as string);
-
-        if (e.Action == NotifyCollectionChangedAction.Reset) UnsubscribeEvents();
+        switch (e.Action)
+        {
+            case NotifyCollectionChangedAction.Add:
+                foreach (string item in e.NewItems!) AddItem(item);
+                break;
+            case NotifyCollectionChangedAction.Remove:
+                foreach (string item in e.OldItems!) RemoveItem(item);
+                break;
+            case NotifyCollectionChangedAction.Reset:
+                UnsubscribeEvents();
+                break;
+        }
     }
 
     protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
@@ -148,13 +127,9 @@ public class BaseList : TemplatedControl
 
     private void Render()
     {
-        if (Container != null)
-        {
-            UnsubscribeEvents();
-            if (Items == null) return;
-
-            foreach (var item in Items) AddItem(item);
-        }
+        if (Container == null) return;
+        UnsubscribeEvents();
+        foreach (var item in Items) AddItem(item);
     }
 
     private void AddItem(string item)
@@ -164,7 +139,6 @@ public class BaseList : TemplatedControl
         itemControl.Text = item;
         itemControl.PointerPressed += ItemClick;
 
-        var isHandleSelected = false;
         if (SelectedItem == item)
         {
             itemControl.IsSelected = true;
@@ -187,43 +161,28 @@ public class BaseList : TemplatedControl
         }
     }
 
-    private void OnItemControlLoaded(object? sender, RoutedEventArgs e)
-    {
-        var itemControl = sender as BaseListItem;
-        if (itemControl != null)
-        {
-            var isHandleSelected = false;
-            var pointInScrollViewer = itemControl.TranslatePoint(new Point(0, 0), ScrollViewer);
-            if (pointInScrollViewer.HasValue)
-                ScrollViewer.Offset = new Vector(ScrollViewer.Offset.X, pointInScrollViewer.Value.Y);
-        }
-    }
-
     private void RemoveItem(string item)
     {
         if (Container == null) return;
-        var control = ItemsMap.Where(m => m.Text == item).FirstOrDefault();
-        if (control != null) Container.Children.Remove(control);
+        var control = ItemsMap.FirstOrDefault(m => m.Text == item);
+        if (control == null) return;
+        control.PointerPressed -= ItemClick;
+        control.Loaded -= HandleLoaded;
+        ItemsMap.Remove(control);
+        Container.Children.Remove(control);
     }
 
     private void ItemClick(object? sender, PointerPressedEventArgs e)
     {
+        if (sender is not BaseListItem item) return;
         ClearSelectedItems();
-        (sender as BaseListItem).IsSelected = true;
-        SelectedItem = (sender as BaseListItem).Text;
+        item.IsSelected = true;
+        SelectedItem = item.Text;
         SelectedItemChanged?.Invoke(this, EventArgs.Empty);
     }
 
     private void ClearSelectedItems()
     {
         foreach (var item in ItemsMap) item.IsSelected = false;
-    }
-
-
-    private void OnSelect()
-    {
-        ClearSelectedItems();
-        var control = ItemsMap.Where(m => m.Text == SelectedItem).FirstOrDefault();
-        if (control != null) control.IsSelected = true;
     }
 }

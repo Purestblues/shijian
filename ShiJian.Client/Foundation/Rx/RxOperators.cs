@@ -62,18 +62,6 @@ public static class RxOperators
         return new SkipObservable<T>(source, count);
     }
 
-    public static IObservable<T> StartWith<T>(this IObservable<T> source, T value)
-    {
-        ArgumentNullException.ThrowIfNull(source);
-        return new StartWithObservable<T>(source, value);
-    }
-
-    public static IObservable<T> DistinctUntilChanged<T>(this IObservable<T> source)
-    {
-        ArgumentNullException.ThrowIfNull(source);
-        return new DistinctUntilChangedObservable<T>(source);
-    }
-
     public static IObservable<T> Throttle<T>(this IObservable<T> source, TimeSpan dueTime)
     {
         ArgumentNullException.ThrowIfNull(source);
@@ -94,17 +82,6 @@ public static class RxOperators
     }
 
     // ---- 简单转发实现 ----
-
-    private sealed class ForwardingObservable<T>(
-        IObservable<T> source,
-        Func<IObserver<T>, IObserver<T>> observerFactory) : IObservable<T>
-    {
-        public IDisposable Subscribe(IObserver<T> observer)
-        {
-            var downstream = observerFactory(observer);
-            return source.Subscribe(downstream);
-        }
-    }
 
     private sealed class WhereObservable<T>(IObservable<T> source, Func<T, bool> predicate) : IObservable<T>
     {
@@ -293,40 +270,6 @@ public static class RxOperators
                     _remaining--;
                     return;
                 }
-                downstream.OnNext(value);
-            }
-
-            public void OnError(Exception error) => downstream.OnError(error);
-            public void OnCompleted() => downstream.OnCompleted();
-        }
-    }
-
-    private sealed class StartWithObservable<T>(IObservable<T> source, T value) : IObservable<T>
-    {
-        public IDisposable Subscribe(IObserver<T> observer)
-        {
-            observer.OnNext(value);
-            return source.Subscribe(observer);
-        }
-    }
-
-    private sealed class DistinctUntilChangedObservable<T>(IObservable<T> source) : IObservable<T>
-    {
-        public IDisposable Subscribe(IObserver<T> observer)
-        {
-            return source.Subscribe(new DistinctUntilChangedObserver(observer));
-        }
-
-        private sealed class DistinctUntilChangedObserver(IObserver<T> downstream) : IObserver<T>
-        {
-            private T? _last;
-            private bool _hasLast;
-
-            public void OnNext(T value)
-            {
-                if (_hasLast && EqualityComparer<T>.Default.Equals(_last, value)) return;
-                _last = value;
-                _hasLast = true;
                 downstream.OnNext(value);
             }
 

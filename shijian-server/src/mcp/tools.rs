@@ -1,4 +1,4 @@
-use chrono::{Local, NaiveDate, NaiveDateTime, NaiveTime};
+use chrono::{NaiveDate, NaiveDateTime, NaiveTime};
 use serde::Deserialize;
 use serde_json::{json, Value};
 use sqlx::SqlitePool;
@@ -1350,9 +1350,4 @@ async fn tool_configure_plugin(ctx: &McpContext, args: Value) -> Result<Value, S
         }
         other => Err(format!("不支持的 action '{other}'")),
     }
-}
-
-#[allow(dead_code)]
-fn _unused_local_anchor() -> NaiveDate {
-    Local::now().date_naive()
 }

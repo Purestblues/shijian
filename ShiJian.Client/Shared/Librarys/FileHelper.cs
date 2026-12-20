@@ -8,25 +8,6 @@ namespace ShiJian.Client.Shared.Librarys;
 /// </summary>
 public class FileHelper
 {
-    private static string? _rootDirectory;
-
-    /// <summary>
-    /// 获取根目录
-    /// </summary>
-    /// <returns></returns>
-    public static string GetRootDirectory()
-    {
-        if (_rootDirectory != null)
-            return _rootDirectory;
-
-#if MACOS
-        _rootDirectory = "/Applications/ShiJianTools";
-#else
-        _rootDirectory = AppContext.BaseDirectory;
-#endif
-        return _rootDirectory;
-    }
-
     public static string GetIconsDirectory()
     {
 #if MACOS

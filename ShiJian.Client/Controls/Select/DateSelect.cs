@@ -328,7 +328,6 @@ public class DateSelect : TemplatedControl
 
         list.AddRange(preAppendDays);
 
-        var now = DateTime.Now.Date;
         var selectedDate = Date.Date;
         for (var i = 1; i < days + 1; i++)
         {

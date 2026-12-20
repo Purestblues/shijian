@@ -45,10 +45,4 @@ public partial class ErrorDialog : Window
         {
         }
     }
-
-    private void Button_Click(object sender, RoutedEventArgs e)
-    {
-        Process.Start(new ProcessStartInfo("https://github.com/Purestblues/shijian") { UseShellExecute = true });
-        Close();
-    }
 }
