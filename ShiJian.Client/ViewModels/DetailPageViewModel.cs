@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -218,7 +219,7 @@ public class DetailPageViewModel : DetailPageModel
         }
 
         var monthAllTotal = monthAllData.Sum(m => m.Time);
-        Ratio = monthAllTotal > 0 ? (monthTotal / (double)monthAllTotal).ToString("P") : ResourceStrings.NoData;
+        Ratio = monthAllTotal > 0 ? (monthTotal / (double)monthAllTotal).ToString("0.00%", CultureInfo.InvariantCulture) : ResourceStrings.NoData;
 
         var chartData = ChartDataMapper.MapFromDailyLogs(monthData, App, orderByValue: false);
         if (chartData.Count == 0)

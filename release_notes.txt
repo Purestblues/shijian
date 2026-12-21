@@ -31,8 +31,6 @@
 
 | 产物 | 文件名 | 适用场景 |
 | --- | --- | --- |
-| Windows 安装器 | `ShiJian-{version}-Setup.exe` | 推荐普通用户使用（支持一键安装与升级） |
-| Windows 绿色版 | `ShiJian-{version}-win-x64.zip` | 便携免安装使用，解压后可直接运行 |
-| macOS | `ShiJian-{version}-macos-arm64.dmg` | Apple Silicon 设备，macOS 12.0+ |
+| Windows 安装器 | `ShiJian-{version}-Setup.exe` | Windows x64 安装包（支持一键安装与升级） |
 
 > **升级提示**：本版本完全向下兼容原有本地数据与配置，安装后将自动保留原有记录数据库、自定义应用配色与图标缓存。

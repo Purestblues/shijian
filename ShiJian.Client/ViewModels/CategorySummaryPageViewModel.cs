@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -877,7 +878,7 @@ public class CategorySummaryPageViewModel : ModelBase
                     longDayText = string.Format(fmt, bestDay.Date.ToString("dd"), Time.ToString((int)Math.Min(bestDay.Seconds, int.MaxValue)));
                 }
                 var ratioText = denominator > 0
-                    ? Math.Min(1.0, monthTotal / (double)denominator).ToString("P")
+                    ? Math.Min(1.0, monthTotal / (double)denominator).ToString("0.00%", CultureInfo.InvariantCulture)
                     : noData;
 
                 MonthlyTotalText = totalText;
