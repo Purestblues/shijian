@@ -99,9 +99,25 @@ public class CategoryEntityCardTests
             Assert.True(third.Bounds.X > second.Bounds.X);
             Assert.Null(list.ContainerFromIndex(999));
 
-            viewer.ScrollToEnd();
+            var detached = 0;
+            foreach (var card in panel.Children)
+                card.DetachedFromVisualTree += (_, _) => detached++;
+
+            viewer.Offset = new Vector(0, 164);
+            window.UpdateLayout();
+            Assert.Same(first, list.ContainerFromIndex(0));
+            viewer.Offset = new Vector(0, 164 + 60);
             window.UpdateLayout();
             Assert.Null(list.ContainerFromIndex(0));
+            Assert.Same(second, list.ContainerFromIndex(1));
+            for (var index = 3; index < 12; index++)
+                Assert.True(list.ContainerFromIndex(index)?.IsVisible);
+
+            viewer.ScrollToEnd();
+            window.UpdateLayout();
+            Assert.Equal(0, detached);
+            Assert.Null(list.ContainerFromIndex(0));
+            Assert.True(list.ContainerFromIndex(999)?.IsVisible);
             Assert.Same(items[999], list.ContainerFromIndex(999)?.DataContext);
             Assert.InRange(panel.Children.Count, 1, 15);
 

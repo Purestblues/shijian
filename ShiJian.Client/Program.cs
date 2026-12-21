@@ -17,6 +17,16 @@ internal sealed class Program
     {
         var builder = AppBuilder.Configure<App>()
             .UsePlatformDetect()
+            .With(new Win32PlatformOptions
+            {
+                CompositionMode =
+                [
+                    Win32CompositionMode.LowLatencyDxgiSwapChain,
+                    Win32CompositionMode.WinUIComposition,
+                    Win32CompositionMode.DirectComposition,
+                    Win32CompositionMode.RedirectionSurface
+                ]
+            })
             .ConfigureFonts(fontManager =>
             {
                 fontManager.AddFontCollection(new ShiJianFontCollection());

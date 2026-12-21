@@ -29,17 +29,18 @@ public sealed class EntityCardPanel : VirtualizingPanel
 
     private void OnViewportChanged(object? sender, EffectiveViewportChangedEventArgs args)
     {
-        var previous = VisibleRows(_viewport);
+        var previous = CardRange(_viewport);
         _viewport = args.EffectiveViewport;
-        if (previous != VisibleRows(_viewport))
+        if (previous != CardRange(_viewport))
             InvalidateMeasure();
     }
 
-    private static (int Start, int End) VisibleRows(Rect viewport)
+    private (int First, int Limit) CardRange(Rect viewport)
     {
-        var first = (int)Math.Floor(viewport.Top / RowHeight);
-        var end = (int)Math.Ceiling(viewport.Bottom / RowHeight);
-        return (Math.Max(0, first - 1), end + 1);
+        // 按滚动距离逐张预取和回收，行进入视口前已完整备齐。
+        var first = (int)Math.Floor(viewport.Top / RowHeight * _columns) - _columns;
+        var limit = (int)Math.Ceiling(viewport.Bottom / RowHeight * _columns) + _columns;
+        return (Math.Max(0, first), Math.Min(Items.Count, limit));
     }
 
     protected override Size MeasureOverride(Size availableSize)
@@ -48,12 +49,12 @@ public sealed class EntityCardPanel : VirtualizingPanel
         _columns = Math.Max(1, (int)(width / MinimumWidth));
         _cardWidth = width > 0 ? AdaptiveWrapBehavior.ComputeItemWidth(width, MinimumWidth) : MinimumWidth;
         var rows = (Items.Count + _columns - 1) / _columns;
-        var (start, end) = VisibleRows(_viewport);
+        var (first, limit) = CardRange(_viewport);
         if (_viewport.Height > 0 && rows > 0 && _initialRows is { } budget)
         {
-            if (_viewport.Top <= 0 && budget < Math.Min(end, rows) && TopLevel.GetTopLevel(this) is { } root)
+            if (_viewport.Top <= 0 && budget * _columns < limit && TopLevel.GetTopLevel(this) is { } root)
             {
-                end = budget;
+                limit = budget * _columns;
                 if (!_framePending)
                 {
                     _framePending = true;
@@ -65,8 +66,6 @@ public sealed class EntityCardPanel : VirtualizingPanel
                 _initialRows = null;
             }
         }
-        var first = start * _columns;
-        var limit = Math.Min(Items.Count, end * _columns);
 
         foreach (var index in _cards.Keys.ToArray())
         {
@@ -108,8 +107,9 @@ public sealed class EntityCardPanel : VirtualizingPanel
         generator.NeedsContainer(item, index, out var key);
         var card = _pool.TryPop(out var recycled) ? recycled : generator.CreateContainer(item, index, key);
         _cards.Add(index, card);
+        if (recycled != null) card.IsVisible = true;
         generator.PrepareItemContainer(card, item, index);
-        AddInternalChild(card);
+        if (recycled == null) AddInternalChild(card);
         generator.ItemContainerPrepared(card, item, index);
         return card;
     }
@@ -119,7 +119,8 @@ public sealed class EntityCardPanel : VirtualizingPanel
         var card = _cards[index];
         _cards.Remove(index);
         ItemContainerGenerator!.ClearItemContainer(card);
-        RemoveInternalChild(card);
+        // 保留已套用的模板，避免滚动换行时反复拆装整棵卡片子树。
+        card.IsVisible = false;
         _pool.Push(card);
     }
 
@@ -127,6 +128,8 @@ public sealed class EntityCardPanel : VirtualizingPanel
     {
         foreach (var index in _cards.Keys.ToArray())
             Recycle(index);
+        while (_pool.Count > items.Count)
+            RemoveInternalChild(_pool.Pop());
         InvalidateMeasure();
     }
 
