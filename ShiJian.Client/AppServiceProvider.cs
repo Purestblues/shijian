@@ -24,6 +24,7 @@ namespace ShiJian.Client;
 [Singleton(typeof(ICategorySummaryData), typeof(ApiCategorySummaryData))]
 [Singleton(typeof(IEntityData), typeof(ApiEntityData))]
 [Singleton(typeof(IAppConfig), typeof(ApiAppConfig))]
+[Singleton(typeof(IShellLauncher), typeof(ShellLauncher))]
 [Singleton(typeof(IEntityColorStore), typeof(EntityColorStore))]
 [Singleton(typeof(IWindowStateService), typeof(WindowStateService))]
 [Singleton(typeof(WindowStateTracker))]

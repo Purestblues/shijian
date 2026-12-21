@@ -8,6 +8,9 @@ public static class ServerEndpoints
 
     public const string PluginUiPath = "/ui/";
 
+    public static bool IsDefaultLocalServer =>
+        string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("SHIJIAN_SERVER"));
+
     public static string ServerUrl =>
         Environment.GetEnvironmentVariable("SHIJIAN_SERVER") is { Length: > 0 } env ? env : DefaultServerUrl;
 

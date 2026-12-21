@@ -156,7 +156,8 @@ public class ShiJianApiClient : IShiJianApiClient
     {
         try
         {
-            using var response = await _httpClient.GetAsync("api/health");
+            using var cts = new CancellationTokenSource(TimeSpan.FromMilliseconds(2500));
+            using var response = await _httpClient.GetAsync("api/health", cts.Token);
             return response.IsSuccessStatusCode;
         }
         catch

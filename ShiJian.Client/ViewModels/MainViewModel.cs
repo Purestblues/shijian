@@ -114,7 +114,7 @@ public class MainViewModel : MainWindowModel, IToastService, INavigationService,
         });
     }
 
-    private async Task CheckConnectionAsync()
+    internal async Task CheckConnectionAsync()
     {
         try
         {
@@ -125,6 +125,7 @@ public class MainViewModel : MainWindowModel, IToastService, INavigationService,
             {
                 if (ConnectionStatus != newStatus)
                 {
+                    var wasDisconnected = ConnectionStatus == ConnectionStatus.Disconnected;
                     ConnectionStatus = newStatus;
                     if (!isConnected)
                     {
@@ -139,6 +140,11 @@ public class MainViewModel : MainWindowModel, IToastService, INavigationService,
                         catch (Exception ex)
                         {
                             Logger.Error($"重连后同步配置失败: {ex.Message}", ex);
+                        }
+
+                        if (wasDisconnected)
+                        {
+                            _ = ReloadAfterReconnectAsync();
                         }
                     }
                 }
@@ -155,6 +161,33 @@ public class MainViewModel : MainWindowModel, IToastService, INavigationService,
                 }
             });
         }
+    }
+
+    private async Task ReloadAfterReconnectAsync()
+    {
+        try
+        {
+            var tasks = new List<Task>(2);
+            if (_serviceProvider.GetService(typeof(ICategorys)) is ICategorys categories)
+            {
+                tasks.Add(categories.GetCategoriesAsync());
+            }
+            if (_serviceProvider.GetService(typeof(IWebData)) is IWebData webData)
+            {
+                tasks.Add(webData.GetWebSiteCategoriesAsync());
+            }
+
+            if (tasks.Count > 0)
+            {
+                await Task.WhenAll(tasks);
+            }
+        }
+        catch (Exception ex)
+        {
+            Logger.Error($"重连后预加载分类缓存失败: {ex.Message}", ex);
+        }
+
+        await Dispatcher.UIThread.InvokeAsync(RefreshCurrentPage);
     }
 
     public ICommand OnSelectedCommand { get; }

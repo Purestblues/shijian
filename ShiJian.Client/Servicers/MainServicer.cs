@@ -6,6 +6,7 @@ using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Threading;
 using ShiJian.Client.Platform.Abstractions.Primitives;
 using ShiJian.Client.Servicers.Instances;
+using ShiJian.Client.Servicers.Interfaces;
 using ShiJian.Client.Shared.Servicers.Interfaces;
 using ShiJian.Client.ViewModels;
 using ShiJian.Client.Views;
@@ -21,6 +22,7 @@ public class MainServicer : IMainServicer
     private readonly IThemeServicer _themeServicer;
     private readonly IMotionServicer _motionServicer;
     private readonly IWebData _webData;
+    private readonly IShellLauncher _shellLauncher;
     private readonly WindowStateTracker _windowStateTracker;
 
     public MainServicer(
@@ -31,7 +33,8 @@ public class MainServicer : IMainServicer
         IAppConfig config,
         IShutdownService shutdownService,
         ICategorys categorys,
-        IWebData webData)
+        IWebData webData,
+        IShellLauncher shellLauncher)
     {
         _themeServicer = themeServicer;
         _motionServicer = motionServicer;
@@ -41,11 +44,14 @@ public class MainServicer : IMainServicer
         _shutdownService = shutdownService;
         _categorys = categorys;
         _webData = webData;
+        _shellLauncher = shellLauncher;
     }
 
     public async Task Start()
     {
         _shutdownService.AddHandler(OnShuttingDown);
+
+        await _shellLauncher.EnsureBackendReadyAsync();
 
         // 缓存命中时两者都是同步返回，直接顺序触发，省掉 WhenAll 的状态机开销
         var configLoad = _config.LoadAsync();
