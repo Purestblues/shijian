@@ -124,7 +124,7 @@ public static class CategoryEntityViewHelper
                 : members.Sum(m => todayById.GetValueOrDefault(m.ID));
 
             var totalSec = members.Sum(m => m.TotalTime);
-            var (catId, catName, catColor, isUncat) = ResolveCategory(
+            var (catId, catName, catColor, catIcon, isUncat) = ResolveCategory(
                 primary.CategoryID, categoryMap, systemCategory, fallbackUncategorizedName);
 
             rows.Add(new CategoryEntityRow
@@ -145,6 +145,7 @@ public static class CategoryEntityViewHelper
                 CategoryId = catId,
                 CategoryName = catName,
                 CategoryColor = catColor,
+                CategoryIcon = catIcon,
                 IsUncategorized = isUncat
             });
         }
@@ -152,7 +153,7 @@ public static class CategoryEntityViewHelper
         foreach (var app in apps)
         {
             if (consumedAppIds.Contains(app.ID)) continue;
-            var (catId, catName, catColor, isUncat) = ResolveCategory(
+            var (catId, catName, catColor, catIcon, isUncat) = ResolveCategory(
                 app.CategoryID, categoryMap, systemCategory, fallbackUncategorizedName);
 
             rows.Add(new CategoryEntityRow
@@ -168,6 +169,7 @@ public static class CategoryEntityViewHelper
                 CategoryId = catId,
                 CategoryName = catName,
                 CategoryColor = catColor,
+                CategoryIcon = catIcon,
                 IsUncategorized = isUncat
             });
         }
@@ -209,7 +211,7 @@ public static class CategoryEntityViewHelper
 
     private static List<CategoryEntityRow> BuildSiteRowsCore(
         IReadOnlyCollection<WebSiteModel> sites,
-        Func<int, (int Id, string Name, string Color, bool IsUncategorized)> resolveCategory,
+        Func<int, (int Id, string Name, string Color, string? Icon, bool IsUncategorized)> resolveCategory,
         IReadOnlyList<AppMergeGroup> groups,
         EntityListModel? todayEntities)
     {
@@ -247,7 +249,7 @@ public static class CategoryEntityViewHelper
                 : members.Sum(m => todayById.GetValueOrDefault(m.ID));
 
             var totalSec = members.Sum(m => m.Duration);
-            var (catId, catName, catColor, isUncat) = resolveCategory(primary.CategoryID);
+            var (catId, catName, catColor, catIcon, isUncat) = resolveCategory(primary.CategoryID);
 
             rows.Add(new CategoryEntityRow
             {
@@ -267,6 +269,7 @@ public static class CategoryEntityViewHelper
                 CategoryId = catId,
                 CategoryName = catName,
                 CategoryColor = catColor,
+                CategoryIcon = catIcon,
                 IsUncategorized = isUncat
             });
         }
@@ -274,7 +277,7 @@ public static class CategoryEntityViewHelper
         foreach (var site in sites)
         {
             if (consumedSiteIds.Contains(site.ID)) continue;
-            var (catId, catName, catColor, isUncat) = resolveCategory(site.CategoryID);
+            var (catId, catName, catColor, catIcon, isUncat) = resolveCategory(site.CategoryID);
 
             rows.Add(new CategoryEntityRow
             {
@@ -289,6 +292,7 @@ public static class CategoryEntityViewHelper
                 CategoryId = catId,
                 CategoryName = catName,
                 CategoryColor = catColor,
+                CategoryIcon = catIcon,
                 IsUncategorized = isUncat
             });
         }
@@ -357,7 +361,7 @@ public static class CategoryEntityViewHelper
         return dict;
     }
 
-    private static (int Id, string Name, string Color, bool IsUncategorized) ResolveCategory(
+    private static (int Id, string Name, string Color, string? Icon, bool IsUncategorized) ResolveCategory(
         int categoryId,
         Dictionary<int, CategoryModel> map,
         CategoryModel? systemCategory,
@@ -366,17 +370,17 @@ public static class CategoryEntityViewHelper
         if (categoryId > 0 && map.TryGetValue(categoryId, out var cat))
         {
             var color = string.IsNullOrWhiteSpace(cat.Color) ? "#8A8A8A" : cat.Color!;
-            return (cat.ID, cat.Name ?? fallbackUncategorizedName, color, cat.IsSystem);
+            return (cat.ID, cat.Name ?? fallbackUncategorizedName, color, cat.IconFile, cat.IsSystem);
         }
         if (systemCategory != null)
         {
             var color = string.IsNullOrWhiteSpace(systemCategory.Color) ? "#8A8A8A" : systemCategory.Color!;
-            return (systemCategory.ID, systemCategory.Name ?? fallbackUncategorizedName, color, true);
+            return (systemCategory.ID, systemCategory.Name ?? fallbackUncategorizedName, color, systemCategory.IconFile, true);
         }
-        return (0, fallbackUncategorizedName, "#8A8A8A", true);
+        return (0, fallbackUncategorizedName, "#8A8A8A", null, true);
     }
 
-    private static (int Id, string Name, string Color, bool IsUncategorized) ResolveCategory(
+    private static (int Id, string Name, string Color, string? Icon, bool IsUncategorized) ResolveCategory(
         int categoryId,
         Dictionary<int, WebSiteCategoryModel> map,
         WebSiteCategoryModel? systemCategory,
@@ -385,13 +389,13 @@ public static class CategoryEntityViewHelper
         if (categoryId > 0 && map.TryGetValue(categoryId, out var cat))
         {
             var color = string.IsNullOrWhiteSpace(cat.Color) ? "#8A8A8A" : cat.Color!;
-            return (cat.ID, cat.Name ?? fallbackUncategorizedName, color, cat.IsSystem);
+            return (cat.ID, cat.Name ?? fallbackUncategorizedName, color, cat.IconFile, cat.IsSystem);
         }
         if (systemCategory != null)
         {
             var color = string.IsNullOrWhiteSpace(systemCategory.Color) ? "#8A8A8A" : systemCategory.Color!;
-            return (systemCategory.ID, systemCategory.Name ?? fallbackUncategorizedName, color, true);
+            return (systemCategory.ID, systemCategory.Name ?? fallbackUncategorizedName, color, systemCategory.IconFile, true);
         }
-        return (0, fallbackUncategorizedName, "#8A8A8A", true);
+        return (0, fallbackUncategorizedName, "#8A8A8A", null, true);
     }
 }

@@ -10,6 +10,7 @@ public class CategoryEntityRow : ModelBase
     private int _categoryId;
     private string _categoryName = string.Empty;
     private string _categoryColor = "#8A8A8A";
+    private string? _categoryIcon;
     private bool _isUncategorized;
 
     public bool IsSite { get; init; }
@@ -71,6 +72,17 @@ public class CategoryEntityRow : ModelBase
         {
             if (_categoryColor == value) return;
             _categoryColor = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public string? CategoryIcon
+    {
+        get => _categoryIcon;
+        set
+        {
+            if (_categoryIcon == value) return;
+            _categoryIcon = value;
             OnPropertyChanged();
         }
     }

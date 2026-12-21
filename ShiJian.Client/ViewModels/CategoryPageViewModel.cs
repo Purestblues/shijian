@@ -9,6 +9,7 @@ using System.Text.Json;
 using System.Windows.Input;
 using ShiJian.Client.Controls.Base;
 using ShiJian.Client.Controls.Window;
+using ShiJian.Client.Events;
 using ShiJian.Client.Foundation;
 using ShiJian.Client.Foundation.Rx;
 using ShiJian.Client.Librarys;
@@ -41,6 +42,7 @@ public class CategoryPageViewModel : CategoryPageModel
     private readonly IToastService _toastService;
     private readonly INavigationService _navigationService;
     private readonly IStateService _stateService;
+    private readonly IAppEventService? _appEventService;
 
     private List<string> _originalDirectories = new();
     private List<string> _originalUrlPatterns = new();
@@ -63,7 +65,8 @@ public class CategoryPageViewModel : CategoryPageModel
         IAppMergeService appMergeService,
         IDialogService dialogService,
         IToastService toastService,
-        IStateService stateService)
+        IStateService stateService,
+        IAppEventService? appEventService = null)
     {
         _categoryService = categorys;
         _navigationService = navigationService;
@@ -77,6 +80,7 @@ public class CategoryPageViewModel : CategoryPageModel
         _dialogService = dialogService;
         _toastService = toastService;
         _stateService = stateService;
+        _appEventService = appEventService;
         Data = new ObservableCollection<CategoryModel>();
         EditDirectories = new ObservableCollection<string>();
         EditUrlPatterns = new ObservableCollection<string>();
@@ -1138,13 +1142,19 @@ public class CategoryPageViewModel : CategoryPageModel
         try
         {
             if (row.IsSite)
+            {
                 await _webDataService.UpdateWebSitesCategoryAsync([row.PrimaryId], option.Id);
+                _appEventService?.PublishWebSiteChanged(
+                    new WebSiteModel { ID = row.PrimaryId, Title = row.Name, Domain = row.Subtitle, CategoryID = option.Id },
+                    AppChangeType.WebSiteCategory);
+            }
             else
                 await _appUpdateService.UpdateCategoryAsync(row.PrimaryId, option.Id);
 
             row.CategoryId = option.Id;
             row.CategoryName = option.Name;
             row.CategoryColor = option.Color;
+            row.CategoryIcon = option.Icon;
             row.IsUncategorized = option.IsSystem;
 
             _categoryStatsDirty = true;

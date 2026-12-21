@@ -149,6 +149,9 @@
                 <Grid ColumnDefinitions="*,Auto">
                     <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
                         <TextBlock Text="{DynamicResource SideSort}" Classes="pageTitle" VerticalAlignment="Center" />
+                        <select:TabSwitch Margin="12,0,0,0" VerticalAlignment="Center"
+                                          IsShowIcon="False" SelectedItem="{Binding BrowseMode,Mode=TwoWay}"
+                                          Options="{Binding BrowseModeOptions}" />
                     </StackPanel>
 
                     <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
@@ -165,7 +168,8 @@
                     </StackPanel>
                 </Grid>
 
-                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center"
+                            IsVisible="{Binding IsCategoryBrowseMode}">
                     <TextBlock Text="{DynamicResource SortOrder}" FontSize="12"
                                Foreground="{DynamicResource SubTextBrush}"
                                VerticalAlignment="Center" Margin="0,0,8,0" />
@@ -176,9 +180,10 @@
                 </StackPanel>
             </StackPanel>
 
-            <!-- 统一分类卡片视图（纯净归类管理） -->
+            <!-- 统一分类卡片视图（BrowseMode == 0，含空分类折叠 N7-c + 应用网站共享标签 N8） -->
             <ScrollViewer Grid.Row="1"
                           Margin="0,6,0,0"
+                          IsVisible="{Binding IsCategoryBrowseMode}"
                           HorizontalScrollBarVisibility="Disabled"
                           VerticalScrollBarVisibility="Auto">
                 <StackPanel>
@@ -435,8 +440,8 @@
                 </StackPanel>
             </ScrollViewer>
 
-            <!-- 应用 / 网站明细视图已升格为独立一级栏目「应用」，此处隐藏避免重复 -->
-            <Grid Grid.Row="1" RowDefinitions="Auto,*" IsVisible="False">
+            <!-- 应用 / 网站明细视图（BrowseMode == 1：搜索过滤排序 + 快速打标签） -->
+            <Grid Grid.Row="1" RowDefinitions="Auto,*" IsVisible="{Binding IsEntityBrowseMode}">
                 <!-- 搜索 / 类型 / 筛选 / 排序工具条 -->
                 <Grid Grid.Row="0" ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="10" Margin="0,4,0,12">
                     <input:InputBox Grid.Column="0"
@@ -695,11 +700,15 @@
                                             Click="OnTagPillClicked"
                                             PointerReleased="OnTagPillPointerReleased">
                                         <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6">
-                                            <Border Grid.Column="0" Width="8" Height="8" CornerRadius="4"
-                                                    VerticalAlignment="Center"
-                                                    Background="{Binding CategoryColor, Converter={StaticResource HextoColorConverter}}" />
+                                            <base:CategoryIndicator Grid.Column="0"
+                                                                    IconFile="{Binding CategoryIcon}"
+                                                                    ColorHex="{Binding CategoryColor}"
+                                                                    IconSize="13"
+                                                                    DotSize="7"
+                                                                    VerticalAlignment="Center" />
                                             <TextBlock Grid.Column="1" Text="{Binding CategoryName}" FontSize="11.5"
-                                                       Foreground="{DynamicResource StandardTextBrush}"
+                                                       FontWeight="Medium"
+                                                       Foreground="{DynamicResource DefaultTextBrush}"
                                                        TextTrimming="CharacterEllipsis"
                                                        VerticalAlignment="Center" />
                                             <TextBlock Grid.Column="2" Text="▾" FontSize="10"

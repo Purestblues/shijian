@@ -13,8 +13,8 @@ public class CategoryEntityViewHelperTests
     [Fact]
     public void BuildAppRows_FoldsGroups_MapsTodaySeconds_AndHandlesMixedGroups()
     {
-        var devCat = new CategoryModel { ID = 10, Name = "开发", Color = "#2563EB" };
-        var sysCat = new CategoryModel { ID = 1, Name = "系统默认", Color = "#8A8A8A", IsSystem = true };
+        var devCat = new CategoryModel { ID = 10, Name = "开发", Color = "#2563EB", IconFile = "dev.svg" };
+        var sysCat = new CategoryModel { ID = 1, Name = "系统默认", Color = "#8A8A8A", IconFile = "uncat.svg", IsSystem = true };
         var categories = new[] { devCat, sysCat };
 
         var apps = new[]
@@ -69,10 +69,12 @@ public class CategoryEntityViewHelperTests
         Assert.Contains("VS Code Helper", vscode.MemberTooltip);
         Assert.False(vscode.IsUncategorized);
         Assert.Equal("开发", vscode.CategoryName);
+        Assert.Equal("dev.svg", vscode.CategoryIcon);
 
         var notepad = Assert.Single(rows, r => r.PrimaryId == 4);
         Assert.True(notepad.IsUncategorized);
         Assert.Equal("系统默认", notepad.CategoryName);
+        Assert.Equal("uncat.svg", notepad.CategoryIcon);
 
         Assert.DoesNotContain(rows, r => r.PrimaryId == 2);
         Assert.DoesNotContain(rows, r => r.PrimaryId == 3);
@@ -177,8 +179,8 @@ public class CategoryEntityViewHelperTests
     {
         var categories = new List<CategoryModel>
         {
-            new() { ID = 1, Name = "未分类", Color = "#999999", IsSystem = true },
-            new() { ID = 2, Name = "开发", Color = "#22c55e", IsSystem = false }
+            new() { ID = 1, Name = "未分类", Color = "#999999", IconFile = "uncat.svg", IsSystem = true },
+            new() { ID = 2, Name = "开发", Color = "#22c55e", IconFile = "dev.svg", IsSystem = false }
         };
         var sites = new List<WebSiteModel>
         {
@@ -201,11 +203,13 @@ public class CategoryEntityViewHelperTests
         Assert.True(github.IsSite);
         Assert.Equal("开发", github.CategoryName);
         Assert.Equal("#22c55e", github.CategoryColor);
+        Assert.Equal("dev.svg", github.CategoryIcon);
         Assert.False(github.IsUncategorized);
         Assert.Equal(120, github.TodaySeconds);
 
         var blog = rows.First(r => r.PrimaryId == 11);
         Assert.Equal("未分类", blog.CategoryName);
+        Assert.Equal("uncat.svg", blog.CategoryIcon);
         Assert.True(blog.IsUncategorized);
     }
 }

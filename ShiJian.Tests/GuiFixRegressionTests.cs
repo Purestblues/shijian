@@ -17,6 +17,7 @@ using ShiJian.Client.Controls.List;
 using ShiJian.Client.Controls.Select;
 using ShiJian.Client.Controls.Timeline;
 using ShiJian.Client.Events;
+using ShiJian.Client.Foundation.Rx;
 using ShiJian.Client.Librarys;
 using ShiJian.Client.Librarys.Api;
 using ShiJian.Client.Librarys.Image;
@@ -1307,6 +1308,94 @@ public class GuiFixRegressionTests
 
         var detailVm = typeof(DetailPageViewModel);
         Assert.Null(detailVm.GetProperty("ClearSelectMonthDataCommand"));
+    }
+
+    [AvaloniaFact]
+    public async Task CategoryPageViewModel_AssignEntityCategoryAsync_UpdatesIconFiltersAndPublishesSiteEvent()
+    {
+        var uncat = new CategoryModel { ID = 1, Name = "未分类", Color = "#8A8A8A", IconFile = "uncat.svg", IsSystem = true };
+        var dev = new CategoryModel { ID = 2, Name = "开发", Color = "#2563EB", IconFile = "dev.svg", IsSystem = false };
+        var appEventService = new AppEventService();
+        WebSiteChangedEvent? receivedSiteEvent = null;
+        using var sub = appEventService.WebSiteChanged.Subscribe(e => receivedSiteEvent = e);
+
+        var updatedSiteCategory = (Ids: Array.Empty<int>(), CategoryId: 0);
+        var categoryService = StubProxy<ICategorys>.Create(new()
+        {
+            [nameof(ICategorys.GetCategoriesAsync)] = _ => Task.FromResult(new List<CategoryModel> { uncat, dev })
+        });
+        var appData = StubProxy<IAppData>.Create(new()
+        {
+            [nameof(IAppData.GetAllAppsAsync)] = _ => Task.FromResult<IReadOnlyCollection<AppModel>>([])
+        });
+        var webData = StubProxy<IWebData>.Create(new()
+        {
+            [nameof(IWebData.UpdateWebSitesCategoryAsync)] = args =>
+            {
+                updatedSiteCategory = ((int[])args[0]!, (int)args[1]!);
+                return Task.CompletedTask;
+            }
+        });
+        var webSiteData = StubProxy<IWebSiteData>.Create(new()
+        {
+            [nameof(IWebSiteData.GetAllWebSitesAsync)] = _ => Task.FromResult<IReadOnlyCollection<WebSiteModel>>(
+            [
+                new WebSiteModel { ID = 42, Title = "GitHub", Domain = "github.com", CategoryID = 1, Duration = 300 }
+            ])
+        });
+        var entityData = StubProxy<IEntityData>.Create(new()
+        {
+            [nameof(IEntityData.GetEntityListAsync)] = _ => Task.FromResult<EntityListModel?>(new EntityListModel { Rows = [] })
+        });
+        var appMerge = StubProxy<IAppMergeService>.Create(new()
+        {
+            [nameof(IAppMergeService.GetGroupsAsync)] = _ => Task.FromResult<IReadOnlyList<AppMergeGroup>>([])
+        });
+        var navService = StubProxy<INavigationService>.Create(new()
+        {
+            [$"get_{nameof(INavigationService.IsNavigatingBack)}"] = _ => false
+        });
+
+        using var vm = new CategoryPageViewModel(
+            categoryService,
+            navService,
+            appData,
+            StubProxy<IData>.Create(new()),
+            entityData,
+            webData,
+            webSiteData,
+            StubProxy<IAppUpdateService>.Create(new()),
+            appMerge,
+            StubProxy<IDialogService>.Create(new()),
+            StubProxy<IToastService>.Create(new()),
+            new StateService(),
+            appEventService);
+
+        vm.BrowseMode = vm.BrowseModeOptions[1];
+        vm.EntityFilterMode = vm.EntityFilterOptions[1]; // 未分类
+        await vm.OnNavigatedToAsync();
+        Dispatcher.UIThread.RunJobs();
+
+        var row = Assert.Single(vm.FilteredEntities);
+        Assert.Equal("uncat.svg", row.CategoryIcon);
+        Assert.True(row.IsUncategorized);
+
+        vm.PrepareTagPicker(row);
+        var devOption = Assert.Single(vm.TagPickerOptions, o => o.Id == 2);
+        await vm.AssignEntityCategoryAsync(devOption);
+
+        Assert.Equal([42], updatedSiteCategory.Ids);
+        Assert.Equal(2, updatedSiteCategory.CategoryId);
+        Assert.Equal(2, row.CategoryId);
+        Assert.Equal("开发", row.CategoryName);
+        Assert.Equal("#2563EB", row.CategoryColor);
+        Assert.Equal("dev.svg", row.CategoryIcon);
+        Assert.False(row.IsUncategorized);
+        Assert.Empty(vm.FilteredEntities);
+        Assert.NotNull(receivedSiteEvent);
+        Assert.Equal(42, receivedSiteEvent!.WebSite.ID);
+        Assert.Equal(2, receivedSiteEvent.WebSite.CategoryID);
+        Assert.Equal(AppChangeType.WebSiteCategory, receivedSiteEvent.ChangeType);
     }
 
     private class StubProxy<T> : DispatchProxy where T : class
