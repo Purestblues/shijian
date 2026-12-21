@@ -2,6 +2,7 @@ using System;
 using System.Collections.Specialized;
 using System.Collections.ObjectModel;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
@@ -9,6 +10,7 @@ using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using ShiJian.Client.Controls;
+using ShiJian.Client.Controls.Base;
 using ShiJian.Client.Foundation;
 using ShiJian.Client.Foundation.Rx;
 using ShiJian.Client.Librarys;
@@ -223,9 +225,10 @@ public partial class CategoryPage : TPage
             var item = new MenuItem
             {
                 ToggleType = MenuItemToggleType.Radio,
-                Header = option.Name,
+                Header = CategoryIndicator.CreateMenuHeader(option.Name, option.Icon, option.Color),
                 IsChecked = option.IsSelected
             };
+            AutomationProperties.SetName(item, option.Name);
             var captured = option;
             item.Click += (_, _) => _ = _model.AssignEntityCategoryAsync(captured);
             menu.Items.Add(item);
@@ -234,7 +237,11 @@ public partial class CategoryPage : TPage
         if (systemOption != null && !row.IsUncategorized)
         {
             menu.Items.Add(new Separator());
-            var uncategorizedItem = new MenuItem { Header = systemOption.Name };
+            var uncategorizedItem = new MenuItem
+            {
+                Header = CategoryIndicator.CreateMenuHeader(systemOption.Name, systemOption.Icon, systemOption.Color)
+            };
+            AutomationProperties.SetName(uncategorizedItem, systemOption.Name);
             var captured = systemOption;
             uncategorizedItem.Click += (_, _) => _ = _model.AssignEntityCategoryAsync(captured);
             menu.Items.Add(uncategorizedItem);

@@ -1,9 +1,11 @@
 using System;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.VisualTree;
 using ShiJian.Client.Controls;
+using ShiJian.Client.Controls.Base;
 using ShiJian.Client.Librarys;
 using ShiJian.Client.Models;
 using ShiJian.Client.ViewModels;
@@ -70,12 +72,14 @@ public partial class AppsPage : TPage
             var catRoot = new MenuItem { Header = ResourceStrings.SetCategory };
             foreach (var cat in _vm.Categories)
             {
+                var catName = cat.Name ?? ResourceStrings.SystemCategoryUncategorized;
                 var catOption = new MenuItem
                 {
-                    Header = cat.Name,
+                    Header = CategoryIndicator.CreateMenuHeader(catName, cat.IconFile, cat.Color),
                     ToggleType = MenuItemToggleType.Radio,
                     IsChecked = cat.ID == item.CategoryId
                 };
+                AutomationProperties.SetName(catOption, catName);
                 var captured = cat;
                 catOption.Click += (_, _) => _ = _vm.AssignCategoryAsync(item, captured);
                 catRoot.Items.Add(catOption);

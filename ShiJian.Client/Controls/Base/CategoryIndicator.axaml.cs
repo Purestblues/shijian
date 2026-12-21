@@ -150,4 +150,40 @@ public partial class CategoryIndicator : UserControl
 
         return new SolidColorBrush(Color.Parse("#8A8A8A"));
     }
+
+    /// <summary>
+    /// 创建带着色分类图标的菜单项 Header（避免与 Radio 选中圆点列冲突）。
+    /// </summary>
+    public static Control CreateMenuHeader(string name, string? iconFile, string? colorHex, double iconSize = 14, double dotSize = 7)
+    {
+        var panel = new StackPanel
+        {
+            Orientation = Avalonia.Layout.Orientation.Horizontal,
+            Spacing = 8,
+            VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center
+        };
+
+        var indicatorHost = new Border
+        {
+            MinWidth = Math.Max(16, iconSize),
+            VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center,
+            Child = new CategoryIndicator
+            {
+                IconFile = iconFile,
+                ColorHex = string.IsNullOrWhiteSpace(colorHex) ? "#8A8A8A" : colorHex,
+                IconSize = iconSize,
+                DotSize = dotSize,
+                HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Center,
+                VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center
+            }
+        };
+
+        panel.Children.Add(indicatorHost);
+        panel.Children.Add(new TextBlock
+        {
+            Text = name,
+            VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center
+        });
+        return panel;
+    }
 }

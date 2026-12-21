@@ -5,6 +5,7 @@ using System.Linq;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Input;
@@ -337,12 +338,14 @@ public class ContextMenuServicer : IContextMenuServicer, IDisposable
 
             foreach (var category in categories.Where(c => !c.IsSystem))
             {
+                var catName = category.Name ?? ResourceStrings.SystemCategoryUncategorized;
                 var menuItem = new MenuItem
                 {
                     ToggleType = MenuItemToggleType.Radio,
-                    Header = category.Name,
+                    Header = CategoryIndicator.CreateMenuHeader(catName, category.IconFile, category.Color),
                     IsChecked = categoryId == category.ID
                 };
+                AutomationProperties.SetName(menuItem, catName);
                 menuItem.Click += (_, _) => RunGuarded(() => SetAppCategoryAsync(appId, category));
                 setCategoryMenuItem.Items.Add(menuItem);
             }
@@ -352,10 +355,12 @@ public class ContextMenuServicer : IContextMenuServicer, IDisposable
             {
                 setCategoryMenuItem.Items.Add(new Separator());
                 var sysCategory = categories.FirstOrDefault(c => c.IsSystem);
+                var uncatName = sysCategory?.Name ?? ResourceStrings.Uncategorized;
                 var uncategorizedItem = new MenuItem
                 {
-                    Header = sysCategory?.Name ?? ResourceStrings.Uncategorized
+                    Header = CategoryIndicator.CreateMenuHeader(uncatName, sysCategory?.IconFile, sysCategory?.Color)
                 };
+                AutomationProperties.SetName(uncategorizedItem, uncatName);
                 uncategorizedItem.Click += (_, _) => RunGuarded(() => ClearAppCategoryAsync(appId));
                 setCategoryMenuItem.Items.Add(uncategorizedItem);
             }
@@ -589,12 +594,14 @@ public class ContextMenuServicer : IContextMenuServicer, IDisposable
 
             foreach (var category in categories.Where(c => !c.IsSystem))
             {
+                var catName = category.Name ?? ResourceStrings.SystemCategoryUncategorized;
                 var menuItem = new MenuItem
                 {
                     ToggleType = MenuItemToggleType.Radio,
-                    Header = category.Name,
+                    Header = CategoryIndicator.CreateMenuHeader(catName, category.IconFile, category.Color),
                     IsChecked = siteCategoryId == category.ID
                 };
+                AutomationProperties.SetName(menuItem, catName);
                 menuItem.Click += (_, _) => RunGuarded(() => SetWebSiteCategoryAsync(siteId, category.ID));
                 setCategoryMenuItem.Items.Add(menuItem);
             }
@@ -604,10 +611,12 @@ public class ContextMenuServicer : IContextMenuServicer, IDisposable
             {
                 setCategoryMenuItem.Items.Add(new Separator());
                 var sysCategory = categories.FirstOrDefault(c => c.IsSystem);
+                var uncatName = sysCategory?.Name ?? ResourceStrings.Uncategorized;
                 var uncategorizedItem = new MenuItem
                 {
-                    Header = sysCategory?.Name ?? ResourceStrings.Uncategorized
+                    Header = CategoryIndicator.CreateMenuHeader(uncatName, sysCategory?.IconFile, sysCategory?.Color)
                 };
+                AutomationProperties.SetName(uncategorizedItem, uncatName);
                 uncategorizedItem.Click += (_, _) => RunGuarded(() => ClearWebSiteCategoryAsync(siteId));
                 setCategoryMenuItem.Items.Add(uncategorizedItem);
             }

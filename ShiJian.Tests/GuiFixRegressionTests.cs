@@ -1398,6 +1398,20 @@ public class GuiFixRegressionTests
         Assert.Equal(AppChangeType.WebSiteCategory, receivedSiteEvent.ChangeType);
     }
 
+    [AvaloniaFact]
+    public void CategoryIndicator_CreateMenuHeader_IncludesIndicatorAndLabel()
+    {
+        var header = CategoryIndicator.CreateMenuHeader("开发", "dev.svg", "#2563EB");
+        var panel = Assert.IsType<StackPanel>(header);
+        var host = Assert.IsType<Border>(panel.Children[0]);
+        var indicator = Assert.IsType<CategoryIndicator>(host.Child);
+        var label = Assert.IsType<TextBlock>(panel.Children[1]);
+
+        Assert.Equal("dev.svg", indicator.IconFile);
+        Assert.Equal("#2563EB", indicator.ColorHex);
+        Assert.Equal("开发", label.Text);
+    }
+
     private class StubProxy<T> : DispatchProxy where T : class
     {
         private Dictionary<string, Func<object?[], object?>> _handlers = [];
