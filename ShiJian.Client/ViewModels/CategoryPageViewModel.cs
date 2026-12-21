@@ -1097,7 +1097,6 @@ public class CategoryPageViewModel : CategoryPageModel
         {
             1 => Librarys.EntitySortMode.TotalDuration,
             2 => Librarys.EntitySortMode.Name,
-            3 => Librarys.EntitySortMode.UncategorizedFirst,
             _ => Librarys.EntitySortMode.TodayDuration
         };
 

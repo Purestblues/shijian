@@ -167,11 +167,10 @@ public class CategoryEntityViewHelperTests
             rows, "betahelper", EntityFilterMode.All, EntitySortMode.TodayDuration);
         Assert.Equal([3], byMember.Select(r => r.PrimaryId));
 
-        // 四种排序模式
+        // 三种排序模式
         Assert.Equal([2, 1, 3], CategoryEntityViewHelper.FilterAndSort(rows, null, EntityFilterMode.All, EntitySortMode.TodayDuration).Select(r => r.PrimaryId));
         Assert.Equal([1, 3, 2], CategoryEntityViewHelper.FilterAndSort(rows, null, EntityFilterMode.All, EntitySortMode.TotalDuration).Select(r => r.PrimaryId));
         Assert.Equal([2, 3, 1], CategoryEntityViewHelper.FilterAndSort(rows, null, EntityFilterMode.All, EntitySortMode.Name).Select(r => r.PrimaryId));
-        Assert.Equal([2, 1, 3], CategoryEntityViewHelper.FilterAndSort(rows, null, EntityFilterMode.All, EntitySortMode.UncategorizedFirst).Select(r => r.PrimaryId));
     }
 
     [Fact]

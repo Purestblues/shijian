@@ -156,8 +156,7 @@ public partial class CategoryPageModel : ModelBase
     [
         new() { Id = 0, Name = ResourceStrings.SortByTodayDuration },
         new() { Id = 1, Name = ResourceStrings.SortByTotalDuration },
-        new() { Id = 2, Name = ResourceStrings.SortByName },
-        new() { Id = 3, Name = ResourceStrings.SortUncategorizedFirst }
+        new() { Id = 2, Name = ResourceStrings.SortByName }
     ];
 
     public IReadOnlyList<CategoryEntityRow> FilteredEntities { get; private set; } = [];

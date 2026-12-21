@@ -265,7 +265,6 @@ public static class ResourceStrings
     public static string FilterUncategorized => GetStringValue("FilterUncategorized");
     public static string SortByTodayDuration => GetStringValue("SortByTodayDuration");
     public static string SortByTotalDuration => GetStringValue("SortByTotalDuration");
-    public static string SortUncategorizedFirst => GetStringValue("SortUncategorizedFirst");
     public static string EntityTagChanged => GetStringValue("EntityTagChanged");
     public static string SystemCategoryUncategorized => GetStringValue("Uncategorized");
     public static string Total => GetStringValue("Total");

@@ -21,8 +21,7 @@ public enum EntitySortMode
 {
     TodayDuration = 0,
     TotalDuration = 1,
-    Name = 2,
-    UncategorizedFirst = 3
+    Name = 2
 }
 
 /// <summary>分类页快速打标签选项（供浮层共享列表渲染）</summary>
@@ -330,12 +329,6 @@ public static class CategoryEntityViewHelper
             EntitySortMode.Name => filtered
                 .OrderBy(r => r.Name, StringComparer.CurrentCultureIgnoreCase)
                 .ThenByDescending(r => r.TotalSeconds)
-                .ToList(),
-            EntitySortMode.UncategorizedFirst => filtered
-                .OrderByDescending(r => r.IsUncategorized)
-                .ThenByDescending(r => r.TodaySeconds)
-                .ThenByDescending(r => r.TotalSeconds)
-                .ThenBy(r => r.Name, StringComparer.CurrentCultureIgnoreCase)
                 .ToList(),
             _ => filtered
                 .OrderByDescending(r => r.TodaySeconds)

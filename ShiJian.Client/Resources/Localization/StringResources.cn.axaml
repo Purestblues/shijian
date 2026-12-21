@@ -521,7 +521,6 @@
     <system:String x:Key="FilterUncategorized">未分类</system:String>
     <system:String x:Key="SortByTodayDuration">今日时长</system:String>
     <system:String x:Key="SortByTotalDuration">总时长</system:String>
-    <system:String x:Key="SortUncategorizedFirst">未分类优先</system:String>
     <system:String x:Key="EntitySearchPlaceholder">搜索应用、网站或分类…</system:String>
     <system:String x:Key="EntityTagChanged">已更新分类</system:String>
     <system:String x:Key="TodayPrefix">今日</system:String>

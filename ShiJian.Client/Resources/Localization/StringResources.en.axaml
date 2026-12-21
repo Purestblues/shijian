@@ -507,7 +507,6 @@
     <system:String x:Key="FilterUncategorized">Uncategorized</system:String>
     <system:String x:Key="SortByTodayDuration">Today</system:String>
     <system:String x:Key="SortByTotalDuration">Total</system:String>
-    <system:String x:Key="SortUncategorizedFirst">Untagged first</system:String>
     <system:String x:Key="EntitySearchPlaceholder">Search apps, sites or categories…</system:String>
     <system:String x:Key="EntityTagChanged">Category updated</system:String>
     <system:String x:Key="TodayPrefix">Today</system:String>
