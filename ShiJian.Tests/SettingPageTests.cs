@@ -645,11 +645,11 @@ public class SettingPageTests
 
         Assert.Contains(cnPrompts, p => p.Prompt.Contains("分类") && p.Prompt.Contains("manage_category"));
         Assert.Contains(cnPrompts, p => p.Prompt.Contains("合并") && p.Prompt.Contains("manage_merge_group"));
-        Assert.Contains(cnPrompts, p => p.Prompt.Contains("趋势报告") && p.Prompt.Contains("get_usage_overview"));
+        Assert.Contains(cnPrompts, p => p.Prompt.Contains("趋势报告") && p.Prompt.Contains("get_usage_overview") && p.Prompt.Contains("HTML"));
 
         Assert.Contains(enPrompts, p => p.Prompt.Contains("manage_category"));
         Assert.Contains(enPrompts, p => p.Prompt.Contains("manage_merge_group"));
-        Assert.Contains(enPrompts, p => p.Prompt.Contains("get_usage_overview"));
+        Assert.Contains(enPrompts, p => p.Prompt.Contains("get_usage_overview") && p.Prompt.Contains("HTML"));
 
         var firstPrompt = vm.McpExamplePrompts[0];
         vm.CopyMcpExamplePromptCommand.Execute(firstPrompt.Prompt);

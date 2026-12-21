@@ -1506,7 +1506,7 @@ public class SettingPageViewModel : SettingPageModel
                     "Trend Report",
                     "Write Recent Computer Usage Trend Report",
                     "Aggregate 7-day and 30-day overviews, daily timelines, and category deltas into a structured trend report.",
-                    "Use ShiJian MCP to fetch my screen-time data for the past 7 days and past 30 days (using get_usage_overview with compare_previous enabled, daily get_usage_timeline, and get_category_breakdown). Write a structured usage trend report covering total & daily average changes, category share and period-over-period shifts, top apps & websites, workday vs. weekend rhythm, and 3 concrete suggestions for improving focus and routine."),
+                    "Use ShiJian MCP to fetch my screen-time data for the past 7 days and past 30 days (using get_usage_overview with compare_previous enabled, daily get_usage_timeline, and get_category_breakdown). Write a structured usage trend report covering total & daily average changes, category share and period-over-period shifts, top apps & websites, workday vs. weekend rhythm, and 3 concrete suggestions for improving focus and routine. Finally, deliver the report as a clean, visual HTML report with charts."),
                 Create(
                     "daily_focus_review",
                     "Focus Review",
@@ -1541,7 +1541,7 @@ public class SettingPageViewModel : SettingPageModel
                 "趋势报告",
                 "撰写近期电脑使用情况趋势报告",
                 "汇总近 7 天与近 30 天的总览、每日趋势与分类环比，生成结构化复盘报告。",
-                "请通过时见 MCP 查询我最近 7 天和最近 30 天的屏幕使用数据（调用 get_usage_overview 并开启 compare_previous 环比、get_usage_timeline 按天分桶、get_category_breakdown 查看分类占比）。帮我撰写一份近期电脑使用情况趋势报告，包含：总时长与日均变化、核心分类占比及环比升降、高频应用与网站 Top 榜、工作日与周末节律差异，以及 3 条具体的效率与作息优化建议。"),
+                "请通过时见 MCP 查询我最近 7 天和最近 30 天的屏幕使用数据（调用 get_usage_overview 并开启 compare_previous 环比、get_usage_timeline 按天分桶、get_category_breakdown 查看分类占比）。帮我撰写一份近期电脑使用情况趋势报告，包含：总时长与日均变化、核心分类占比及环比升降、高频应用与网站 Top 榜、工作日与周末节律差异，以及 3 条具体的效率与作息优化建议；最终请交付一份结构清晰、带可视化图表的 HTML 报告。"),
             Create(
                 "daily_focus_review",
                 "专注复盘",
