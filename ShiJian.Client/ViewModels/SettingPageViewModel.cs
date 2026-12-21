@@ -122,6 +122,7 @@ public class SettingPageViewModel : SettingPageModel
         ToggleMcpTokenVisibilityCommand = AsyncRelayCommand.Create<object>(_ => { McpTokenRevealed = !McpTokenRevealed; }).DisposeWith(Disposables);
         RegenerateMcpTokenCommand = AsyncRelayCommand.CreateFromTask(OnRegenerateMcpTokenAsync).DisposeWith(Disposables);
         CopyMcpPromptCommand = AsyncRelayCommand.CreateFromTask(_ => CopyMcpPromptAsync()).DisposeWith(Disposables);
+        CopyMcpExamplePromptCommand = AsyncRelayCommand.CreateFromTask<object>(OnCopyMcpExamplePromptAsync).DisposeWith(Disposables);
 
         appConfig.ConfigChanged += OnConfigChanged;
 
@@ -178,6 +179,7 @@ public class SettingPageViewModel : SettingPageModel
     public ICommand ToggleMcpTokenVisibilityCommand { get; }
     public ICommand RegenerateMcpTokenCommand { get; }
     public ICommand CopyMcpPromptCommand { get; }
+    public ICommand CopyMcpExamplePromptCommand { get; }
 
     /// <summary>进设置页时恢复分页状态并刷新一次（应用表可能在别的页面里改过）</summary>
     public override async Task OnNavigatedToAsync()
@@ -1443,6 +1445,15 @@ public class SettingPageViewModel : SettingPageModel
         await CopyTextAsync(McpInstallPrompt);
     }
 
+    private async Task OnCopyMcpExamplePromptAsync(object? parameter)
+    {
+        var text = parameter is McpExamplePromptItem item
+            ? item.Prompt
+            : parameter?.ToString() ?? string.Empty;
+        if (string.IsNullOrWhiteSpace(text)) return;
+        await CopyTextAsync(text);
+    }
+
     private void RefreshMcpDerivedViews()
     {
         var serverBase = ServerEndpoints.ServerUrl.TrimEnd('/');
@@ -1459,6 +1470,91 @@ public class SettingPageViewModel : SettingPageModel
         var isEnglish = !CultureInfo.CurrentUICulture.TwoLetterISOLanguageName
             .Equals("zh", StringComparison.OrdinalIgnoreCase);
         McpInstallPrompt = BuildMcpInstallPrompt(httpUrl, stdioPath, serverBase, McpEnabled, McpToken, isEnglish);
+        McpExamplePrompts = new ObservableCollection<McpExamplePromptItem>(BuildMcpExamplePrompts(isEnglish));
+    }
+
+    public static IReadOnlyList<McpExamplePromptItem> BuildMcpExamplePrompts(bool isEnglish = false)
+    {
+        McpExamplePromptItem Create(string key, string tag, string title, string description, string prompt) => new()
+        {
+            Key = key,
+            Tag = tag,
+            Title = title,
+            Description = description,
+            Prompt = prompt,
+            CopyAutomationName = isEnglish ? $"Copy prompt: {title}" : $"复制提示词：{title}"
+        };
+
+        if (isEnglish)
+        {
+            return
+            [
+                Create(
+                    "auto_categorize",
+                    "Categorize",
+                    "Auto-Create Categories & Classify Apps/Sites",
+                    "Scan recorded apps and websites, propose a clean category taxonomy with matching rules, and classify them in batches.",
+                    "Use ShiJian MCP to read my existing categories (list_categories), apps (list_apps), and websites (list_websites). Propose a clean, practical category structure tailored to my usage (reusing or adding categories with suitable names, colors, and directory/URL rules) and show me the planned mapping for confirmation first. Once I approve, create the categories and assign apps/websites in batches using manage_category, assign_apps_category, and assign_sites_category, then summarize the results."),
+                Create(
+                    "auto_merge_groups",
+                    "Merge Groups",
+                    "Auto-Merge Related App & Site Groups",
+                    "Detect multiple processes of the same product or matching desktop and web apps, and organize them into merge groups.",
+                    "Use ShiJian MCP to inspect my apps (list_apps), websites (list_websites), and existing merge groups (list_merge_groups). Identify related processes belonging to the same product (such as main app, helpers, updaters, or multiple versions) as well as desktop apps and matching web apps that can be merged together. Present the proposed groups, primary_ref, and members for my approval, then apply them via manage_merge_group."),
+                Create(
+                    "usage_trend_report",
+                    "Trend Report",
+                    "Write Recent Computer Usage Trend Report",
+                    "Aggregate 7-day and 30-day overviews, daily timelines, and category deltas into a structured trend report.",
+                    "Use ShiJian MCP to fetch my screen-time data for the past 7 days and past 30 days (using get_usage_overview with compare_previous enabled, daily get_usage_timeline, and get_category_breakdown). Write a structured usage trend report covering total & daily average changes, category share and period-over-period shifts, top apps & websites, workday vs. weekend rhythm, and 3 concrete suggestions for improving focus and routine."),
+                Create(
+                    "daily_focus_review",
+                    "Focus Review",
+                    "Deep-Dive Daily Focus & Distraction Review",
+                    "Inspect app sessions and web browsing logs to uncover deep-work blocks and context-switching triggers.",
+                    "Use ShiJian MCP to inspect my hourly timeline (get_usage_timeline), app sessions (get_app_sessions), and web browsing logs (get_web_browse_logs) for yesterday (or my most recent full workday). Review my focus quality by identifying my longest deep-work blocks, peak distraction windows, frequent context-switching triggers, and a concise timeline of high- and low-focus periods."),
+                Create(
+                    "cleanup_ignore_rules",
+                    "Noise Cleanup",
+                    "Clean Up Noise Processes & Ignore Rules",
+                    "Spot system utilities, background popups, or noisy URLs and append confirmed entries to ignore rules.",
+                    "Use ShiJian MCP to read my current filter settings (get_settings) along with recorded apps and websites (list_apps, list_websites). Identify likely noise entries such as system utilities, background popups, shell hosts, or irrelevant URLs, and present a categorized ignore list with reasons. After I confirm, add the approved items using update_settings.")
+            ];
+        }
+
+        return
+        [
+            Create(
+                "auto_categorize",
+                "分类整理",
+                "自动建立分类并归类应用与网站",
+                "扫描现有应用与网站，规划清晰的分类体系与匹配规则，并批量完成归类。",
+                "请通过时见 MCP 读取我现有的分类（list_categories）以及已记录的应用（list_apps）和网站（list_websites）。先结合我的常用软件和网站，帮我规划一套清晰实用的分类体系（可保留或补充现有分类，并为新分类配置合适的名称、颜色及目录/URL 匹配规则），列出拟新建分类与归类映射表向我确认；我确认后再调用 manage_category、assign_apps_category 和 assign_sites_category 批量完成创建与归类，并汇报整理结果。"),
+            Create(
+                "auto_merge_groups",
+                "程序合并",
+                "自动合并相关程序与网站组",
+                "识别同一软件的多个进程或桌面端与网页端，整理并创建子母程序合并组。",
+                "请通过时见 MCP 获取我当前的应用列表（list_apps）、网站列表（list_websites）和已有合并组（list_merge_groups）。帮我找出属于同一产品的多个相关进程（如主程序、安装器、助手、不同版本）以及可跨端合并的桌面应用与对应网页端，给出建议合并分组、主成员（primary_ref）和成员列表；经我确认后，调用 manage_merge_group 逐一创建或更新合并组。"),
+            Create(
+                "usage_trend_report",
+                "趋势报告",
+                "撰写近期电脑使用情况趋势报告",
+                "汇总近 7 天与近 30 天的总览、每日趋势与分类环比，生成结构化复盘报告。",
+                "请通过时见 MCP 查询我最近 7 天和最近 30 天的屏幕使用数据（调用 get_usage_overview 并开启 compare_previous 环比、get_usage_timeline 按天分桶、get_category_breakdown 查看分类占比）。帮我撰写一份近期电脑使用情况趋势报告，包含：总时长与日均变化、核心分类占比及环比升降、高频应用与网站 Top 榜、工作日与周末节律差异，以及 3 条具体的效率与作息优化建议。"),
+            Create(
+                "daily_focus_review",
+                "专注复盘",
+                "复盘单日专注与分心时段",
+                "结合应用会话片段与网页浏览流水，分析深度工作段与高频切换干扰源。",
+                "请通过时见 MCP 读取我昨天（或最近一个完整工作日）的 24 小时分布（get_usage_timeline）、应用会话明细（get_app_sessions）和网页浏览记录（get_web_browse_logs）。帮我复盘当天的专注表现：找出最长的连续深度工作时段、最容易发生高频窗口切换和分心的时段及诱因，并以时间线形式总结我的效率高峰与低谷。"),
+            Create(
+                "cleanup_ignore_rules",
+                "过滤降噪",
+                "清理噪音进程与优化忽略规则",
+                "排查系统组件、后台弹窗等无意义记录，按需追加到统计忽略列表。",
+                "请通过时见 MCP 读取当前系统过滤配置（get_settings）以及已记录的应用和网站（list_apps、list_websites）。帮我筛选出疑似系统组件、后台弹窗、锁屏/桌面宿主或无需统计的噪音进程与 URL，按类别整理建议忽略清单并说明原因；经我确认后，调用 update_settings 将确认项追加到忽略列表。")
+        ];
     }
 
     public static string GenerateMcpToken()

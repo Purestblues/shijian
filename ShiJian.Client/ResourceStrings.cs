@@ -315,6 +315,8 @@ public static class ResourceStrings
     public static string McpTokenRegeneratedToast => GetStringValue("McpTokenRegeneratedToast");
     public static string McpEnableFirstToast => GetStringValue("McpEnableFirstToast");
     public static string McpPromptDisabledPreview => GetStringValue("McpPromptDisabledPreview");
+    public static string McpExamplePromptsTitle => GetStringValue("McpExamplePromptsTitle");
+    public static string McpExamplePromptsDesc => GetStringValue("McpExamplePromptsDesc");
     public static string ChartPeakPeriod => GetStringValue("ChartPeakPeriod");
     public static string ChartDailyAverage => GetStringValue("ChartDailyAverage");
     public static string ChartMonthlyAverage => GetStringValue("ChartMonthlyAverage");

@@ -65,6 +65,7 @@ public partial class SettingPageModel : ModelBase
     private string _mcpStdioCommand = string.Empty;
     private string _mcpStatusText = string.Empty;
     private string _mcpInstallPrompt = string.Empty;
+    private ObservableCollection<McpExamplePromptItem> _mcpExamplePrompts = [];
 
     public object? Data
     {
@@ -686,6 +687,17 @@ public partial class SettingPageModel : ModelBase
         {
             if (_mcpInstallPrompt == value) return;
             _mcpInstallPrompt = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public ObservableCollection<McpExamplePromptItem> McpExamplePrompts
+    {
+        get => _mcpExamplePrompts;
+        set
+        {
+            if (_mcpExamplePrompts == value) return;
+            _mcpExamplePrompts = value;
             OnPropertyChanged();
         }
     }

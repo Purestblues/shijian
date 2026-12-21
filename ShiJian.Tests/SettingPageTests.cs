@@ -515,7 +515,9 @@ public class SettingPageTests
         Dictionary<string, Func<object?[], object?>>? webDataHandlers = null,
         Dictionary<string, Func<object?[], object?>>? apiHandlers = null,
         Dictionary<string, Func<object?[], object?>>? appDataHandlers = null,
-        Dictionary<string, Func<object?[], object?>>? webSiteDataHandlers = null)
+        Dictionary<string, Func<object?[], object?>>? webSiteDataHandlers = null,
+        Dictionary<string, Func<object?[], object?>>? clipboardHandlers = null,
+        Dictionary<string, Func<object?[], object?>>? toastHandlers = null)
     {
         var config = new ConfigModel();
         var appConfig = StubProxy<ShiJian.Client.Shared.Servicers.Interfaces.IAppConfig>.Create(new Dictionary<string, Func<object?[], object?>>
@@ -523,7 +525,7 @@ public class SettingPageTests
             [nameof(ShiJian.Client.Shared.Servicers.Interfaces.IAppConfig.GetConfig)] = _ => config,
             [nameof(ShiJian.Client.Shared.Servicers.Interfaces.IAppConfig.SaveAsync)] = _ => Task.CompletedTask
         });
-        var toast = StubProxy<ShiJian.Client.Servicers.Interfaces.IToastService>.Create(new());
+        var toast = StubProxy<ShiJian.Client.Servicers.Interfaces.IToastService>.Create(toastHandlers ?? []);
         var data = StubProxy<ShiJian.Client.Shared.Servicers.Interfaces.IData>.Create(dataHandlers ?? []);
         var webData = StubProxy<ShiJian.Client.Shared.Servicers.Interfaces.IWebData>.Create(webDataHandlers ?? []);
         var appData = StubProxy<ShiJian.Client.Shared.Servicers.Interfaces.IAppData>.Create(appDataHandlers ?? []);
@@ -537,7 +539,7 @@ public class SettingPageTests
         var nav = StubProxy<ShiJian.Client.Servicers.Interfaces.INavigationService>.Create(new());
         var state = StubProxy<ShiJian.Client.Servicers.Interfaces.IStateService>.Create(new());
         var apiClient = StubProxy<ShiJian.Client.Librarys.Api.IShiJianApiClient>.Create(apiHandlers ?? []);
-        var clipboard = StubProxy<ShiJian.Client.Servicers.Interfaces.IClipboardService>.Create(new());
+        var clipboard = StubProxy<ShiJian.Client.Servicers.Interfaces.IClipboardService>.Create(clipboardHandlers ?? []);
 
         return new ShiJian.Client.ViewModels.SettingPageViewModel(
             appConfig, toast, data, webData, appData, webSiteData,
@@ -596,6 +598,64 @@ public class SettingPageTests
         Assert.Contains("Priority", enPrompt);
         Assert.Contains("READ-ONLY", enPrompt);
         Assert.Contains(vm.McpToken, enPrompt);
+    }
+
+    [Fact]
+    public void SettingPageViewModel_ProvidesBilingualMcpExamplePrompts_AndCopiesPromptToClipboard()
+    {
+        string? copiedText = null;
+        var successToastCount = 0;
+        var clipboardHandlers = new Dictionary<string, Func<object?[], object?>>
+        {
+            [nameof(ShiJian.Client.Servicers.Interfaces.IClipboardService.SetTextAsync)] = args =>
+            {
+                copiedText = args.Length > 0 ? args[0]?.ToString() : null;
+                return Task.CompletedTask;
+            }
+        };
+        var toastHandlers = new Dictionary<string, Func<object?[], object?>>
+        {
+            [nameof(ShiJian.Client.Servicers.Interfaces.IToastService.Success)] = _ =>
+            {
+                successToastCount++;
+                return null;
+            }
+        };
+
+        var vm = CreateViewModel(clipboardHandlers: clipboardHandlers, toastHandlers: toastHandlers);
+
+        Assert.False(vm.McpEnabled);
+        Assert.Equal(5, vm.McpExamplePrompts.Count);
+
+        var cnPrompts = SettingPageViewModel.BuildMcpExamplePrompts(isEnglish: false);
+        var enPrompts = SettingPageViewModel.BuildMcpExamplePrompts(isEnglish: true);
+
+        Assert.Equal(5, cnPrompts.Count);
+        Assert.Equal(5, enPrompts.Count);
+
+        foreach (var item in cnPrompts.Concat(enPrompts))
+        {
+            Assert.False(string.IsNullOrWhiteSpace(item.Key));
+            Assert.False(string.IsNullOrWhiteSpace(item.Tag));
+            Assert.False(string.IsNullOrWhiteSpace(item.Title));
+            Assert.False(string.IsNullOrWhiteSpace(item.Description));
+            Assert.False(string.IsNullOrWhiteSpace(item.Prompt));
+            Assert.False(string.IsNullOrWhiteSpace(item.CopyAutomationName));
+        }
+
+        Assert.Contains(cnPrompts, p => p.Prompt.Contains("分类") && p.Prompt.Contains("manage_category"));
+        Assert.Contains(cnPrompts, p => p.Prompt.Contains("合并") && p.Prompt.Contains("manage_merge_group"));
+        Assert.Contains(cnPrompts, p => p.Prompt.Contains("趋势报告") && p.Prompt.Contains("get_usage_overview"));
+
+        Assert.Contains(enPrompts, p => p.Prompt.Contains("manage_category"));
+        Assert.Contains(enPrompts, p => p.Prompt.Contains("manage_merge_group"));
+        Assert.Contains(enPrompts, p => p.Prompt.Contains("get_usage_overview"));
+
+        var firstPrompt = vm.McpExamplePrompts[0];
+        vm.CopyMcpExamplePromptCommand.Execute(firstPrompt.Prompt);
+
+        Assert.Equal(firstPrompt.Prompt, copiedText);
+        Assert.Equal(1, successToastCount);
     }
 
     private class StubProxy<T> : DispatchProxy where T : class

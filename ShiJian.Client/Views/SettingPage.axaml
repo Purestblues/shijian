@@ -814,6 +814,85 @@
                                      FontSize="12" />
                         </StackPanel>
                     </Border>
+
+                    <!-- 常用操作示例提示词 -->
+                    <Border AutomationProperties.AutomationId="McpExamplePromptsCard"
+                            Background="{DynamicResource CardBgBrush}"
+                            CornerRadius="{StaticResource RadiusMedium}"
+                            BorderBrush="{DynamicResource CardBorderBrush}"
+                            BorderThickness="1"
+                            Padding="16,14">
+                        <StackPanel Spacing="12">
+                            <StackPanel Spacing="3">
+                                <TextBlock Text="{DynamicResource McpExamplePromptsTitle}" Classes="cardTitle" />
+                                <TextBlock Text="{DynamicResource McpExamplePromptsDesc}" Classes="caption"
+                                           TextWrapping="Wrap" />
+                            </StackPanel>
+
+                            <ItemsControl ItemsSource="{Binding McpExamplePrompts}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <StackPanel Spacing="10" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="models:McpExamplePromptItem">
+                                        <Border Background="{DynamicResource Surface2Brush}"
+                                                BorderBrush="{DynamicResource DividerSubtleBrush}"
+                                                BorderThickness="1"
+                                                CornerRadius="8"
+                                                Padding="14,12">
+                                            <StackPanel Spacing="8">
+                                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                                                    <StackPanel Grid.Column="0" Spacing="3" VerticalAlignment="Center">
+                                                        <WrapPanel Orientation="Horizontal">
+                                                            <TextBlock Text="{Binding Title}"
+                                                                       FontSize="13.5"
+                                                                       FontWeight="SemiBold"
+                                                                       Foreground="{DynamicResource DefaultTextBrush}"
+                                                                       VerticalAlignment="Center"
+                                                                       TextWrapping="Wrap"
+                                                                       Margin="0,0,8,0" />
+                                                            <Border Background="{DynamicResource ThemeTintBrush}"
+                                                                    CornerRadius="{StaticResource RadiusSmall}"
+                                                                    Padding="8,2"
+                                                                    VerticalAlignment="Center">
+                                                                <TextBlock Text="{Binding Tag}"
+                                                                           FontSize="11"
+                                                                           Foreground="{DynamicResource ThemeBrush}" />
+                                                            </Border>
+                                                        </WrapPanel>
+                                                        <TextBlock Text="{Binding Description}"
+                                                                   FontSize="12"
+                                                                   Foreground="{DynamicResource SubTextBrush}"
+                                                                   TextWrapping="Wrap" />
+                                                    </StackPanel>
+                                                    <Btn:Button Grid.Column="1"
+                                                                Content="{DynamicResource McpCopy}"
+                                                                Height="30" Padding="12,0" FontSize="12"
+                                                                VerticalAlignment="Center"
+                                                                AutomationProperties.Name="{Binding CopyAutomationName}"
+                                                                Command="{Binding #TabPanelAiMcp.((model:SettingPageViewModel)DataContext).CopyMcpExamplePromptCommand}"
+                                                                CommandParameter="{Binding Prompt}" />
+                                                </Grid>
+                                                <Border Background="{DynamicResource CardBgBrush}"
+                                                        BorderBrush="{DynamicResource DividerSubtleBrush}"
+                                                        BorderThickness="1"
+                                                        CornerRadius="6"
+                                                        Padding="10,8">
+                                                    <TextBlock Text="{Binding Prompt}"
+                                                               FontSize="12"
+                                                               LineHeight="19"
+                                                               Foreground="{DynamicResource StandardTextBrush}"
+                                                               TextWrapping="Wrap" />
+                                                </Border>
+                                            </StackPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </Border>
                 </StackPanel>
             </StackPanel>
         </ScrollViewer>

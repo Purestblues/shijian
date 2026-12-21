@@ -641,6 +641,8 @@
     <system:String x:Key="McpCopyPrompt">复制安装提示词</system:String>
     <system:String x:Key="McpRedlineNotice">安全红线：所有原始使用流水绝对只读，绝不开放篡改或删除；WebDAV 云同步配置及密码、备份覆盖导入与回滚均对 MCP 屏蔽。</system:String>
     <system:String x:Key="McpPromptDisabledPreview">开启上方的「启用 MCP 服务」后，此处将自动生成包含本机真实地址与 Bearer Token 的全自动安装提示词。</system:String>
+    <system:String x:Key="McpExamplePromptsTitle">常用操作示例提示词</system:String>
+    <system:String x:Key="McpExamplePromptsDesc">配置完成后，可直接复制以下提示词发给 AI Agent，让它调用时见 MCP 协助整理分类、合并程序组或撰写使用报告。</system:String>
 
     <!-- 统计页看板 -->
     <system:String x:Key="ChartPeakPeriod">峰值时段</system:String>

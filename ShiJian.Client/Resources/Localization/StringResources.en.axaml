@@ -627,6 +627,8 @@ Choose restore mode (an automatic local rollback point is saved before import):<
     <system:String x:Key="McpCopyPrompt">Copy Setup Prompt</system:String>
     <system:String x:Key="McpRedlineNotice">Safety boundary: Raw usage logs are strictly read-only; WebDAV credentials and backup overwrite/rollback are excluded from MCP.</system:String>
     <system:String x:Key="McpPromptDisabledPreview">Enable MCP above to generate the full auto-setup prompt with your local endpoint and Bearer token.</system:String>
+    <system:String x:Key="McpExamplePromptsTitle">Example Prompts</system:String>
+    <system:String x:Key="McpExamplePromptsDesc">Once connected, copy any prompt below and send it to your AI agent to organize categories, merge related groups, or generate usage reports via ShiJian MCP.</system:String>
 
     <!-- Statistics Dashboard -->
     <system:String x:Key="ChartPeakPeriod">Peak Period</system:String>
