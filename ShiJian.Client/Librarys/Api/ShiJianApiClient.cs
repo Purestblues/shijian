@@ -278,6 +278,15 @@ public class ShiJianApiClient : IShiJianApiClient
             TzQuery(SummaryQuery($"api/category/web/{categoryId}/summary", start, end, prevStart, prevEnd)),
             cancellationToken);
 
+    public Task<EntityLifetimeStatsModel?> GetCategoryLifetimeStatsAsync(int categoryId, CancellationToken cancellationToken = default) =>
+        GetOptionalAsync<EntityLifetimeStatsModel>(TzQuery($"api/category/{categoryId}/lifetime"), cancellationToken);
+
+    public Task<EntityLifetimeStatsModel?> GetAppCategoryLifetimeStatsAsync(int categoryId, CancellationToken cancellationToken = default) =>
+        GetOptionalAsync<EntityLifetimeStatsModel>(TzQuery($"api/category/app/{categoryId}/lifetime"), cancellationToken);
+
+    public Task<EntityLifetimeStatsModel?> GetWebCategoryLifetimeStatsAsync(int categoryId, CancellationToken cancellationToken = default) =>
+        GetOptionalAsync<EntityLifetimeStatsModel>(TzQuery($"api/category/web/{categoryId}/lifetime"), cancellationToken);
+
     private static string SummaryQuery(string basePath, DateTime start, DateTime end, DateTime? prevStart, DateTime? prevEnd)
     {
         var s = $"?start={Uri.EscapeDataString(start.ToString("yyyy-MM-ddTHH:mm:ss"))}&end={Uri.EscapeDataString(end.ToString("yyyy-MM-ddTHH:mm:ss"))}";

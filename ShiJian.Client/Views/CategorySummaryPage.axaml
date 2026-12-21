@@ -5,80 +5,23 @@
              mc:Ignorable="d" d:DesignWidth="900" d:DesignHeight="700"
              xmlns:vm="using:ShiJian.Client.ViewModels"
              xmlns:base="using:ShiJian.Client.Controls.Base"
+             xmlns:btn="using:ShiJian.Client.Controls.Button"
              xmlns:s="using:ShiJian.Client.Controls.Select"
              xmlns:conv="using:ShiJian.Client.Controls.Converters"
              xmlns:charts="using:ShiJian.Client.Controls.Charts"
+             xmlns:DatePickerBar="using:ShiJian.Client.Controls.DatePickerBar"
              Foreground="{DynamicResource StandardTextBrush}"
              Background="Transparent"
              x:DataType="vm:CategorySummaryPageViewModel"
              x:Class="ShiJian.Client.Views.CategorySummaryPage">
 
-    <UserControl.Styles>
-        <Style Selector="Button.cat-chip">
-            <Setter Property="Background" Value="Transparent" />
-            <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="BorderBrush" Value="{DynamicResource DividerSubtleBrush}" />
-            <Setter Property="CornerRadius" Value="999" />
-            <Setter Property="Padding" Value="14,6" />
-            <Setter Property="Margin" Value="0,0,8,8" />
-            <Setter Property="Cursor" Value="Hand" />
-            <Setter Property="MinHeight" Value="30" />
-            <Setter Property="RenderTransform" Value="scale(1)" />
-            <Setter Property="RenderTransformOrigin" Value="50%,50%" />
-            <Setter Property="Transitions">
-                <Transitions>
-                    <BrushTransition Property="BorderBrush" Duration="0:0:0.15" Easing="0.40,0,0.20,1" />
-                    <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.09" Easing="0.40,0,0.20,1" />
-                </Transitions>
-            </Setter>
-        </Style>
-        <Style Selector="Button.cat-chip /template/ ContentPresenter">
-            <Setter Property="CornerRadius" Value="999" />
-            <Setter Property="Background" Value="Transparent" />
-            <Setter Property="Transitions">
-                <Transitions>
-                    <BrushTransition Property="Background" Duration="0:0:0.15" Easing="0.40,0,0.20,1" />
-                </Transitions>
-            </Setter>
-        </Style>
-        <Style Selector="Button.cat-chip TextBlock">
-            <Setter Property="Foreground" Value="{DynamicResource SubTextBrush}" />
-            <Setter Property="Transitions">
-                <Transitions>
-                    <BrushTransition Property="Foreground" Duration="0:0:0.15" Easing="0.40,0,0.20,1" />
-                </Transitions>
-            </Setter>
-        </Style>
-        <Style Selector="Button.cat-chip:pointerover /template/ ContentPresenter">
-            <Setter Property="Background" Value="{DynamicResource HoverBackgroundBrush}" />
-        </Style>
-        <Style Selector="Button.cat-chip:pointerover TextBlock">
-            <Setter Property="Foreground" Value="{DynamicResource DefaultTextBrush}" />
-        </Style>
-        <Style Selector="Button.cat-chip:pressed">
-            <Setter Property="RenderTransform" Value="scale(0.96)" />
-        </Style>
-        <Style Selector="Button.cat-chip.active /template/ ContentPresenter">
-            <Setter Property="Background" Value="{DynamicResource ThemeBrush}" />
-        </Style>
-        <Style Selector="Button.cat-chip.active">
-            <Setter Property="BorderBrush" Value="{DynamicResource ThemeBrush}" />
-        </Style>
-        <Style Selector="Button.cat-chip.active TextBlock">
-            <Setter Property="FontWeight" Value="SemiBold" />
-            <Setter Property="Foreground" Value="{DynamicResource OnBrandBrush}" />
-        </Style>
-
-        <Style Selector="Border.diff-pill">
-            <Setter Property="Padding" Value="7,2" />
-            <Setter Property="CornerRadius" Value="{StaticResource RadiusSmall}" />
-            <Setter Property="HorizontalAlignment" Value="Left" />
-        </Style>
-    </UserControl.Styles>
+    <UserControl.Resources>
+        <conv:HextoColorConverter x:Key="HexToColor" />
+    </UserControl.Resources>
 
     <StackPanel Margin="24,10,24,64">
 
-        <!-- 标题 + 应用/网站切换 -->
+        <!-- 标题 + 全部/应用/网站切换 -->
         <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,5,0,20">
             <TextBlock Grid.Column="0"
                        Text="{DynamicResource CategorySummary}"
@@ -91,209 +34,337 @@
                          Options="{Binding KindOptions}" />
         </Grid>
 
-        <!-- 分类切换标签行：窄窗口自动换行而非横向裁切 -->
-        <ItemsControl ItemsSource="{Binding CurrentCategories}" Margin="0,0,0,10">
-            <ItemsControl.ItemsPanel>
-                <ItemsPanelTemplate>
-                    <WrapPanel />
-                </ItemsPanelTemplate>
-            </ItemsControl.ItemsPanel>
-            <ItemsControl.ItemTemplate>
-                <DataTemplate DataType="vm:CategoryChip">
-                    <Button Classes="cat-chip"
-                            Classes.active="{Binding IsActive}"
-                            Command="{Binding $parent[UserControl].((vm:CategorySummaryPageViewModel)DataContext).SwitchCategoryCommand}"
-                            CommandParameter="{Binding}">
-                        <TextBlock Text="{Binding Name}"
-                                   FontSize="13"
-                                   VerticalAlignment="Center" />
-                    </Button>
-                </DataTemplate>
-            </ItemsControl.ItemTemplate>
-        </ItemsControl>
+        <!-- 基本信息卡（1:1 对齐应用详情页） -->
+        <Border Background="{DynamicResource CardBgBrush}"
+                BorderBrush="{DynamicResource CardBorderBrush}"
+                BorderThickness="1"
+                CornerRadius="{StaticResource RadiusMedium}"
+                Padding="24,20">
 
-        <StackPanel Spacing="16">
+            <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto">
 
-            <!-- 周期概览（统一 .statCard 四卡布局） -->
-            <Grid ColumnDefinitions="*,12,*,12,*,12,*">
-
-                <!-- 总使用时长 -->
-                <Border Grid.Column="0" Classes="statCard">
-                    <StackPanel>
-                        <StackPanel Orientation="Horizontal" Spacing="5">
-                            <base:Icon IconType="Stopwatch" FontSize="12"
-                                       Foreground="{DynamicResource SubTextBrush}" VerticalAlignment="Center" />
-                            <TextBlock Classes="cardCaption" Text="{DynamicResource CategoryTotalUsage}"
-                                       VerticalAlignment="Center" />
-                        </StackPanel>
-                        <TextBlock Classes="statValue" Margin="0,6,0,0"
-                                   Text="{Binding TotalText}" />
-                        <Border Classes="diff-pill" Margin="0,4,0,0"
-                                IsVisible="{Binding IsDiffVisible}"
-                                Background="{DynamicResource ThemeTintBrush}">
-                            <StackPanel Orientation="Horizontal" Spacing="3" VerticalAlignment="Center">
-                                <base:Icon IconType="ArrowUp8" FontSize="10"
-                                           Foreground="{DynamicResource SuccessBrush}"
-                                           IsVisible="{Binding DiffUp}" />
-                                <base:Icon IconType="ArrowDown8" FontSize="10"
-                                           Foreground="{DynamicResource DangerBrush}"
-                                           IsVisible="{Binding DiffDown}" />
-                                <base:Icon IconType="SubtractBold" FontSize="10"
-                                           Foreground="{DynamicResource SubTextBrush}"
-                                           IsVisible="{Binding DiffFlat}" />
-                                <TextBlock FontSize="11" FontFeatures="tnum"
-                                           Foreground="{DynamicResource SubTextBrush}"
-                                           VerticalAlignment="Center">
-                                    <Run Text="{Binding VsLabel}" />
-                                    <Run Text=" " />
-                                    <Run Text="{Binding DiffText}" />
-                                </TextBlock>
-                            </StackPanel>
-                        </Border>
-                        <Border Classes="diff-pill" Height="15" Margin="0,4,0,0"
-                                IsVisible="{Binding !IsDiffVisible}" />
-                    </StackPanel>
+                <Border Grid.Column="0" Width="56" Height="56"
+                        CornerRadius="8" Margin="0,0,18,0"
+                        Background="{DynamicResource ListItemIconBgBrush}"
+                        VerticalAlignment="Center">
+                    <base:CategoryIndicator IconFile="{Binding CategoryIcon}"
+                                            ColorHex="{Binding CategoryAccentColor}"
+                                            IconSize="28"
+                                            DotSize="14"
+                                            HorizontalAlignment="Center"
+                                            VerticalAlignment="Center" />
                 </Border>
 
-                <!-- 活跃天数 -->
-                <Border Grid.Column="2" Classes="statCard">
-                    <StackPanel>
-                        <StackPanel Orientation="Horizontal" Spacing="5">
-                            <base:Icon IconType="Calendar" FontSize="12"
-                                       Foreground="{DynamicResource SubTextBrush}" VerticalAlignment="Center" />
-                            <TextBlock Classes="cardCaption" Text="{DynamicResource CategoryActiveDays}"
-                                       VerticalAlignment="Center" />
-                        </StackPanel>
-                        <StackPanel Orientation="Horizontal" Spacing="3" Margin="0,6,0,0"
-                                    VerticalAlignment="Bottom">
-                            <TextBlock Classes="statValue" Text="{Binding ActiveDays}" />
-                            <TextBlock FontSize="11" Margin="0,0,0,4"
+                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding CategoryName}"
+                               FontSize="22" FontWeight="SemiBold" LetterSpacing="-0.3"
+                               TextTrimming="CharacterEllipsis" />
+
+                    <TextBlock Text="{Binding MemberCountSummary}"
+                               FontSize="12"
+                               Foreground="{DynamicResource SubTextBrush}"
+                               Margin="0,3,0,0"
+                               TextTrimming="CharacterEllipsis" />
+
+                    <TextBlock Text="{Binding RuleSummaryText}"
+                               FontSize="11"
+                               Foreground="{DynamicResource SubTextBrush}"
+                               Margin="0,3,0,0"
+                               IsVisible="{Binding HasRuleSummary}"
+                               TextTrimming="CharacterEllipsis" />
+
+                    <WrapPanel Orientation="Horizontal" Margin="0,12,0,0">
+                        <s:Select Margin="0,0,14,4"
+                                  IsShowIcon="True"
+                                  HorizontalAlignment="Left"
+                                  ToolTip.Tip="{DynamicResource Classification}"
+                                  SelectedItem="{Binding SelectedCategoryOption, Mode=TwoWay}"
+                                  Options="{Binding CategoryOptions}"
+                                  Padding="10,0"
+                                  Height="30" />
+
+                        <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" Margin="0,0,0,4">
+                            <TextBlock Text="{DynamicResource CategoryThemeColor}"
+                                       FontSize="12"
                                        Foreground="{DynamicResource SubTextBrush}"
-                                       Text="{DynamicResource CategoryActiveDaysUnit}" />
-                        </StackPanel>
-                        <TextBlock Classes="cardCaption" Margin="0,4,0,0" Height="15"
-                                   Text="{Binding RangeLabel}" />
-                    </StackPanel>
-                </Border>
-
-                <!-- 日均使用 -->
-                <Border Grid.Column="4" Classes="statCard">
-                    <StackPanel>
-                        <StackPanel Orientation="Horizontal" Spacing="5">
-                            <base:Icon IconType="DateTimeMirrored" FontSize="12"
-                                       Foreground="{DynamicResource SubTextBrush}" VerticalAlignment="Center" />
-                            <TextBlock Classes="cardCaption" Text="{DynamicResource CategoryAverageDaily}"
+                                       VerticalAlignment="Center" />
+                            <base:ColorSelect x:Name="CategoryColorSelect"
+                                              Height="30" Width="30"
+                                              Color="{Binding SelectedCategoryColor, Mode=OneWay}"
+                                              OnSelected="OnCategoryColorSelected"
+                                              ToolTip.Tip="{DynamicResource CategoryColorTip}"
+                                              VerticalAlignment="Center" />
+                            <TextBlock Text="{Binding CategoryColorHexText}"
+                                       FontSize="11.5"
+                                       FontFeatures="tnum"
+                                       Foreground="{DynamicResource SubTextBrush}"
                                        VerticalAlignment="Center" />
                         </StackPanel>
-                        <TextBlock Classes="statValue" Margin="0,6,0,0"
-                                   Text="{Binding AverageDailyText}" />
-                        <TextBlock Classes="cardCaption" Margin="0,4,0,0" Height="15"
-                                   Text=" " />
-                    </StackPanel>
-                </Border>
+                    </WrapPanel>
+                </StackPanel>
 
-                <!-- 单日峰值 -->
-                <Border Grid.Column="6" Classes="statCard">
-                    <StackPanel>
-                        <StackPanel Orientation="Horizontal" Spacing="5">
-                            <base:Icon IconType="StockUp" FontSize="12"
-                                       Foreground="{DynamicResource SubTextBrush}" VerticalAlignment="Center" />
-                            <TextBlock Classes="cardCaption" Text="{DynamicResource CategoryPeakDay}"
-                                       VerticalAlignment="Center" />
-                        </StackPanel>
-                        <TextBlock Classes="statValue" Margin="0,6,0,0"
-                                   Text="{Binding PeakText}" />
-                        <TextBlock Classes="cardCaption num" Margin="0,4,0,0" Height="15"
-                                   Text="{Binding PeakMetaText}" />
-                    </StackPanel>
-                </Border>
-
+                <StackPanel Grid.Column="2" VerticalAlignment="Top" Margin="16,0,0,0">
+                    <btn:Button Command="{Binding ManageMembersCommand}"
+                                Width="120"
+                                Icon="BulletedList"
+                                Content="{DynamicResource CategoryManageMembers}" />
+                </StackPanel>
             </Grid>
+        </Border>
 
-            <!-- 使用趋势 -->
+        <!-- ═══ 生涯总览 4 卡（1:1 对齐应用详情页） ═══ -->
+        <Grid ColumnDefinitions="*,10,*,10,*,10,*" Margin="0,12,0,0">
+            <Border Grid.Column="0" Background="{DynamicResource CardBgBrush}"
+                    BorderBrush="{Binding CategoryAccentColor, Converter={StaticResource HexToColor}}"
+                    BorderThickness="1.2"
+                    CornerRadius="{StaticResource RadiusMedium}" Padding="14,12">
+                <StackPanel Spacing="3">
+                    <TextBlock Text="{DynamicResource LifetimeTotalDuration}" FontSize="11.5"
+                               Foreground="{DynamicResource SubTextBrush}" />
+                    <TextBlock Text="{Binding LifetimeTotalText}" FontSize="22" FontWeight="SemiBold" LetterSpacing="-0.4"
+                               FontFeatures="tnum"
+                               Foreground="{Binding CategoryAccentColor, Converter={StaticResource HexToColor}}" />
+                    <TextBlock Text="{Binding CategoryName}" FontSize="11"
+                               TextTrimming="CharacterEllipsis"
+                               Foreground="{DynamicResource SubTextBrush}" />
+                </StackPanel>
+            </Border>
+
+            <Border Grid.Column="2" Classes="statCard" Padding="14,12">
+                <StackPanel Spacing="3">
+                    <TextBlock Text="{DynamicResource LifetimeActiveDays}" FontSize="11.5"
+                               Foreground="{DynamicResource SubTextBrush}" />
+                    <TextBlock FontSize="22" FontWeight="SemiBold" LetterSpacing="-0.4" FontFeatures="tnum"
+                               Foreground="{DynamicResource DefaultTextBrush}">
+                        <Run Text="{Binding LifetimeActiveDaysText}" />
+                        <Run Text=" " />
+                        <Run Text="{DynamicResource LifetimeDaysUnit}" FontSize="12" FontWeight="Normal"
+                             Foreground="{DynamicResource SubTextBrush}" />
+                    </TextBlock>
+                    <TextBlock Text="{Binding LifetimeDailyAvgText}" FontSize="11" FontFeatures="tnum"
+                               Foreground="{DynamicResource SubTextBrush}" />
+                </StackPanel>
+            </Border>
+
+            <Border Grid.Column="4" Classes="statCard" Padding="14,12">
+                <StackPanel Spacing="3">
+                    <TextBlock Text="{DynamicResource LifetimeLongestDay}" FontSize="11.5"
+                               Foreground="{DynamicResource SubTextBrush}" />
+                    <TextBlock Text="{Binding LifetimeLongestDayText}" FontSize="22" FontWeight="SemiBold" LetterSpacing="-0.4"
+                               FontFeatures="tnum" Foreground="{DynamicResource DefaultTextBrush}" />
+                    <TextBlock Text="{Binding LifetimeLongestDayDateText}" FontSize="11" FontFeatures="tnum"
+                               Foreground="{DynamicResource SubTextBrush}" />
+                </StackPanel>
+            </Border>
+
+            <Border Grid.Column="6" Classes="statCard" Padding="14,12">
+                <StackPanel Spacing="3">
+                    <TextBlock Text="{DynamicResource LifetimeFirstRecorded}" FontSize="11.5"
+                               Foreground="{DynamicResource SubTextBrush}" />
+                    <TextBlock Text="{Binding LifetimeFirstDateText}" FontSize="19" FontWeight="SemiBold" LetterSpacing="-0.3"
+                               FontFeatures="tnum" Padding="0,2,0,0"
+                               Foreground="{DynamicResource DefaultTextBrush}" />
+                    <TextBlock Text="{Binding LifetimeLastActiveText}" FontSize="11" FontFeatures="tnum"
+                               Foreground="{DynamicResource SubTextBrush}" />
+                </StackPanel>
+            </Border>
+        </Grid>
+
+        <StackPanel Margin="0,12,0,0" Spacing="16">
+
+            <!-- 时长统计（折线图，1:1 对齐应用详情页，支持点击节点筛选成员） -->
             <Border Background="{DynamicResource CardBgBrush}"
                     BorderBrush="{DynamicResource CardBorderBrush}"
                     BorderThickness="1"
                     CornerRadius="{StaticResource RadiusMedium}">
                 <StackPanel>
                     <Grid Margin="20,16,20,12" ColumnDefinitions="*,Auto">
-                        <StackPanel Grid.Column="0" Spacing="2" Margin="0,0,12,0">
-                            <TextBlock Text="{DynamicResource CategoryTrend}"
-                                       FontSize="14" FontWeight="SemiBold"
-                                       Foreground="{DynamicResource DefaultTextBrush}" />
-                            <TextBlock Text="{DynamicResource CategoryColumnHint}"
+                        <StackPanel Grid.Column="0" Spacing="2" Margin="0,0,12,0" VerticalAlignment="Center">
+                            <TextBlock Text="{DynamicResource DurationStatistics}"
+                                       FontSize="14" FontWeight="SemiBold" />
+                            <TextBlock Text="{DynamicResource CategoryLineHint}"
                                        FontSize="11"
                                        TextWrapping="Wrap"
                                        Foreground="{DynamicResource SubTextBrush}" />
                         </StackPanel>
                         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-                            <s:DateSelect Date="{Binding SelectedDate, Mode=TwoWay}"
-                                          SelectType="{Binding CurrentSelectType}" />
+                            <Grid VerticalAlignment="Center">
+                                <base:View Condition="0" Value="{Binding TabbarSelectedIndex}">
+                                    <s:DateSelect Date="{Binding ChartDate, Mode=TwoWay}" />
+                                </base:View>
+                                <base:View Condition="1" Value="{Binding TabbarSelectedIndex}">
+                                    <s:DateSelect Date="{Binding WeekDate, Mode=TwoWay}" SelectType="Week" />
+                                </base:View>
+                                <base:View Condition="2" Value="{Binding TabbarSelectedIndex}">
+                                    <s:DateSelect Date="{Binding MonthDate, Mode=TwoWay}" SelectType="Month" />
+                                </base:View>
+                                <base:View Condition="3" Value="{Binding TabbarSelectedIndex}">
+                                    <s:DateSelect Date="{Binding YearDate, Mode=TwoWay}" SelectType="Year" />
+                                </base:View>
+                            </Grid>
                             <s:TabSwitch IsShowIcon="False"
-                                         VerticalAlignment="Center"
-                                         SelectedItem="{Binding SelectedRange, Mode=TwoWay}"
-                                         Options="{Binding RangeOptions}" />
+                                         SelectedItem="{Binding SelectedPeriod, Mode=TwoWay}"
+                                         Options="{Binding PeriodOptions}" />
                         </StackPanel>
                     </Grid>
 
                     <Border Height="1" Background="{DynamicResource DividerSubtleBrush}" />
 
-                    <Grid Margin="20,16,20,20">
-                        <!-- 空态 / 加载态 -->
-                        <base:EmptyData IsVisible="{Binding !HasData}"
-                                        IsLoading="{Binding IsLoading}"
-                                        Text="{DynamicResource CategoryNoData}"
-                                        HorizontalAlignment="Center"
-                                        VerticalAlignment="Center" />
+                    <charts:ColumnChart DisplayMode="Line"
+                                        IsShowCategory="False"
+                                        IsCanColumnSelect="{Binding IsCanColumnSelect}"
+                                        ColumnSelectedIndex="{Binding ColumnSelectedIndex, Mode=TwoWay}"
+                                        DataMaximum="{Binding DataMaximum}"
+                                        Height="300"
+                                        NameIndexStart="{Binding NameIndexStart}"
+                                        Data="{Binding ChartData}"
+                                        Margin="20,16,20,20" />
+                </StackPanel>
+            </Border>
 
-                        <!-- 柱状图 + 点击列展开成员 -->
-                        <Grid IsVisible="{Binding HasData}"
-                              RowDefinitions="Auto,*">
+            <!-- 月度总览（1:1 补齐应用详情页下方完整组件） -->
+            <Border Background="{DynamicResource CardBgBrush}"
+                    BorderBrush="{DynamicResource CardBorderBrush}"
+                    BorderThickness="1"
+                    CornerRadius="{StaticResource RadiusMedium}">
+                <StackPanel>
+                    <Grid Margin="20,16,20,12" ColumnDefinitions="*">
+                        <TextBlock Grid.Column="0"
+                                   Text="{DynamicResource MonthlyOverview}"
+                                   FontSize="14" FontWeight="SemiBold"
+                                   VerticalAlignment="Center" />
+                    </Grid>
 
-                            <charts:ColumnChart Grid.Row="0"
-                                                Margin="0,0,0,12"
-                                                IsStack="False"
-                                                Height="260"
-                                                IsShowTotal="False"
-                                                IsShowCategory="False"
-                                                IsCanColumnSelect="{Binding IsCanColumnSelect}"
-                                                ColumnSelectedIndex="{Binding ColumnSelectedIndex, Mode=TwoWay}"
-                                                Data="{Binding ColumnChartData}" />
+                    <Border Height="1" Background="{DynamicResource DividerSubtleBrush}" />
 
-                            <StackPanel Grid.Row="1">
-                                <!-- 时间标签条：全选时显示周期名，点列时显示该列标签 -->
-                                <base:View Condition="not empty" Value="{Binding SelectedColumnLabel}">
-                                    <Border Margin="0,5,0,0" HorizontalAlignment="Left" Padding="10"
-                                            CornerRadius="{StaticResource RadiusMedium}"
-                                            Background="{DynamicResource Surface3Brush}">
-                                        <StackPanel Orientation="Horizontal">
-                                            <base:Icon IconType="Calendar"
+                    <StackPanel Margin="20,16,20,20">
+                        <DatePickerBar:DatePickerBar ShowType="Month"
+                                                     HorizontalAlignment="Left"
+                                                     SelectedDate="{Binding MonthlyOverviewDate, Mode=TwoWay}" />
+
+                        <Grid Margin="0,16,0,0" ColumnDefinitions="Auto,*">
+                            <charts:MonthChart Grid.Column="0"
+                                               Data="{Binding MonthlyHeatmapData}"
+                                               HorizontalAlignment="Left" />
+
+                            <StackPanel Grid.Column="1" Margin="16,0,0,0" VerticalAlignment="Center">
+                                <Border Padding="14,12" CornerRadius="{StaticResource RadiusMedium}"
+                                        Background="{DynamicResource Surface3Brush}"
+                                        BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1">
+                                    <Grid ColumnDefinitions="*,Auto">
+                                        <StackPanel Grid.Column="0">
+                                            <TextBlock Text="{DynamicResource AccumulatedUsageDuringTheMonth}"
+                                                       FontSize="12"
+                                                       Foreground="{DynamicResource SubTextBrush}" />
+                                            <TextBlock Margin="0,4,0,0" FontSize="20" FontWeight="SemiBold" FontFeatures="tnum"
+                                                       Foreground="{DynamicResource DefaultTextBrush}"
+                                                       Text="{Binding MonthlyTotalText}" />
+                                            <TextBlock Margin="0,3,0,0" FontSize="11"
                                                        Foreground="{DynamicResource SubTextBrush}"
-                                                       VerticalAlignment="Center" />
-                                            <TextBlock Text="{Binding SelectedColumnLabel}"
-                                                       Foreground="{DynamicResource SubTextBrush}"
-                                                       VerticalAlignment="Center"
-                                                       FontSize="13" Margin="5,0,0,0" />
+                                                       Text="{Binding MonthlyLongDayText}" />
                                         </StackPanel>
-                                    </Border>
-                                </base:View>
+                                        <base:Icon Grid.Column="1"
+                                                   IconType="DateTimeMirrored"
+                                                   VerticalAlignment="Center"
+                                                   FontSize="28"
+                                                   Foreground="{DynamicResource ThemeBrush}"
+                                                   Opacity=".55" />
+                                    </Grid>
+                                </Border>
 
-                                <base:View Value="{Binding SelectedMembers}" Condition="not empty">
-                                    <charts:ListChart IsLoading="{Binding IsLoading}" IsSearch="True"
-                                                      Margin="0,5,0,0"
-                                                      Height="300"
-                                                      IsShowBadge="True"
-                                                      MenuType="{Binding MembersMenuType}"
-                                                      Data="{Binding SelectedMembers}" />
-                                </base:View>
-                                <base:View Value="{Binding SelectedMembers}" Condition="empty">
-                                    <base:EmptyData IsLoading="{Binding IsLoading}" />
-                                </base:View>
+                                <Border Margin="0,10,0,0" Padding="14,12" CornerRadius="{StaticResource RadiusMedium}"
+                                        Background="{DynamicResource Surface3Brush}"
+                                        BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1">
+                                    <Grid ColumnDefinitions="*,Auto">
+                                        <StackPanel Grid.Column="0">
+                                            <TextBlock Text="{DynamicResource CategoryMonthlyRatioTitle}"
+                                                       FontSize="12"
+                                                       Foreground="{DynamicResource SubTextBrush}" />
+                                            <TextBlock Margin="0,4,0,0" FontSize="20" FontWeight="SemiBold" FontFeatures="tnum"
+                                                       Foreground="{DynamicResource DefaultTextBrush}"
+                                                       Text="{Binding MonthlyRatioText}" />
+                                        </StackPanel>
+                                        <base:Icon Grid.Column="1"
+                                                   IconType="ReportDocument"
+                                                   VerticalAlignment="Center"
+                                                   FontSize="28"
+                                                   Foreground="{DynamicResource ThemeBrush}"
+                                                   Opacity=".55" />
+                                    </Grid>
+                                </Border>
                             </StackPanel>
                         </Grid>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <!-- 分类成员列表（独立卡片，与上方折线图点击联动） -->
+            <Border Background="{DynamicResource CardBgBrush}"
+                    BorderBrush="{DynamicResource CardBorderBrush}"
+                    BorderThickness="1"
+                    CornerRadius="{StaticResource RadiusMedium}">
+                <StackPanel>
+                    <Grid Margin="20,16,20,12" ColumnDefinitions="Auto,Auto,*,Auto">
+                        <TextBlock Grid.Column="0"
+                                   Text="{DynamicResource CategoryMembersSectionTitle}"
+                                   FontSize="14" FontWeight="SemiBold"
+                                   VerticalAlignment="Center" />
+
+                        <base:View Grid.Column="1" Condition="not empty" Value="{Binding SelectedColumnLabel}">
+                            <Border Margin="10,0,0,0"
+                                    Padding="8,3"
+                                    CornerRadius="{StaticResource RadiusSmall}"
+                                    Background="{DynamicResource Surface3Brush}"
+                                    VerticalAlignment="Center">
+                                <StackPanel Orientation="Horizontal" Spacing="4">
+                                    <base:Icon IconType="Calendar"
+                                               FontSize="11"
+                                               Foreground="{DynamicResource SubTextBrush}"
+                                               VerticalAlignment="Center" />
+                                    <TextBlock Text="{Binding SelectedColumnLabel}"
+                                               Foreground="{DynamicResource SubTextBrush}"
+                                               FontSize="12"
+                                               FontFeatures="tnum"
+                                               VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Border>
+                        </base:View>
+
+                        <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                            <Button Classes="subtle"
+                                    Content="{DynamicResource CategoryClearSelection}"
+                                    Command="{Binding ClearColumnSelectionCommand}"
+                                    IsVisible="{Binding HasColumnSelection}"
+                                    Padding="8,4"
+                                    FontSize="11.5"
+                                    VerticalAlignment="Center" />
+                            <TextBlock Text="{Binding MembersCountText}"
+                                       FontSize="12"
+                                       FontFeatures="tnum"
+                                       Foreground="{DynamicResource SubTextBrush}"
+                                       VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Grid>
+
+                    <Border Height="1" Background="{DynamicResource DividerSubtleBrush}" />
+
+                    <Grid Margin="20,12,20,20">
+                        <base:View Value="{Binding SelectedMembers}" Condition="not empty">
+                            <charts:ListChart IsLoading="{Binding IsMembersLoading}"
+                                              IsSearch="True"
+                                              Height="320"
+                                              IsShowBadge="True"
+                                              MenuType="{Binding MembersMenuType}"
+                                              Data="{Binding SelectedMembers}" />
+                        </base:View>
+                        <base:View Value="{Binding SelectedMembers}" Condition="empty">
+                            <base:EmptyData IsLoading="{Binding IsMembersLoading}"
+                                            Text="{DynamicResource CategoryNoData}" />
+                        </base:View>
                     </Grid>
                 </StackPanel>
             </Border>
+
         </StackPanel>
     </StackPanel>
 </UserControl>

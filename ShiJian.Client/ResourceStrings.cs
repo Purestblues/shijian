@@ -398,6 +398,17 @@ public static class ResourceStrings
     public static string EntityColorCustom => GetStringValue("EntityColorCustom");
     public static string EntityColorResetAuto => GetStringValue("EntityColorResetAuto");
     public static string EntityColorTip => GetStringValue("EntityColorTip");
+    public static string CategoryThemeColor => GetStringValue("CategoryThemeColor");
+    public static string CategoryColorTip => GetStringValue("CategoryColorTip");
+    public static string CategoryMemberCountsFormat => GetStringValue("CategoryMemberCountsFormat");
+    public static string CategoryRuleSummaryFormat => GetStringValue("CategoryRuleSummaryFormat");
+    public static string CategorySystemDefaultDesc => GetStringValue("CategorySystemDefaultDesc");
+    public static string CategoryManageMembers => GetStringValue("CategoryManageMembers");
+    public static string CategoryMonthlyRatioTitle => GetStringValue("CategoryMonthlyRatioTitle");
+    public static string CategoryMembersSectionTitle => GetStringValue("CategoryMembersSectionTitle");
+    public static string CategoryMembersCountFormat => GetStringValue("CategoryMembersCountFormat");
+    public static string CategoryClearSelection => GetStringValue("CategoryClearSelection");
+    public static string CategoryLineHint => GetStringValue("CategoryLineHint");
 
     private static string GetStringValue(string key)
     {

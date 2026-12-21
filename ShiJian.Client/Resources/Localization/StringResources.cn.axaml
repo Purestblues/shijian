@@ -732,4 +732,17 @@
     <system:String x:Key="EntityColorCustom">已自定义</system:String>
     <system:String x:Key="EntityColorResetAuto">恢复自动</system:String>
     <system:String x:Key="EntityColorTip">自定义该应用或网站在 7 天折线图、时钟环、树图与榜单中的代表色</system:String>
+
+    <!-- 分类详情页（1:1 对齐应用详情页） -->
+    <system:String x:Key="CategoryThemeColor">分类色</system:String>
+    <system:String x:Key="CategoryColorTip">修改该分类的主题色，将同步应用到分类卡片与统计图表</system:String>
+    <system:String x:Key="CategoryMemberCountsFormat">{0} 个应用 · {1} 个网站</system:String>
+    <system:String x:Key="CategoryRuleSummaryFormat">目录规则 {0} 条 · 网址规则 {1} 条</system:String>
+    <system:String x:Key="CategorySystemDefaultDesc">系统默认分类</system:String>
+    <system:String x:Key="CategoryManageMembers">管理成员</system:String>
+    <system:String x:Key="CategoryMonthlyRatioTitle">占当月总时长比例</system:String>
+    <system:String x:Key="CategoryMembersSectionTitle">分类成员</system:String>
+    <system:String x:Key="CategoryMembersCountFormat">共 {0} 项</system:String>
+    <system:String x:Key="CategoryClearSelection">查看全周期</system:String>
+    <system:String x:Key="CategoryLineHint">点击节点查看该时段成员，再次点击返回全部</system:String>
 </ResourceDictionary>

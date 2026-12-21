@@ -983,6 +983,8 @@ public class ColumnChartCanvas : Control
         context.DrawLine(basePen, new Point(_plotLeft, plotBottom), new Point(plotRight, plotBottom));
 
         var hoverIndex = _hoverColumnIndex >= 0 && _hoverColumnIndex < columns ? _hoverColumnIndex : -1;
+        var selectedIndex = _owner.IsCanColumnSelect ? _owner.ColumnSelectedIndex : -1;
+        var hasSelection = selectedIndex >= 0 && selectedIndex < columns;
 
         // 预先计算各序列点坐标并绘制平滑面积与折线
         var seriesData = new List<(Point[] Points, double[] Values, Color Color, bool AllZero)>(list.Count);
@@ -1032,15 +1034,23 @@ public class ColumnChartCanvas : Control
             }
         }
 
+        // 选中垂直参考虚线
+        if (hasSelection)
+        {
+            var selectedGuidePen = new Pen(new SolidColorBrush(primaryColor, 0.55), 1.4, new DashStyle([3.0, 3.0], 0));
+            var sx = xCoords[selectedIndex];
+            context.DrawLine(selectedGuidePen, new Point(sx, plotTop), new Point(sx, plotBottom));
+        }
+
         // 悬停垂直参考虚线
-        if (hoverIndex >= 0)
+        if (hoverIndex >= 0 && hoverIndex != selectedIndex)
         {
             var guidePen = new Pen(new SolidColorBrush(primaryColor, 0.35), 1.0, new DashStyle([2.0, 3.0], 0));
             var hx = xCoords[hoverIndex];
             context.DrawLine(guidePen, new Point(hx, plotTop), new Point(hx, plotBottom));
         }
 
-        // 绘制带描边的圆点节点与悬停光晕
+        // 绘制带描边的圆点节点、选中高亮与悬停光晕
         var ringPen = new Pen(cardBgBrush, 1.5);
         var hoverRingPen = new Pen(cardBgBrush, 2.0);
         var mutedDotBrush = new SolidColorBrush(mutedDotColor);
@@ -1051,10 +1061,16 @@ public class ColumnChartCanvas : Control
         {
             var activeDotBrush = new SolidColorBrush(series.Color);
             var haloBrush = new SolidColorBrush(series.Color, 0.20);
+            var selectedHaloBrush = new SolidColorBrush(series.Color, 0.28);
             for (var i = 0; i < columns; i++)
             {
                 var dotBrush = series.Values[i] > 0 ? activeDotBrush : mutedDotBrush;
-                if (i == hoverIndex)
+                if (i == selectedIndex)
+                {
+                    context.DrawEllipse(selectedHaloBrush, null, series.Points[i], 9.0, 9.0);
+                    context.DrawEllipse(activeDotBrush, hoverRingPen, series.Points[i], 5.2, 5.2);
+                }
+                else if (i == hoverIndex)
                 {
                     context.DrawEllipse(haloBrush, null, series.Points[i], 8.0, 8.0);
                     context.DrawEllipse(dotBrush, hoverRingPen, series.Points[i], 4.8, 4.8);
@@ -1107,28 +1123,39 @@ public class ColumnChartCanvas : Control
             _columnPopupData[i] = popupList;
         }
 
-        // 绘制底部横轴标签（窄窗口自动抽稀并高亮当前悬停项）
+        // 绘制底部横轴标签（窄窗口自动抽稀并高亮当前选中/悬停项）
         var step = columns > 1 ? _lineSpanX / (columns - 1) : _plotWidth;
         var stride = step > 0 ? Math.Max(1, (int)Math.Ceiling((maxColLabelW + 6.0) / step)) : 1;
 
         for (var i = 0; i < columns; i++)
         {
+            var isSelected = hasSelection && i == selectedIndex;
             var isHovered = i == hoverIndex;
-            var shouldShow = isHovered || i == 0 || i == columns - 1 || i % stride == 0;
+            var isHighlighted = isSelected || isHovered;
+            var shouldShow = isHighlighted || i == 0 || i == columns - 1 || i % stride == 0;
             if (!shouldShow) continue;
 
-            if (!isHovered && hoverIndex >= 0 && stride > 1)
+            if (!isHighlighted && stride > 1)
             {
-                var minGap = (labelWidths[i] + labelWidths[hoverIndex]) * 0.5 + 4.0;
-                if (Math.Abs(xCoords[i] - xCoords[hoverIndex]) < minGap)
-                    continue;
+                if (hasSelection)
+                {
+                    var minSelectedGap = (labelWidths[i] + labelWidths[selectedIndex]) * 0.5 + 4.0;
+                    if (Math.Abs(xCoords[i] - xCoords[selectedIndex]) < minSelectedGap)
+                        continue;
+                }
+                if (hoverIndex >= 0 && hoverIndex != selectedIndex)
+                {
+                    var minGap = (labelWidths[i] + labelWidths[hoverIndex]) * 0.5 + 4.0;
+                    if (Math.Abs(xCoords[i] - xCoords[hoverIndex]) < minGap)
+                        continue;
+                }
             }
 
             var ft = CreateFormattedText(
                 colLabels[i],
                 11.5,
-                isHovered ? primaryTextBrush : subTextBrush,
-                isHovered ? FontWeight.SemiBold : FontWeight.Normal);
+                isHighlighted ? primaryTextBrush : subTextBrush,
+                isHighlighted ? FontWeight.SemiBold : FontWeight.Normal);
             var textX = Math.Clamp(xCoords[i] - ft.Width / 2, 0, Math.Max(0, width - ft.Width));
             var textY = plotBottom + 6;
             context.DrawText(ft, new Point(textX, textY));

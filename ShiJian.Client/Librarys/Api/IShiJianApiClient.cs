@@ -38,6 +38,9 @@ public interface IShiJianApiClient
     Task<CategorySummaryModel> GetCategorySummaryAsync(int categoryId, DateTime start, DateTime end, DateTime? prevStart = null, DateTime? prevEnd = null, CancellationToken cancellationToken = default);
     Task<CategorySummaryModel> GetAppCategorySummaryAsync(int categoryId, DateTime start, DateTime end, DateTime? prevStart = null, DateTime? prevEnd = null, CancellationToken cancellationToken = default);
     Task<CategorySummaryModel> GetWebCategorySummaryAsync(int categoryId, DateTime start, DateTime end, DateTime? prevStart = null, DateTime? prevEnd = null, CancellationToken cancellationToken = default);
+    Task<EntityLifetimeStatsModel?> GetCategoryLifetimeStatsAsync(int categoryId, CancellationToken cancellationToken = default);
+    Task<EntityLifetimeStatsModel?> GetAppCategoryLifetimeStatsAsync(int categoryId, CancellationToken cancellationToken = default);
+    Task<EntityLifetimeStatsModel?> GetWebCategoryLifetimeStatsAsync(int categoryId, CancellationToken cancellationToken = default);
     Task<List<CategoryMemberModel>> GetCategoryMembersAsync(int categoryId, DateTime start, DateTime end, CancellationToken cancellationToken = default);
     Task<List<CategoryMemberModel>> GetAppCategoryMembersAsync(int categoryId, DateTime start, DateTime end, CancellationToken cancellationToken = default);
     Task<List<CategoryMemberModel>> GetWebCategoryMembersAsync(int categoryId, DateTime start, DateTime end, CancellationToken cancellationToken = default);

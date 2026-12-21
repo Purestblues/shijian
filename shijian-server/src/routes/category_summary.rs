@@ -9,6 +9,7 @@ use sqlx::SqlitePool;
 use std::sync::Arc;
 
 use crate::models::category_summary::{CategoryMemberModel, CategorySummaryModel};
+use crate::models::entity::EntityLifetimeStatsModel;
 use crate::response::ApiResponse;
 use crate::services::category_summary::CategorySummaryService;
 use crate::services::config::ConfigService;
@@ -25,11 +26,21 @@ struct SummaryQuery {
     timezone: String,
 }
 
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct LifetimeQuery {
+    timezone: String,
+}
+
 pub fn router() -> Router<SqlitePool> {
     Router::new()
         .route(
             "/api/category/:id/summary",
             get(get_unified_category_summary),
+        )
+        .route(
+            "/api/category/:id/lifetime",
+            get(get_unified_category_lifetime),
         )
         .route(
             "/api/category/:id/members",
@@ -40,8 +51,16 @@ pub fn router() -> Router<SqlitePool> {
             get(get_app_category_summary),
         )
         .route(
+            "/api/category/app/:id/lifetime",
+            get(get_app_category_lifetime),
+        )
+        .route(
             "/api/category/web/:id/summary",
             get(get_web_category_summary),
+        )
+        .route(
+            "/api/category/web/:id/lifetime",
+            get(get_web_category_lifetime),
         )
         .route(
             "/api/category/app/:id/members",
@@ -195,6 +214,75 @@ async fn get_web_category_members(
         id,
         q.start,
         q.end,
+        &q.timezone,
+        &config_service,
+    )
+    .await
+    {
+        Ok(data) => Json(ApiResponse::ok(data)),
+        Err(e) => Json(ApiResponse {
+            code: 500,
+            message: e.to_string(),
+            data: None,
+        }),
+    }
+}
+
+async fn get_unified_category_lifetime(
+    State(pool): State<SqlitePool>,
+    Extension(config_service): Extension<Arc<ConfigService>>,
+    Path(id): Path<i64>,
+    Query(q): Query<LifetimeQuery>,
+) -> Json<ApiResponse<EntityLifetimeStatsModel>> {
+    match CategorySummaryService::get_unified_category_lifetime(
+        &pool,
+        id,
+        &q.timezone,
+        &config_service,
+    )
+    .await
+    {
+        Ok(data) => Json(ApiResponse::ok(data)),
+        Err(e) => Json(ApiResponse {
+            code: 500,
+            message: e.to_string(),
+            data: None,
+        }),
+    }
+}
+
+async fn get_app_category_lifetime(
+    State(pool): State<SqlitePool>,
+    Extension(config_service): Extension<Arc<ConfigService>>,
+    Path(id): Path<i64>,
+    Query(q): Query<LifetimeQuery>,
+) -> Json<ApiResponse<EntityLifetimeStatsModel>> {
+    match CategorySummaryService::get_app_category_lifetime(
+        &pool,
+        id,
+        &q.timezone,
+        &config_service,
+    )
+    .await
+    {
+        Ok(data) => Json(ApiResponse::ok(data)),
+        Err(e) => Json(ApiResponse {
+            code: 500,
+            message: e.to_string(),
+            data: None,
+        }),
+    }
+}
+
+async fn get_web_category_lifetime(
+    State(pool): State<SqlitePool>,
+    Extension(config_service): Extension<Arc<ConfigService>>,
+    Path(id): Path<i64>,
+    Query(q): Query<LifetimeQuery>,
+) -> Json<ApiResponse<EntityLifetimeStatsModel>> {
+    match CategorySummaryService::get_web_category_lifetime(
+        &pool,
+        id,
         &q.timezone,
         &config_service,
     )

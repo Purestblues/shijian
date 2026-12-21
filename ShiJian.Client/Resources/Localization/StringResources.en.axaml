@@ -718,4 +718,17 @@ Choose restore mode (an automatic local rollback point is saved before import):<
     <system:String x:Key="EntityColorCustom">Custom</system:String>
     <system:String x:Key="EntityColorResetAuto">Reset</system:String>
     <system:String x:Key="EntityColorTip">Customize this app/site accent color for sparklines, clock ring, treemap, and rankings</system:String>
+
+    <!-- Category detail page (1:1 with app detail layout) -->
+    <system:String x:Key="CategoryThemeColor">Category Color</system:String>
+    <system:String x:Key="CategoryColorTip">Change this category's accent color across category cards and charts</system:String>
+    <system:String x:Key="CategoryMemberCountsFormat">{0} apps · {1} websites</system:String>
+    <system:String x:Key="CategoryRuleSummaryFormat">{0} directory rules · {1} URL rules</system:String>
+    <system:String x:Key="CategorySystemDefaultDesc">System default category</system:String>
+    <system:String x:Key="CategoryManageMembers">Manage Members</system:String>
+    <system:String x:Key="CategoryMonthlyRatioTitle">Share of Monthly Total</system:String>
+    <system:String x:Key="CategoryMembersSectionTitle">Category Members</system:String>
+    <system:String x:Key="CategoryMembersCountFormat">{0} items</system:String>
+    <system:String x:Key="CategoryClearSelection">Show Full Period</system:String>
+    <system:String x:Key="CategoryLineHint">Click a point to inspect members in that slot; click again to reset</system:String>
 </ResourceDictionary>

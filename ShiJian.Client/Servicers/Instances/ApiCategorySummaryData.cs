@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using ShiJian.Client.Librarys.Api;
+using ShiJian.Client.Shared.Models;
 using ShiJian.Client.Shared.Models.Category;
 using ShiJian.Client.Shared.Servicers.Interfaces;
 
@@ -47,6 +48,20 @@ public class ApiCategorySummaryData : ICategorySummaryData
             CategorySummaryKind.App => _apiClient.GetAppCategoryMembersAsync(categoryId, start, end, cancellationToken),
             CategorySummaryKind.Web => _apiClient.GetWebCategoryMembersAsync(categoryId, start, end, cancellationToken),
             CategorySummaryKind.Unified => _apiClient.GetCategoryMembersAsync(categoryId, start, end, cancellationToken),
+            _ => throw new ArgumentOutOfRangeException(nameof(kind)),
+        };
+    }
+
+    public Task<EntityLifetimeStatsModel?> GetLifetimeStatsAsync(
+        CategorySummaryKind kind,
+        int categoryId,
+        CancellationToken cancellationToken = default)
+    {
+        return kind switch
+        {
+            CategorySummaryKind.App => _apiClient.GetAppCategoryLifetimeStatsAsync(categoryId, cancellationToken),
+            CategorySummaryKind.Web => _apiClient.GetWebCategoryLifetimeStatsAsync(categoryId, cancellationToken),
+            CategorySummaryKind.Unified => _apiClient.GetCategoryLifetimeStatsAsync(categoryId, cancellationToken),
             _ => throw new ArgumentOutOfRangeException(nameof(kind)),
         };
     }
