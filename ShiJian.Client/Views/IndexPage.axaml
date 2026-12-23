@@ -141,8 +141,8 @@
                     Tag="all"
                     PointerPressed="OnClickableStatCardPointerPressed"
                     PointerReleased="OnClickableStatCardPointerReleased">
-                <Grid ColumnDefinitions="Auto,*,Auto">
-                    <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                <Grid x:Name="HeroSummaryGrid" RowDefinitions="Auto,Auto" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14">
+                    <StackPanel x:Name="HeroPrimaryPanel" Grid.Row="0" Grid.Column="0" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
                         <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
                             <base:Icon IconType="Stopwatch" FontSize="13"
                                        Foreground="{DynamicResource SubTextBrush}" VerticalAlignment="Center" />
@@ -160,28 +160,43 @@
                         </StackPanel>
                     </StackPanel>
 
-                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="16" VerticalAlignment="Center">
-                        <TextBlock Text="{Binding TopEntitySummary}"
+                    <Grid x:Name="HeroHighlightsGrid"
+                          Grid.Row="0" Grid.Column="1"
+                          ColumnDefinitions="Auto,Auto"
+                          ColumnSpacing="16"
+                          HorizontalAlignment="Right"
+                          VerticalAlignment="Center"
+                          MinWidth="0">
+                        <TextBlock Grid.Column="0"
+                                   Text="{Binding TopEntitySummary}"
+                                   ToolTip.Tip="{Binding TopEntitySummary}"
+                                   TextTrimming="CharacterEllipsis"
                                    FontSize="12"
                                    Foreground="{DynamicResource SubTextBrush}"
                                    IsVisible="{Binding HasTopEntitySummary}"
                                    VerticalAlignment="Center" />
-                        <TextBlock Text="{Binding TopCategorySummary}"
+                        <TextBlock Grid.Column="1"
+                                   Text="{Binding TopCategorySummary}"
+                                   ToolTip.Tip="{Binding TopCategorySummary}"
+                                   TextTrimming="CharacterEllipsis"
                                    FontSize="12"
                                    Foreground="{DynamicResource SubTextBrush}"
                                    IsVisible="{Binding HasTopCategorySummary}"
                                    VerticalAlignment="Center" />
-                        <Button Classes="subtle" Padding="6,2" VerticalAlignment="Center"
-                                Command="{Binding OpenTrendsCommand}">
-                            <StackPanel Orientation="Horizontal" Spacing="3">
-                                <TextBlock Text="{DynamicResource OverviewViewTrends}"
-                                           FontSize="12" FontWeight="Medium"
-                                           Foreground="{DynamicResource ThemeBrush}" VerticalAlignment="Center" />
-                                <base:Icon IconType="ChevronRight" FontSize="9"
-                                           Foreground="{DynamicResource ThemeBrush}" VerticalAlignment="Center" />
-                            </StackPanel>
-                        </Button>
-                    </StackPanel>
+                    </Grid>
+
+                    <Button x:Name="HeroTrendsButton"
+                            Grid.Row="0" Grid.Column="2"
+                            Classes="subtle" Padding="6,2" VerticalAlignment="Center"
+                            Command="{Binding OpenTrendsCommand}">
+                        <StackPanel Orientation="Horizontal" Spacing="3">
+                            <TextBlock Text="{DynamicResource OverviewViewTrends}"
+                                       FontSize="12" FontWeight="Medium"
+                                       Foreground="{DynamicResource ThemeBrush}" VerticalAlignment="Center" />
+                            <base:Icon IconType="ChevronRight" FontSize="9"
+                                       Foreground="{DynamicResource ThemeBrush}" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
                 </Grid>
             </Border>
 

@@ -40,6 +40,7 @@ public partial class IndexPage : UserControl
             _viewModel.PropertyChanged += OnViewModelPropertyChanged;
         }
 
+        SyncHeroSummaryLayout();
         SyncStructureChartsLayout();
 
         if (_entered) return;
@@ -61,6 +62,7 @@ public partial class IndexPage : UserControl
 
     private void OnPageSizeChanged(object? sender, SizeChangedEventArgs e)
     {
+        SyncHeroSummaryLayout();
         SyncStructureChartsLayout();
     }
 
@@ -70,6 +72,13 @@ public partial class IndexPage : UserControl
         if (e.PropertyName == nameof(IndexPageViewModel.IsSingleDayPeriod))
         {
             SyncStructureChartsLayout();
+            return;
+        }
+
+        if (e.PropertyName is nameof(IndexPageViewModel.HasTopEntitySummary)
+            or nameof(IndexPageViewModel.HasTopCategorySummary))
+        {
+            SyncHeroSummaryLayout();
             return;
         }
 
@@ -95,6 +104,39 @@ public partial class IndexPage : UserControl
             new Rect(card.Bounds.Size).Contains(e.GetPosition(card)) &&
             DataContext is IndexPageViewModel vm)
             vm.OpenRankingCommand.Execute(filter);
+    }
+
+    /// <summary>
+    /// 摘要条响应式排布：宽窗单行展示（中间摘要自动约束宽度并省略），窄窗换至第二行，
+    /// 避免右侧「查看趋势与习惯」按钮溢出裁切。
+    /// </summary>
+    private void SyncHeroSummaryLayout()
+    {
+        if (HeroHighlightsGrid == null) return;
+
+        var hasHighlights = _viewModel == null ||
+                            _viewModel.HasTopEntitySummary ||
+                            _viewModel.HasTopCategorySummary;
+        HeroHighlightsGrid.IsVisible = hasHighlights;
+        if (!hasHighlights) return;
+
+        var width = Bounds.Width > 0 ? Bounds.Width : 1000;
+        if (width >= 960)
+        {
+            Grid.SetRow(HeroHighlightsGrid, 0);
+            Grid.SetColumn(HeroHighlightsGrid, 1);
+            Grid.SetColumnSpan(HeroHighlightsGrid, 1);
+            HeroHighlightsGrid.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Right;
+            HeroHighlightsGrid.Margin = new Thickness(0);
+        }
+        else
+        {
+            Grid.SetRow(HeroHighlightsGrid, 1);
+            Grid.SetColumn(HeroHighlightsGrid, 0);
+            Grid.SetColumnSpan(HeroHighlightsGrid, 3);
+            HeroHighlightsGrid.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left;
+            HeroHighlightsGrid.Margin = new Thickness(0, 6, 0, 0);
+        }
     }
 
     /// <summary>

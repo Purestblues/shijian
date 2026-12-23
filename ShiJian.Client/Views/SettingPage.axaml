@@ -251,48 +251,49 @@
 
                             <!-- 可选表格导出 (CSV) -->
                             <Border Classes="data-row">
-                                <Grid Classes="data-row-grid" ColumnDefinitions="*,Auto" ColumnSpacing="20">
-                                    <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2">
-                                        <TextBlock Classes="data-title" Text="{DynamicResource ExportCsv}" />
-                                        <TextBlock Classes="data-desc" Text="{DynamicResource ExportCsvDesc}" TextWrapping="Wrap" />
-                                    </StackPanel>
-                                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                            <TextBlock Text="{DynamicResource From}" VerticalAlignment="Center" />
-                                            <select:DateSelect Date="{Binding ExportDataStartMonthDate,Mode=TwoWay}" Margin="10,0"
-                                                               SelectType="Month" />
-                                            <TextBlock Text="{DynamicResource To}" VerticalAlignment="Center" />
-                                            <select:DateSelect Date="{Binding ExportDataEndMonthDate,Mode=TwoWay}" Margin="10,0"
-                                                               SelectType="Month" />
+                                <StackPanel Spacing="10">
+                                    <Grid Classes="data-row-grid" ColumnDefinitions="*,Auto" ColumnSpacing="20">
+                                        <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2">
+                                            <TextBlock Classes="data-title" Text="{DynamicResource ExportCsv}" />
+                                            <TextBlock Classes="data-desc" Text="{DynamicResource ExportCsvDesc}" TextWrapping="Wrap" />
                                         </StackPanel>
-                                        <Btn:Button Icon="ReportDocument" Content="{DynamicResource ExportCsv}"
-                                                    Padding="12,0" Height="32" Command="{Binding ExportCsvCommand}" />
+                                        <Btn:Button Grid.Column="1" Icon="ReportDocument" Content="{DynamicResource ExportCsv}"
+                                                    Padding="14,0" Height="32" VerticalAlignment="Center"
+                                                    Command="{Binding ExportCsvCommand}" />
+                                    </Grid>
+                                    <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                        <TextBlock Text="{DynamicResource From}" Foreground="{DynamicResource SubTextBrush}" VerticalAlignment="Center" />
+                                        <select:DateSelect Date="{Binding ExportDataStartMonthDate,Mode=TwoWay}"
+                                                           SelectType="Month" />
+                                        <TextBlock Text="{DynamicResource To}" Foreground="{DynamicResource SubTextBrush}" VerticalAlignment="Center" />
+                                        <select:DateSelect Date="{Binding ExportDataEndMonthDate,Mode=TwoWay}"
+                                                           SelectType="Month" />
                                     </StackPanel>
-                                </Grid>
+                                </StackPanel>
                             </Border>
 
                             <!-- 删除数据 -->
                             <Border Classes="data-row">
-                                <Grid Classes="data-row-grid" ColumnDefinitions="*,Auto" ColumnSpacing="20">
-                                    <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2">
-                                        <TextBlock Classes="data-title" Text="{DynamicResource DeleteData}" Foreground="{DynamicResource DangerBrush}" />
-                                        <TextBlock Classes="data-desc" Text="{DynamicResource DeletedAndUnrecoverable}" />
-                                    </StackPanel>
-                                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                            <TextBlock Text="{DynamicResource From}" VerticalAlignment="Center" />
-                                            <select:DateSelect Date="{Binding DelDataStartMonthDate,Mode=TwoWay}" Margin="10,0"
-                                                               SelectType="Month" />
-                                            <TextBlock Text="{DynamicResource To}" VerticalAlignment="Center" />
-                                            <select:DateSelect Date="{Binding DelDataEndMonthDate,Mode=TwoWay}" Margin="10,0"
-                                                               SelectType="Month" />
+                                <StackPanel Spacing="10">
+                                    <Grid Classes="data-row-grid" ColumnDefinitions="*,Auto" ColumnSpacing="20">
+                                        <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2">
+                                            <TextBlock Classes="data-title" Text="{DynamicResource DeleteData}" Foreground="{DynamicResource DangerBrush}" />
+                                            <TextBlock Classes="data-desc" Text="{DynamicResource DeletedAndUnrecoverable}" TextWrapping="Wrap" />
                                         </StackPanel>
-                                        <Btn:Button Icon="Delete" Content="{DynamicResource Execute}"
-                                                    Width="80" Background="{DynamicResource DangerBrush}"
-                                                    Foreground="{DynamicResource OnBrandBrush}" Command="{Binding DelDataCommand}"
+                                        <Btn:Button Grid.Column="1" Classes="danger" Icon="Delete" Content="{DynamicResource Execute}"
+                                                    Padding="14,0" Height="32" VerticalAlignment="Center"
+                                                    Command="{Binding DelDataCommand}"
                                                     ToolTip.Tip="{DynamicResource DeletedAndUnrecoverable}" />
+                                    </Grid>
+                                    <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                        <TextBlock Text="{DynamicResource From}" Foreground="{DynamicResource SubTextBrush}" VerticalAlignment="Center" />
+                                        <select:DateSelect Date="{Binding DelDataStartMonthDate,Mode=TwoWay}"
+                                                           SelectType="Month" />
+                                        <TextBlock Text="{DynamicResource To}" Foreground="{DynamicResource SubTextBrush}" VerticalAlignment="Center" />
+                                        <select:DateSelect Date="{Binding DelDataEndMonthDate,Mode=TwoWay}"
+                                                           SelectType="Month" />
                                     </StackPanel>
-                                </Grid>
+                                </StackPanel>
                             </Border>
                         </StackPanel>
                     </Border>
