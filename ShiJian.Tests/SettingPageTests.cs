@@ -651,6 +651,31 @@ public class SettingPageTests
         Assert.Contains(enPrompts, p => p.Prompt.Contains("manage_merge_group"));
         Assert.Contains(enPrompts, p => p.Prompt.Contains("get_usage_overview") && p.Prompt.Contains("HTML"));
 
+        var cnTrend = Assert.Single(cnPrompts, p => p.Key == "usage_trend_report");
+        Assert.Equal("趋势报告", cnTrend.Tag);
+        Assert.Contains("深层动向", cnTrend.Prompt);
+        Assert.Contains("数据事实", cnTrend.Prompt);
+        Assert.Contains("待验证假设", cnTrend.Prompt);
+        Assert.Contains("证据链", cnTrend.Prompt);
+        Assert.Contains("get_usage_overview", cnTrend.Prompt);
+        Assert.Contains("HTML", cnTrend.Prompt);
+
+        var enTrend = Assert.Single(enPrompts, p => p.Key == "usage_trend_report");
+        Assert.Equal("Trend Report", enTrend.Tag);
+        Assert.Contains("deeper shifts", enTrend.Prompt);
+        Assert.Contains("Data Facts", enTrend.Prompt);
+        Assert.Contains("Hypotheses to Verify", enTrend.Prompt);
+        Assert.Contains("evidence chain", enTrend.Prompt);
+        Assert.Contains("get_usage_overview", enTrend.Prompt);
+        Assert.Contains("HTML", enTrend.Prompt);
+
+        var expectedOtherKeys = new[] { "auto_categorize", "auto_merge_groups", "daily_focus_review", "cleanup_ignore_rules" };
+        foreach (var key in expectedOtherKeys)
+        {
+            Assert.Contains(cnPrompts, p => p.Key == key);
+            Assert.Contains(enPrompts, p => p.Key == key);
+        }
+
         var firstPrompt = vm.McpExamplePrompts[0];
         vm.CopyMcpExamplePromptCommand.Execute(firstPrompt.Prompt);
 

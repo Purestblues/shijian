@@ -1505,8 +1505,8 @@ public class SettingPageViewModel : SettingPageModel
                     "usage_trend_report",
                     "Trend Report",
                     "Write Recent Computer Usage Trend Report",
-                    "Aggregate 7-day and 30-day overviews, daily timelines, and category deltas into a structured trend report.",
-                    "Use ShiJian MCP to fetch my screen-time data for the past 7 days and past 30 days (using get_usage_overview with compare_previous enabled, daily get_usage_timeline, and get_category_breakdown). Write a structured usage trend report covering total & daily average changes, category share and period-over-period shifts, top apps & websites, workday vs. weekend rhythm, and 3 concrete suggestions for improving focus and routine. Finally, deliver the report as a clean, visual HTML report with charts."),
+                    "Aggregate 7-day and 30-day data to uncover underlying shifts, structural changes, and behavioral inflection points behind the charts.",
+                    "Use ShiJian MCP to fetch my screen-time data for the past 7 days and past 30 days (calling get_usage_overview with compare_previous enabled, daily get_usage_timeline, and get_category_breakdown; optionally cross-checking with get_hourly_logs or get_app_sessions when needed). Write a usage trend report that goes well beyond restating numbers: focus on uncovering deeper shifts and trends hidden beneath the surface metrics, including trend inflection points and anomalies (pinpointing dates, time windows, and categories), structural shifts in category share, turnover in primary apps and websites, changes between fragmented usage and sustained focus, workday/weekend and time-of-day rhythm shifts, and cross-validated drivers backed by multiple metrics. Clearly separate Data Facts, Comparative Findings, and Possible Causes / Hypotheses to Verify—never fabricate explanations when evidence is insufficient, and state what additional data would confirm them. Include total & daily average changes, core category share and period-over-period shifts, top apps & websites, workday vs. weekend rhythm, a dedicated Deep Trends & Insights section (3–5 key insights, each with a clear evidence chain: observation, supporting numbers/dates, period comparison, plausible cause, and concrete check or action), and 3 concrete suggestions for improving focus and routine. Finally, deliver the report as a clean, visual HTML report with charts."),
                 Create(
                     "daily_focus_review",
                     "Focus Review",
@@ -1540,8 +1540,8 @@ public class SettingPageViewModel : SettingPageModel
                 "usage_trend_report",
                 "趋势报告",
                 "撰写近期电脑使用情况趋势报告",
-                "汇总近 7 天与近 30 天的总览、每日趋势与分类环比，生成结构化复盘报告。",
-                "请通过时见 MCP 查询我最近 7 天和最近 30 天的屏幕使用数据（调用 get_usage_overview 并开启 compare_previous 环比、get_usage_timeline 按天分桶、get_category_breakdown 查看分类占比）。帮我撰写一份近期电脑使用情况趋势报告，包含：总时长与日均变化、核心分类占比及环比升降、高频应用与网站 Top 榜、工作日与周末节律差异，以及 3 条具体的效率与作息优化建议；最终请交付一份结构清晰、带可视化图表的 HTML 报告。"),
+                "汇总近 7 天与近 30 天数据，深挖数据报表背后的深层动向、结构性迁移与行为拐点，生成结构化复盘报告。",
+                "请通过时见 MCP 查询我最近 7 天和最近 30 天的屏幕使用数据（调用 get_usage_overview 并开启 compare_previous 环比、get_usage_timeline 按天分桶、get_category_breakdown 查看分类占比；必要时可补充调用 get_hourly_logs 或 get_app_sessions 交叉核验）。请撰写一份近期电脑使用情况趋势报告，不要停留在把数字重新罗列：重点发掘隐藏在数据报表之下的深层动向与变化，包括但不限于——趋势拐点与异常波动（具体到日期/时段/分类）、分类占比的结构性迁移、主力应用与网站的更替、使用碎片化与连续专注的变化、工作日/周末与时段节律的迁移，以及多个指标交叉印证后站得住脚的变化动因。请明确区分「数据事实」「对比结论」与「可能原因 / 待验证假设」，证据不足时严禁编造，并指出还需要哪些数据验证。报告需包含：总时长与日均变化、核心分类占比及环比升降、高频应用与网站 Top 榜、工作日与周末节律差异、独立的「深层动向发现」章节（3–5 条关键洞察，每条给出「现象 → 证据 → 周期对比 → 可能原因 → 验证或行动建议」完整证据链），以及 3 条具体的效率与作息优化建议；最终请交付一份结构清晰、带可视化图表的 HTML 报告。"),
             Create(
                 "daily_focus_review",
                 "专注复盘",
