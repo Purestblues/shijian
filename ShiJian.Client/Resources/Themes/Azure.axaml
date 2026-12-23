@@ -5,6 +5,8 @@
     <!-- 品牌与语义颜色 -->
     <Color x:Key="ThemeColor">#3B82C4</Color>
     <SolidColorBrush x:Key="ThemeBrush" Color="{StaticResource ThemeColor}" />
+    <SolidColorBrush x:Key="ThemeHoverBrush" Color="#3275B4" />
+    <SolidColorBrush x:Key="ThemePressedBrush" Color="#2A67A1" />
     <SolidColorBrush x:Key="ThemeAccentBrush" Color="{StaticResource ThemeColor}" />
     <SolidColorBrush x:Key="ThemeTintBrush" Color="#243B82C4" />
 
@@ -18,6 +20,9 @@
 
     <Color x:Key="DangerColor">#BF616A</Color>
     <SolidColorBrush x:Key="DangerBrush" Color="{StaticResource DangerColor}" />
+    <SolidColorBrush x:Key="DangerHoverBrush" Color="#B0535C" />
+    <SolidColorBrush x:Key="DangerPressedBrush" Color="#9E4750" />
+    <SolidColorBrush x:Key="DangerTransparentBrush" Color="#00BF616A" />
     <SolidColorBrush x:Key="ErrorBrush" Color="{StaticResource DangerColor}" />
     <SolidColorBrush x:Key="DangerTintBrush" Color="#22BF616A" />
 
@@ -96,6 +101,7 @@
     <!-- 状态与交互层 -->
     <Color x:Key="HoverBackgroundColor">#0C243442</Color>
     <SolidColorBrush x:Key="HoverBackgroundBrush" Color="{StaticResource HoverBackgroundColor}" />
+    <SolidColorBrush x:Key="HoverBackgroundTransparentBrush" Color="#00243442" />
     <SolidColorBrush x:Key="RowHoverBrush" Color="{StaticResource HoverBackgroundColor}" />
     <SolidColorBrush x:Key="PressedBackgroundBrush" Color="#17243442" />
     <SolidColorBrush x:Key="SelectionPillBrush" Color="#CDE2F5" />
@@ -236,6 +242,7 @@
     <SolidColorBrush x:Key="TabSwitchBgBrush" Color="{StaticResource Surface3}" />
     <SolidColorBrush x:Key="TabSwitchBorderBrush" Color="{StaticResource BorderSubtle}" />
     <Color x:Key="TabOptionTextColor">#5A7184</Color>
+    <SolidColorBrush x:Key="TabOptionTextBrush" Color="{StaticResource TabOptionTextColor}" />
     <Color x:Key="TabOptionTextCheckedColor">#3B82C4</Color>
     <SolidColorBrush x:Key="TabOptionSelectedBrush" Color="{StaticResource Surface2}" />
     <SolidColorBrush x:Key="TabSliderBorderBrush" Color="{StaticResource BorderSubtle}" />

@@ -7,13 +7,24 @@
 
 
     <ControlTheme x:Key="{x:Type controls:Select}" TargetType="controls:Select">
+        <Setter Property="Focusable" Value="True" />
+        <Setter Property="Padding" Value="12,0" />
+        <Setter Property="MinHeight" Value="34" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Background" Value="{DynamicResource Surface3Brush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource ButtonBorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
         <Styles>
-            <Style Selector="controls|Select:pointerover /template/ Border#Main">
-                <Setter Property="Background" Value="{DynamicResource HoverBackgroundBrush}" />
+            <Style Selector="controls|Select:pointerover">
+                <Setter Property="Background" Value="{DynamicResource Surface3HoverBrush}" />
                 <Setter Property="BorderBrush" Value="{DynamicResource CardBorderHoverBrush}" />
             </Style>
-            <Style Selector="controls|Select[IsOpen=True] /template/ Border#Main">
+            <Style Selector="controls|Select[IsOpen=True]">
                 <Setter Property="BorderBrush" Value="{DynamicResource ThemeBrush}" />
+            </Style>
+            <Style Selector="controls|Select:focus-visible">
+                <Setter Property="BorderBrush" Value="{DynamicResource ThemeBrush}" />
+                <Setter Property="BorderThickness" Value="1.5" />
             </Style>
             <Style Selector="controls|Select[IsOpen=True] /template/ base|Icon#PopupIcon">
                 <Setter Property="Foreground" Value="{DynamicResource ThemeBrush}" />
@@ -24,10 +35,6 @@
                 </Style>
             </Style>
         </Styles>
-        <Setter Property="Padding" Value="12,0" />
-        <Setter Property="MinHeight" Value="34" />
-        <Setter Property="Cursor" Value="Hand" />
-        <Setter Property="Background" Value="{DynamicResource Surface3Brush}" />
         <Setter Property="Template">
             <ControlTemplate>
                 <Border HorizontalAlignment="Left">
@@ -36,8 +43,8 @@
                                 Padding="{TemplateBinding Padding}"
                                 MinHeight="{TemplateBinding MinHeight}"
                                 CornerRadius="{StaticResource RadiusSmall}"
-                                BorderBrush="{DynamicResource ButtonBorderBrush}"
-                                BorderThickness="1">
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}">
                             <Border.Transitions>
                                 <Transitions>
                                     <BrushTransition Property="Background" Duration="0:0:0.15" Easing="0.40,0,0.20,1" />
@@ -81,6 +88,7 @@
                                 <behaviors:PopupScrollDismissBehavior />
                             </Interaction.Behaviors>
                             <Border
+                                x:Name="PART_PopupBorder"
                                 CornerRadius="{StaticResource RadiusMedium}"
                                 BorderBrush="{DynamicResource PopupBorderBrush}"
                                 BorderThickness="1"

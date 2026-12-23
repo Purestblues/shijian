@@ -35,7 +35,7 @@
         </Style>
     </UserControl.Styles>
 
-    <Border Classes="appWideCard">
+    <Border x:Name="CardBorder" Classes="appWideCard">
         <Grid ColumnDefinitions="0.92*,1,1.08*" ColumnSpacing="14">
 
             <!-- 左侧：基本信息 + 轻量分类标签 + 累计/今日 -->

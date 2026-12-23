@@ -7,6 +7,8 @@
             <!-- 品牌与语义颜色 -->
             <Color x:Key="ThemeColor">#78A0F0</Color>
             <SolidColorBrush x:Key="ThemeBrush" Color="{StaticResource ThemeColor}" />
+            <SolidColorBrush x:Key="ThemeHoverBrush" Color="#89ADF4" />
+            <SolidColorBrush x:Key="ThemePressedBrush" Color="#6691E8" />
             <SolidColorBrush x:Key="ThemeAccentBrush" Color="{StaticResource ThemeColor}" />
             <SolidColorBrush x:Key="ThemeTintBrush" Color="#2678A0F0" />
 
@@ -20,6 +22,9 @@
 
             <Color x:Key="DangerColor">#D6747D</Color>
             <SolidColorBrush x:Key="DangerBrush" Color="{StaticResource DangerColor}" />
+            <SolidColorBrush x:Key="DangerHoverBrush" Color="#DF868E" />
+            <SolidColorBrush x:Key="DangerPressedBrush" Color="#C4636C" />
+            <SolidColorBrush x:Key="DangerTransparentBrush" Color="#00D6747D" />
             <SolidColorBrush x:Key="ErrorBrush" Color="{StaticResource DangerColor}" />
             <SolidColorBrush x:Key="DangerTintBrush" Color="#24D6747D" />
 
@@ -98,6 +103,7 @@
             <!-- 状态与交互层 -->
             <Color x:Key="HoverBackgroundColor">#12ECEFF4</Color>
             <SolidColorBrush x:Key="HoverBackgroundBrush" Color="{StaticResource HoverBackgroundColor}" />
+            <SolidColorBrush x:Key="HoverBackgroundTransparentBrush" Color="#00ECEFF4" />
             <SolidColorBrush x:Key="RowHoverBrush" Color="{StaticResource HoverBackgroundColor}" />
             <SolidColorBrush x:Key="PressedBackgroundBrush" Color="#1FECEFF4" />
             <SolidColorBrush x:Key="SelectionPillBrush" Color="#2A3856" />
@@ -238,6 +244,7 @@
             <SolidColorBrush x:Key="TabSwitchBgBrush" Color="{StaticResource Surface3}" />
             <SolidColorBrush x:Key="TabSwitchBorderBrush" Color="{StaticResource BorderSubtle}" />
             <Color x:Key="TabOptionTextColor">#A5B0C2</Color>
+            <SolidColorBrush x:Key="TabOptionTextBrush" Color="{StaticResource TabOptionTextColor}" />
             <Color x:Key="TabOptionTextCheckedColor">#78A0F0</Color>
             <SolidColorBrush x:Key="TabOptionSelectedBrush" Color="{StaticResource Surface2}" />
             <SolidColorBrush x:Key="TabSliderBorderBrush" Color="{StaticResource BorderSubtle}" />
@@ -308,6 +315,8 @@
             <!-- 品牌与语义颜色 -->
             <Color x:Key="ThemeColor">#527CE6</Color>
             <SolidColorBrush x:Key="ThemeBrush" Color="{StaticResource ThemeColor}" />
+            <SolidColorBrush x:Key="ThemeHoverBrush" Color="#456FDD" />
+            <SolidColorBrush x:Key="ThemePressedBrush" Color="#3B62CE" />
             <SolidColorBrush x:Key="ThemeAccentBrush" Color="{StaticResource ThemeColor}" />
             <SolidColorBrush x:Key="ThemeTintBrush" Color="#24527CE6" />
 
@@ -321,6 +330,9 @@
 
             <Color x:Key="DangerColor">#BF616A</Color>
             <SolidColorBrush x:Key="DangerBrush" Color="{StaticResource DangerColor}" />
+            <SolidColorBrush x:Key="DangerHoverBrush" Color="#B0535C" />
+            <SolidColorBrush x:Key="DangerPressedBrush" Color="#9E4750" />
+            <SolidColorBrush x:Key="DangerTransparentBrush" Color="#00BF616A" />
             <SolidColorBrush x:Key="ErrorBrush" Color="{StaticResource DangerColor}" />
             <SolidColorBrush x:Key="DangerTintBrush" Color="#22BF616A" />
 
@@ -399,6 +411,7 @@
             <!-- 状态与交互层 -->
             <Color x:Key="HoverBackgroundColor">#0C2E3440</Color>
             <SolidColorBrush x:Key="HoverBackgroundBrush" Color="{StaticResource HoverBackgroundColor}" />
+            <SolidColorBrush x:Key="HoverBackgroundTransparentBrush" Color="#002E3440" />
             <SolidColorBrush x:Key="RowHoverBrush" Color="{StaticResource HoverBackgroundColor}" />
             <SolidColorBrush x:Key="PressedBackgroundBrush" Color="#172E3440" />
             <SolidColorBrush x:Key="SelectionPillBrush" Color="#D2DEF5" />
@@ -539,6 +552,7 @@
             <SolidColorBrush x:Key="TabSwitchBgBrush" Color="{StaticResource Surface3}" />
             <SolidColorBrush x:Key="TabSwitchBorderBrush" Color="{StaticResource BorderSubtle}" />
             <Color x:Key="TabOptionTextColor">#646E82</Color>
+            <SolidColorBrush x:Key="TabOptionTextBrush" Color="{StaticResource TabOptionTextColor}" />
             <Color x:Key="TabOptionTextCheckedColor">#527CE6</Color>
             <SolidColorBrush x:Key="TabOptionSelectedBrush" Color="{StaticResource Surface2}" />
             <SolidColorBrush x:Key="TabSliderBorderBrush" Color="{StaticResource BorderSubtle}" />

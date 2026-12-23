@@ -303,16 +303,16 @@ G1 / G3 / G6 已在 M1 修复，G4 核验为「已经具备」；G8 / G9 已在 
 - [x] **更换字体 + 页面内的字体排版美化**：全内嵌 SIL OFL 1.1 开源字体 `Inter`（Regular/Medium/SemiBold/Bold）+ `Noto Sans SC` 简体子集（Regular/SemiBold，约 5.6 MB），新增 `AppTypography` 与「设置 → 外观 → 界面字体」3 档零重启切换（配置 v9 → v10），全部 8 个自绘图表接入主字体并统一 6 级排印标尺、`tnum` 等宽数字与 14 个页面标题/卡片层级
 - [x] **加入 S3 协议的云备份和同步功能**：纯 Rust 自研 AWS Signature V4 客户端（零新增依赖），支持 Path-Style / Virtual-Hosted 双路径风格（兼容 Cloudflare R2、AWS S3、阿里云 OSS、腾讯云 COS、MinIO 等），抽离 `cloud_sync` 与 WebDAV 共用全局锁与同步策略，设置 → 数据页并列独立卡片可同时启用，并对 MCP 屏蔽 `S3` 配置与密钥
 
-### M9 · 体验修复、品牌对齐与全量加密备份（2026-12 进行中）
+### M9 · 体验修复、品牌对齐与全量加密备份（2026-12 已完成）
 
 > 详细代码排查结论、技术方案、已拍板决策与日新 ID 见 [`docs/PLAN-2026-12.md`](PLAN-2026-12.md)。
 
 - **Batch 1 · 轻量快修与文案（已完成）**
   - [x] **SJ-04 [P2]** 优化「趋势报告」中英文示例提示词：强调发掘报表下的深层动向变化、事实与假设分离、证据链与 HTML 可视化报告（并补充 `SettingPageTests` 双语断言）
   - [x] **SJ-03 [P2]** 更换安装程序界面遗留的 Taix 老图标（`shijian-installer/frontend/index.html` 内嵌 base64 PNG 已替换为 `app_icon.png` 并调整 `.app-icon` 去除多余灰底双框）
-- **Batch 2 · 客户端交互缺陷收口**
-  - [ ] **SJ-02 [P2]** 修复「应用」页右上角「排序」下拉点击误触下方卡片（`Select` 改按下/松开闭环 + 空白区拦截 + 卡片按下源同源校验）
-  - [ ] **SJ-01 [P2]** 排查并修复部分按钮首次悬停闪烁（公共按钮/下拉悬停令牌与透明底插值治理 + 多主题多 DPI `/gui-verify` 复核）
+- **Batch 2 · 客户端交互缺陷收口（已完成）**
+  - [x] **SJ-02 [P2]** 修复「应用」页右上角「排序」下拉点击误触下方卡片（`Select` 改按下/松开闭环 + 空白区拦截 + 键盘上下/Enter/Esc 导航 + `AppsLibraryCard` 按压触感接入 + 全站 `PointerReleased` 同源校验；`Batch2InteractionTests` 与 `/gui-verify` 实机复核通过）
+  - [x] **SJ-01 [P2]** 修复部分按钮首次悬停闪烁（`Color.axaml` 与 `Azure.axaml` 补齐 `HoverBackgroundTransparentBrush` / `DangerTransparentBrush` / `ThemeHoverBrush` / `DangerHoverBrush` / `TabOptionTextBrush` 等同极性令牌，`Select` / `Button` / `IconButton` 统一走 `TemplateBinding` 消除跨优先级跳变与 `Opacity` 突跳，并通过 Light / Dark / Azure 三主题 `/gui-verify` 录屏复核）
 - **Batch 3 · 全量备份与加密安全（已完成）**
   - [x] **SJ-05 [P1]** `.shijian-backup` 升级为全量数据（`formatVersion: 2`，补齐 `AppConfig.json` 与 `plugins/registry.json`，兼容旧版 `v1` 导入），云备份与 MCP 凭据（WebDAV / S3 / MCP Token）默认不勾选，勾选后强制设 ≥8 位密码并使用 Argon2id + AES-256-GCM 整包认证加密；密码走 POST JSON Body / 安全请求头，导入支持弹窗解锁、热重载与配置/插件回滚备份
 

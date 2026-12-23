@@ -32,7 +32,7 @@
                 </Setter>
             </Style>
 
-            <Style Selector="controls|Button:pointerover /template/ Border#BoxBorder">
+            <Style Selector="controls|Button:pointerover">
                 <Setter Property="Background" Value="{DynamicResource Surface3HoverBrush}" />
                 <Setter Property="BorderBrush" Value="{DynamicResource CardBorderHoverBrush}" />
             </Style>
@@ -43,16 +43,16 @@
 
             <Style Selector="controls|Button.primary">
                 <Setter Property="Background" Value="{DynamicResource ThemeBrush}" />
-                <Setter Property="BorderBrush" Value="Transparent" />
+                <Setter Property="BorderBrush" Value="{DynamicResource ThemeBrush}" />
                 <Setter Property="Foreground" Value="{DynamicResource OnBrandBrush}" />
             </Style>
-            <Style Selector="controls|Button.primary:pointerover /template/ Border#BoxBorder">
-                <Setter Property="Background" Value="{DynamicResource ThemeBrush}" />
-                <Setter Property="BorderBrush" Value="Transparent" />
-                <Setter Property="Opacity" Value="0.9" />
+            <Style Selector="controls|Button.primary:pointerover">
+                <Setter Property="Background" Value="{DynamicResource ThemeHoverBrush}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource ThemeHoverBrush}" />
             </Style>
-            <Style Selector="controls|Button.primary:pressed /template/ Border#BoxBorder">
-                <Setter Property="Opacity" Value="0.82" />
+            <Style Selector="controls|Button.primary:pressed">
+                <Setter Property="Background" Value="{DynamicResource ThemePressedBrush}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource ThemePressedBrush}" />
             </Style>
 
             <Style Selector="controls|Button.tonal">
@@ -60,31 +60,32 @@
                 <Setter Property="BorderBrush" Value="{DynamicResource SelectRingBrush}" />
                 <Setter Property="Foreground" Value="{DynamicResource ThemeBrush}" />
             </Style>
-            <Style Selector="controls|Button.tonal:pointerover /template/ Border#BoxBorder">
+            <Style Selector="controls|Button.tonal:pointerover">
                 <Setter Property="Background" Value="{DynamicResource SelectRingBrush}" />
                 <Setter Property="BorderBrush" Value="{DynamicResource ThemeBrush}" />
             </Style>
 
             <Style Selector="controls|Button.danger">
                 <Setter Property="Background" Value="{DynamicResource DangerBrush}" />
-                <Setter Property="BorderBrush" Value="Transparent" />
+                <Setter Property="BorderBrush" Value="{DynamicResource DangerBrush}" />
                 <Setter Property="Foreground" Value="{DynamicResource OnBrandBrush}" />
             </Style>
-            <Style Selector="controls|Button.danger:pointerover /template/ Border#BoxBorder">
-                <Setter Property="Background" Value="{DynamicResource DangerBrush}" />
-                <Setter Property="BorderBrush" Value="Transparent" />
-                <Setter Property="Opacity" Value="0.9" />
+            <Style Selector="controls|Button.danger:pointerover">
+                <Setter Property="Background" Value="{DynamicResource DangerHoverBrush}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource DangerHoverBrush}" />
+            </Style>
+            <Style Selector="controls|Button.danger:pressed">
+                <Setter Property="Background" Value="{DynamicResource DangerPressedBrush}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource DangerPressedBrush}" />
             </Style>
 
             <Style Selector="controls|Button.ghost">
-                <Setter Property="Background" Value="Transparent" />
+                <Setter Property="Background" Value="{DynamicResource HoverBackgroundTransparentBrush}" />
                 <Setter Property="BorderBrush" Value="Transparent" />
                 <Setter Property="Foreground" Value="{DynamicResource SubTextBrush}" />
             </Style>
             <Style Selector="controls|Button.ghost:pointerover">
                 <Setter Property="Foreground" Value="{DynamicResource DefaultTextBrush}" />
-            </Style>
-            <Style Selector="controls|Button.ghost:pointerover /template/ Border#BoxBorder">
                 <Setter Property="Background" Value="{DynamicResource HoverBackgroundBrush}" />
                 <Setter Property="BorderBrush" Value="Transparent" />
             </Style>
@@ -95,7 +96,7 @@
             </Style>
 
             <!-- 键盘焦点：只在键盘操作时出现 -->
-            <Style Selector="controls|Button:focus-visible /template/ Border#BoxBorder">
+            <Style Selector="controls|Button:focus-visible">
                 <Setter Property="BorderBrush" Value="{DynamicResource ThemeBrush}" />
                 <Setter Property="BorderThickness" Value="1.5" />
             </Style>

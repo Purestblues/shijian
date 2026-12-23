@@ -18,6 +18,7 @@ public partial class CategoryMembersPage : TPage
     private readonly CategoryMembersPageViewModel _viewModel;
     private bool _appPressedInList;
     private bool _sitePressedInList;
+    private Control? _pressedRemoveButton;
 
     public CategoryMembersPage()
     {
@@ -83,22 +84,46 @@ public partial class CategoryMembersPage : TPage
             _viewModel.GotoSiteDetailCommand.Execute(_viewModel.SelectedSite);
     }
 
+    private void OnRemoveAppButtonPointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (sender is Control btn && e.GetCurrentPoint(btn).Properties.IsLeftButtonPressed)
+            _pressedRemoveButton = btn;
+        else
+            _pressedRemoveButton = null;
+    }
+
     private async void OnRemoveAppButtonPointerReleased(object? sender, PointerReleasedEventArgs e)
     {
+        var pressed = _pressedRemoveButton;
+        _pressedRemoveButton = null;
         if (e.InitialPressMouseButton != MouseButton.Left) return;
         e.Handled = true;
+        if (!ReferenceEquals(pressed, sender)) return;
         if (_viewModel.IsSystemCategory || sender is not IconButton { Tag: AppModel app } btn) return;
+        if (!new Rect(btn.Bounds.Size).Contains(e.GetPosition(btn))) return;
 
         var row = btn.FindAncestorOfType<ListBoxItem>();
         await ListRowMotion.CollapseRowAsync(row);
         _viewModel.RemoveAppCommand.Execute(app);
     }
 
+    private void OnRemoveSiteButtonPointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (sender is Control btn && e.GetCurrentPoint(btn).Properties.IsLeftButtonPressed)
+            _pressedRemoveButton = btn;
+        else
+            _pressedRemoveButton = null;
+    }
+
     private async void OnRemoveSiteButtonPointerReleased(object? sender, PointerReleasedEventArgs e)
     {
+        var pressed = _pressedRemoveButton;
+        _pressedRemoveButton = null;
         if (e.InitialPressMouseButton != MouseButton.Left) return;
         e.Handled = true;
+        if (!ReferenceEquals(pressed, sender)) return;
         if (_viewModel.IsSystemCategory || sender is not IconButton { Tag: WebSiteModel site } btn) return;
+        if (!new Rect(btn.Bounds.Size).Contains(e.GetPosition(btn))) return;
 
         var row = btn.FindAncestorOfType<ListBoxItem>();
         await ListRowMotion.CollapseRowAsync(row);

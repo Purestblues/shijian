@@ -15,6 +15,8 @@ namespace ShiJian.Client.Views;
 public partial class CategoryAppListPage : TPage
 {
     private readonly CategoryAppListPageViewModel _viewModel;
+    private bool _appPressedInList;
+    private Control? _pressedRemoveButton;
 
     public CategoryAppListPage()
     {
@@ -46,28 +48,45 @@ public partial class CategoryAppListPage : TPage
         }
     }
 
+    private static bool IsInteractiveButton(RoutedEventArgs e) =>
+        e.Source is Visual source &&
+        (source.FindAncestorOfType<IconButton>() != null ||
+         source.FindAncestorOfType<Avalonia.Controls.Button>() != null);
+
+    private void OnAppListPointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        _appPressedInList = e.GetCurrentPoint(this).Properties.IsLeftButtonPressed && !IsInteractiveButton(e);
+    }
+
     private void OnAppListPointerReleased(object? sender, PointerReleasedEventArgs e)
     {
-        if (e.InitialPressMouseButton != MouseButton.Left) return;
-
-        if (e.Source is Visual source &&
-            (source.FindAncestorOfType<IconButton>() != null ||
-             source.FindAncestorOfType<Avalonia.Controls.Button>() != null))
-        {
-            return;
-        }
+        var pressed = _appPressedInList;
+        _appPressedInList = false;
+        if (!pressed || e.InitialPressMouseButton != MouseButton.Left || IsInteractiveButton(e)) return;
 
         if (_viewModel.SelectedItem != null)
             _viewModel.GotoDetailCommand.Execute(_viewModel.SelectedItem);
     }
 
+    private void OnRemoveButtonPointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (sender is Control btn && e.GetCurrentPoint(btn).Properties.IsLeftButtonPressed)
+            _pressedRemoveButton = btn;
+        else
+            _pressedRemoveButton = null;
+    }
+
     private async void OnRemoveButtonPointerReleased(object? sender, PointerReleasedEventArgs e)
     {
+        var pressed = _pressedRemoveButton;
+        _pressedRemoveButton = null;
         if (e.InitialPressMouseButton != MouseButton.Left) return;
 
         e.Handled = true;
+        if (!ReferenceEquals(pressed, sender)) return;
         if (_viewModel.IsSystemCategory || sender is not IconButton { Tag: AppModel app } btn)
             return;
+        if (!new Rect(btn.Bounds.Size).Contains(e.GetPosition(btn))) return;
 
         var row = btn.FindAncestorOfType<ListBoxItem>();
         await ListRowMotion.CollapseRowAsync(row);

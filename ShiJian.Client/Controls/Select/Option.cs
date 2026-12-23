@@ -17,6 +17,9 @@ public class Option : TemplatedControl
     public static readonly StyledProperty<SelectItemModel> ValueProperty =
         AvaloniaProperty.Register<Option, SelectItemModel>(nameof(Value));
 
+    public static readonly StyledProperty<bool> AutoToggleOnPressProperty =
+        AvaloniaProperty.Register<Option, bool>(nameof(AutoToggleOnPress), true);
+
     public Option()
     {
         PointerPressed += OnPointerPressed;
@@ -40,6 +43,12 @@ public class Option : TemplatedControl
         set => SetValue(ValueProperty, value);
     }
 
+    public bool AutoToggleOnPress
+    {
+        get => GetValue(AutoToggleOnPressProperty);
+        set => SetValue(AutoToggleOnPressProperty, value);
+    }
+
 
     protected override Type StyleKeyOverride => typeof(Option);
 
@@ -51,6 +60,8 @@ public class Option : TemplatedControl
 
     protected virtual void OnPointerPressed(object? sender, PointerPressedEventArgs e)
     {
+        if (!AutoToggleOnPress) return;
+        if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
         IsChecked = !IsChecked;
     }
 }

@@ -87,7 +87,7 @@
         <Setter Property="Template">
             <ControlTemplate>
                 <Border x:Name="Border"
-                        Background="Transparent"
+                        Background="{DynamicResource HoverBackgroundTransparentBrush}"
                         BorderBrush="Transparent"
                         BorderThickness="1"
                         CornerRadius="{TemplateBinding CornerRadius}"

@@ -166,6 +166,7 @@
                              ItemsSource="{Binding CategoryWebSiteList}"
                              behaviors:KeyboardListActivation.EnterCommand="{Binding GotoDetailCommand}"
                              SelectedItem="{Binding SelectedItem,Mode=TwoWay}"
+                             PointerPressed="OnWebSiteListPointerPressed"
                              PointerReleased="OnWebSiteListPointerReleased">
                         <ListBox.ContextMenu>
                             <ContextMenu>
@@ -280,6 +281,7 @@
                                                        FontSize="13"
                                                        HandlesPointerPressed="True"
                                                        Tag="{Binding}"
+                                                       PointerPressed="OnRemoveButtonPointerPressed"
                                                        PointerReleased="OnRemoveButtonPointerReleased"
                                                        ToolTip.Tip="{DynamicResource RemoveFromCategory}"
                                                        AutomationProperties.Name="{DynamicResource RemoveFromCategory}"

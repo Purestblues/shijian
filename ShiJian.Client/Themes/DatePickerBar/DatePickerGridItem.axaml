@@ -33,7 +33,7 @@
         <Setter Property="Template">
             <ControlTemplate>
                 <Border x:Name="Bg"
-                        Background="Transparent"
+                        Background="{DynamicResource HoverBackgroundTransparentBrush}"
                         CornerRadius="{StaticResource RadiusSmall}"
                         BorderThickness="0"
                         RenderTransform="scale(1)"

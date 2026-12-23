@@ -37,7 +37,7 @@
             <Setter Property="FontSize" Value="11" />
         </Style>
         <Style Selector="Button.subtleRow">
-            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Background" Value="{DynamicResource HoverBackgroundTransparentBrush}" />
             <Setter Property="BorderThickness" Value="0" />
             <Setter Property="Padding" Value="6,5" />
             <Setter Property="CornerRadius" Value="{StaticResource RadiusSmall}" />
@@ -46,7 +46,7 @@
             <Setter Property="Cursor" Value="Hand" />
         </Style>
         <Style Selector="Button.subtleRow /template/ ContentPresenter">
-            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Background" Value="{DynamicResource HoverBackgroundTransparentBrush}" />
             <Setter Property="BorderThickness" Value="0" />
             <Setter Property="CornerRadius" Value="{StaticResource RadiusSmall}" />
         </Style>
@@ -138,6 +138,7 @@
             <!-- 1. 总使用时长（点击进全部排行） -->
             <Border Grid.Column="0" Classes="statCard clickable"
                     Tag="all"
+                    PointerPressed="OnClickableStatCardPointerPressed"
                     PointerReleased="OnClickableStatCardPointerReleased">
                 <StackPanel Spacing="4">
                     <Grid ColumnDefinitions="*,Auto">

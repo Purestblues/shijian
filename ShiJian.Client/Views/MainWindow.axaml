@@ -253,7 +253,7 @@
         </Style>
         <Style Selector="Button.palette-ghost /template/ ContentPresenter">
             <Setter Property="CornerRadius" Value="11" />
-            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Background" Value="{DynamicResource HoverBackgroundTransparentBrush}" />
             <Setter Property="Transitions">
                 <Transitions>
                     <BrushTransition Property="Background" Duration="0:0:0.15" Easing="0.40,0,0.20,1" />
@@ -289,7 +289,7 @@
         </Style>
         <Style Selector="Button.palette-esc /template/ ContentPresenter">
             <Setter Property="CornerRadius" Value="5" />
-            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Background" Value="{DynamicResource HoverBackgroundTransparentBrush}" />
             <Setter Property="Transitions">
                 <Transitions>
                     <BrushTransition Property="Background" Duration="0:0:0.15" Easing="0.40,0,0.20,1" />
@@ -329,7 +329,7 @@
             </Setter>
         </Style>
         <Style Selector="Button.sidebar-search /template/ ContentPresenter">
-            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Background" Value="{DynamicResource HoverBackgroundTransparentBrush}" />
             <Setter Property="CornerRadius" Value="{StaticResource RadiusMedium}" />
             <Setter Property="Transitions">
                 <Transitions>

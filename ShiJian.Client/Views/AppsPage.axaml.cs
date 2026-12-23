@@ -16,6 +16,7 @@ public partial class AppsPage : TPage
 {
     private AppsPageViewModel? _vm;
     private ContextMenu? _cardMenu;
+    private Control? _pressedCard;
 
     public AppsPage()
     {
@@ -40,10 +41,22 @@ public partial class AppsPage : TPage
         _vm.Columns = Bounds.Width >= 860 ? 2 : 1;
     }
 
+    private void OnCardPointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (sender is Control card && e.GetCurrentPoint(card).Properties.IsLeftButtonPressed)
+            _pressedCard = card;
+        else
+            _pressedCard = null;
+    }
+
     private void OnCardPointerReleased(object? sender, PointerReleasedEventArgs e)
     {
+        var pressed = _pressedCard;
+        _pressedCard = null;
         if (e.InitialPressMouseButton != MouseButton.Left) return;
-        if (_vm == null || sender is not Control { DataContext: AppsLibraryItem item }) return;
+        if (!ReferenceEquals(pressed, sender)) return;
+        if (_vm == null || sender is not Control { DataContext: AppsLibraryItem item } card) return;
+        if (!new Rect(card.Bounds.Size).Contains(e.GetPosition(card))) return;
         if (_vm.OpenDetailCommand.CanExecute(item))
         {
             _vm.OpenDetailCommand.Execute(item);

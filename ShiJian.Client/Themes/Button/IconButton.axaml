@@ -8,7 +8,7 @@
         <Setter Property="Width" Value="32" />
         <Setter Property="Height" Value="32" />
         <Setter Property="FontSize" Value="15" />
-        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Background" Value="{DynamicResource HoverBackgroundTransparentBrush}" />
         <Setter Property="Foreground" Value="{DynamicResource SubTextBrush}" />
         <Setter Property="CornerRadius" Value="{StaticResource RadiusSmall}" />
         <Setter Property="Cursor" Value="Hand" />
@@ -23,14 +23,14 @@
                     </Transitions>
                 </Setter>
             </Style>
-            <Style Selector="controls|IconButton:pointerover /template/ Border#BoxBorder">
-                <Setter Property="Background" Value="{DynamicResource HoverBackgroundBrush}" />
-            </Style>
             <Style Selector="controls|IconButton:pointerover">
+                <Setter Property="Background" Value="{DynamicResource HoverBackgroundBrush}" />
                 <Setter Property="Foreground" Value="{DynamicResource DefaultTextBrush}" />
             </Style>
-            <Style Selector="controls|IconButton:pressed /template/ Border#BoxBorder">
+            <Style Selector="controls|IconButton:pressed">
                 <Setter Property="Background" Value="{DynamicResource PressedBackgroundBrush}" />
+            </Style>
+            <Style Selector="controls|IconButton:pressed /template/ Border#BoxBorder">
                 <Setter Property="RenderTransform" Value="scale(0.97)" />
             </Style>
             <Style Selector="controls|IconButton /template/ Path#PathIcon">
@@ -38,10 +38,11 @@
             </Style>
 
             <!-- 窗口关闭按钮语义类：悬停实色危险红 + 纯白图标 -->
-            <Style Selector="controls|IconButton.window-close:pointerover /template/ Border#BoxBorder">
-                <Setter Property="Background" Value="{DynamicResource DangerBrush}" />
+            <Style Selector="controls|IconButton.window-close">
+                <Setter Property="Background" Value="{DynamicResource DangerTransparentBrush}" />
             </Style>
             <Style Selector="controls|IconButton.window-close:pointerover">
+                <Setter Property="Background" Value="{DynamicResource DangerBrush}" />
                 <Setter Property="Foreground" Value="White" />
             </Style>
         </Styles>
@@ -52,7 +53,7 @@
                         x:Name="BoxBorder"
                         CornerRadius="{TemplateBinding CornerRadius}"
                         Padding="4"
-                        Background="Transparent">
+                        Background="{TemplateBinding Background}">
                     <Grid>
                         <base:Icon x:Name="Icon"
                                    IconType="{TemplateBinding Icon}"

@@ -139,6 +139,7 @@
             <Border x:Name="HeroSummaryStrip" Classes="statCard clickable"
                     Padding="16,11"
                     Tag="all"
+                    PointerPressed="OnClickableStatCardPointerPressed"
                     PointerReleased="OnClickableStatCardPointerReleased">
                 <Grid ColumnDefinitions="Auto,*,Auto">
                     <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">

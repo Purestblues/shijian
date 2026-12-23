@@ -143,11 +143,13 @@
                         <Grid ColumnDefinitions="*,*">
                             <Border Grid.Column="0" Grid.ColumnSpan="{Binding LeftColumnSpan}">
                                 <apps:AppsLibraryCard DataContext="{Binding Left}"
+                                                      PointerPressed="OnCardPointerPressed"
                                                       PointerReleased="OnCardPointerReleased"
                                                       ContextRequested="OnCardContextRequested" />
                             </Border>
                             <Border Grid.Column="1" IsVisible="{Binding HasRight}">
                                 <apps:AppsLibraryCard DataContext="{Binding Right}"
+                                                      PointerPressed="OnCardPointerPressed"
                                                       PointerReleased="OnCardPointerReleased"
                                                       ContextRequested="OnCardContextRequested" />
                             </Border>

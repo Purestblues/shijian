@@ -20,6 +20,7 @@ public partial class IndexPage : UserControl
     private bool _entered;
 
     private IndexPageViewModel? _viewModel;
+    private Control? _pressedStatCard;
 
     public IndexPage()
     {
@@ -76,10 +77,23 @@ public partial class IndexPage : UserControl
         _ = ExpandMotion.SetExpandedAsync(CustomRangeHost, _viewModel?.IsCustomRange == true);
     }
 
+    private void OnClickableStatCardPointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (sender is Control card && e.GetCurrentPoint(card).Properties.IsLeftButtonPressed)
+            _pressedStatCard = card;
+        else
+            _pressedStatCard = null;
+    }
+
     private void OnClickableStatCardPointerReleased(object? sender, PointerReleasedEventArgs e)
     {
+        var pressed = _pressedStatCard;
+        _pressedStatCard = null;
         if (e.InitialPressMouseButton != MouseButton.Left) return;
-        if (sender is Control { Tag: string filter } && DataContext is IndexPageViewModel vm)
+        if (!ReferenceEquals(pressed, sender)) return;
+        if (sender is Control { Tag: string filter } card &&
+            new Rect(card.Bounds.Size).Contains(e.GetPosition(card)) &&
+            DataContext is IndexPageViewModel vm)
             vm.OpenRankingCommand.Execute(filter);
     }
 

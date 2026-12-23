@@ -51,7 +51,7 @@
 
     <!-- 扁平列表行 (.listRow) -->
     <Style Selector="Border.listRow">
-        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Background" Value="{DynamicResource HoverBackgroundTransparentBrush}" />
         <Setter Property="BorderBrush" Value="Transparent" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="CornerRadius" Value="{StaticResource RadiusSmall}" />
@@ -162,14 +162,14 @@
 
     <!-- 轻量幽灵原生按钮 (.subtle) —— 覆盖 SimpleTheme 深灰悬停/按压底色 -->
     <Style Selector="Button.subtle">
-        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Background" Value="{DynamicResource HoverBackgroundTransparentBrush}" />
         <Setter Property="BorderBrush" Value="Transparent" />
         <Setter Property="BorderThickness" Value="0" />
         <Setter Property="CornerRadius" Value="{StaticResource RadiusSmall}" />
         <Setter Property="Cursor" Value="Hand" />
     </Style>
     <Style Selector="Button.subtle /template/ ContentPresenter">
-        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Background" Value="{DynamicResource HoverBackgroundTransparentBrush}" />
         <Setter Property="BorderBrush" Value="Transparent" />
         <Setter Property="CornerRadius" Value="{StaticResource RadiusSmall}" />
         <Setter Property="Transitions">

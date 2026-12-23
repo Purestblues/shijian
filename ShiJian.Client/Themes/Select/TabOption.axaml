@@ -4,8 +4,8 @@
                     xmlns:base="clr-namespace:ShiJian.Client.Controls.Base">
 
     <ControlTheme x:Key="{x:Type select:TabOption}" TargetType="select:TabOption">
-        <Setter Property="Background" Value="Transparent" />
-        <Setter Property="Foreground" Value="{DynamicResource TabOptionTextColor}" />
+        <Setter Property="Background" Value="{DynamicResource HoverBackgroundTransparentBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource TabOptionTextBrush}" />
         <Setter Property="Padding" Value="12,6" />
         <Setter Property="CornerRadius" Value="{StaticResource RadiusSmall}" />
         <Setter Property="HorizontalAlignment" Value="Center" />
@@ -53,8 +53,8 @@
 
         <Styles>
             <Style Selector="select|TabOption">
-                <Setter Property="Background" Value="Transparent" />
-                <Setter Property="Foreground" Value="{DynamicResource TabOptionTextColor}" />
+                <Setter Property="Background" Value="{DynamicResource HoverBackgroundTransparentBrush}" />
+                <Setter Property="Foreground" Value="{DynamicResource TabOptionTextBrush}" />
             </Style>
             <Style Selector="select|TabOption TextBlock">
                 <Setter Property="Transitions">
