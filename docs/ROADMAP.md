@@ -303,6 +303,19 @@ G1 / G3 / G6 已在 M1 修复，G4 核验为「已经具备」；G8 / G9 已在 
 - [x] **更换字体 + 页面内的字体排版美化**：全内嵌 SIL OFL 1.1 开源字体 `Inter`（Regular/Medium/SemiBold/Bold）+ `Noto Sans SC` 简体子集（Regular/SemiBold，约 5.6 MB），新增 `AppTypography` 与「设置 → 外观 → 界面字体」3 档零重启切换（配置 v9 → v10），全部 8 个自绘图表接入主字体并统一 6 级排印标尺、`tnum` 等宽数字与 14 个页面标题/卡片层级
 - [x] **加入 S3 协议的云备份和同步功能**：纯 Rust 自研 AWS Signature V4 客户端（零新增依赖），支持 Path-Style / Virtual-Hosted 双路径风格（兼容 Cloudflare R2、AWS S3、阿里云 OSS、腾讯云 COS、MinIO 等），抽离 `cloud_sync` 与 WebDAV 共用全局锁与同步策略，设置 → 数据页并列独立卡片可同时启用，并对 MCP 屏蔽 `S3` 配置与密钥
 
+### M9 · 体验修复、品牌对齐与全量加密备份（2026-12 排期中，待评审开工）
+
+> 详细代码排查结论、技术方案、待确认项与日新 ID 见 [`docs/PLAN-2026-12.md`](PLAN-2026-12.md)。当前仅完成需求理解与排期，暂未开工改代码。
+
+- **Batch 1 · 轻量快修与文案**
+  - [ ] **SJ-04 [P2]** 优化「趋势报告」中英文示例提示词：强调发掘报表下的深层动向变化、事实与假设分离、证据链与 HTML 可视化报告
+  - [ ] **SJ-03 [P2]** 更换安装程序界面遗留的 Taix 老图标（`shijian-installer/frontend/index.html` 内嵌 base64 PNG，并核验相关图标资源）
+- **Batch 2 · 客户端交互缺陷收口**
+  - [ ] **SJ-02 [P2]** 修复「应用」页右上角「排序」下拉点击误触下方卡片（`Select` 改按下/松开闭环 + 空白区拦截 + 卡片按下源同源校验）
+  - [ ] **SJ-01 [P2]** 排查并修复部分按钮首次悬停闪烁（公共按钮/下拉悬停令牌与透明底插值治理 + 多主题多 DPI `/gui-verify` 复核）
+- **Batch 3 · 全量备份与加密安全**
+  - [ ] **SJ-05 [P1]** `.shijian-backup` 升级为全量数据（补齐 `AppConfig.json` 与 `plugins/registry.json`），云备份配置与凭据（WebDAV / S3）默认不勾选，勾选后强制设密码并使用 Argon2id + AES-256-GCM 整包认证加密，兼容旧版 `v1` 导入
+
 ### M4 · 工程化（3/4 完成）
 
 - [x] 增加测试工程（xunit），先覆盖纯逻辑
