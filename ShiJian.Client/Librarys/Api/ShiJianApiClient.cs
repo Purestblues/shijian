@@ -525,13 +525,35 @@ public class ShiJianApiClient : IShiJianApiClient
     public Task RestoreEntityMergeGroupsAsync() =>
         PostAsync<EntityRestoreRequest>("api/entity/merge-groups/restore", new EntityRestoreRequest());
 
-    // ---------------------------------------------------------------- Backup & WebDAV（N15）
+    // ---------------------------------------------------------------- Backup & WebDAV（N15 / SJ-05）
 
-    public async Task<(byte[] Data, string SuggestedFileName)> ExportBackupAsync(bool includeIcons = true, string? appVersion = null)
+    private const string BackupPasswordHeaderName = "X-ShiJian-Backup-Password";
+
+    private static void AttachBackupPasswordHeader(HttpRequestMessage request, string? password)
     {
-        var ver = Uri.EscapeDataString(appVersion ?? AppVersionHelper.GetDisplayVersion());
-        var url = $"api/data/backup/export?includeIcons={(includeIcons ? "true" : "false")}&appVersion={ver}";
-        using var response = await _httpClient.GetAsync(url);
+        if (string.IsNullOrEmpty(password)) return;
+        var encoded = Convert.ToBase64String(Encoding.UTF8.GetBytes(password));
+        request.Headers.TryAddWithoutValidation(BackupPasswordHeaderName, encoded);
+    }
+
+    public async Task<(byte[] Data, string SuggestedFileName)> ExportBackupAsync(
+        bool includeIcons = true,
+        string? appVersion = null,
+        bool includeCloudBackupData = false,
+        string? password = null)
+    {
+        var reqBody = new BackupExportRequest
+        {
+            IncludeIcons = includeIcons,
+            IncludeConfig = true,
+            IncludePluginRegistry = true,
+            IncludeCloudBackupData = includeCloudBackupData,
+            Password = string.IsNullOrEmpty(password) ? null : password,
+            AppVersion = appVersion ?? AppVersionHelper.GetDisplayVersion()
+        };
+        var json = JsonSerializer.Serialize(reqBody, ShiJianApiJsonContext.Default.BackupExportRequest);
+        using var content = new StringContent(json, Encoding.UTF8, "application/json");
+        using var response = await _httpClient.PostAsync("api/data/backup/export", content);
         if (!response.IsSuccessStatusCode)
         {
             throw new InvalidOperationException(await ReadErrorMessageAsync(response));
@@ -544,20 +566,24 @@ public class ShiJianApiClient : IShiJianApiClient
         return (bytes, suggested);
     }
 
-    public async Task<BackupInspectResult> InspectBackupAsync(byte[] archiveBytes)
+    public async Task<BackupInspectResult> InspectBackupAsync(byte[] archiveBytes, string? password = null)
     {
-        using var content = new ByteArrayContent(archiveBytes);
-        content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("application/octet-stream");
-        using var response = await _httpClient.PostAsync("api/data/backup/inspect", content);
+        using var request = new HttpRequestMessage(HttpMethod.Post, "api/data/backup/inspect");
+        request.Content = new ByteArrayContent(archiveBytes);
+        request.Content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("application/octet-stream");
+        AttachBackupPasswordHeader(request, password);
+        using var response = await _httpClient.SendAsync(request);
         return await ReadApiDataOrThrowAsync<BackupInspectResult>(response);
     }
 
-    public async Task<BackupImportResult> ImportBackupAsync(byte[] archiveBytes, string mode = "merge")
+    public async Task<BackupImportResult> ImportBackupAsync(byte[] archiveBytes, string mode = "merge", string? password = null)
     {
-        using var content = new ByteArrayContent(archiveBytes);
-        content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("application/octet-stream");
         var url = $"api/data/backup/import?mode={Uri.EscapeDataString(mode)}";
-        using var response = await _httpClient.PostAsync(url, content);
+        using var request = new HttpRequestMessage(HttpMethod.Post, url);
+        request.Content = new ByteArrayContent(archiveBytes);
+        request.Content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("application/octet-stream");
+        AttachBackupPasswordHeader(request, password);
+        using var response = await _httpClient.SendAsync(request);
         return await ReadApiDataOrThrowAsync<BackupImportResult>(response);
     }
 

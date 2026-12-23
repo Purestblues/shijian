@@ -106,10 +106,10 @@ public interface IShiJianApiClient
     Task RenameEntityMergeGroupAsync(int groupId, string name);
     Task RestoreEntityMergeGroupsAsync();
 
-    // Backup & WebDAV（N15）
-    Task<(byte[] Data, string SuggestedFileName)> ExportBackupAsync(bool includeIcons = true, string? appVersion = null);
-    Task<BackupInspectResult> InspectBackupAsync(byte[] archiveBytes);
-    Task<BackupImportResult> ImportBackupAsync(byte[] archiveBytes, string mode = "merge");
+    // Backup & WebDAV（N15 / SJ-05）
+    Task<(byte[] Data, string SuggestedFileName)> ExportBackupAsync(bool includeIcons = true, string? appVersion = null, bool includeCloudBackupData = false, string? password = null);
+    Task<BackupInspectResult> InspectBackupAsync(byte[] archiveBytes, string? password = null);
+    Task<BackupImportResult> ImportBackupAsync(byte[] archiveBytes, string mode = "merge", string? password = null);
     Task<List<RollbackItem>> GetBackupRollbacksAsync();
     Task<BackupImportResult> RollbackBackupAsync(string fileName);
     Task<WebDavTestResult> TestWebDavAsync(WebDavTestRequest request);

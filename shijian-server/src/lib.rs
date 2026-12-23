@@ -74,7 +74,11 @@ pub fn create_app(
                 .collect::<Vec<_>>(),
         )
         .allow_methods([Method::GET, Method::POST, Method::PUT, Method::DELETE])
-        .allow_headers([header::CONTENT_TYPE, header::AUTHORIZATION]);
+        .allow_headers([
+            header::CONTENT_TYPE,
+            header::AUTHORIZATION,
+            axum::http::HeaderName::from_static("x-shijian-backup-password"),
+        ]);
 
     let webui_dir = std::env::var("SHIJIAN_WEBUI_DIR")
         .map(PathBuf::from)

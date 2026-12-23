@@ -90,6 +90,67 @@ pub async fn save_config(
     Ok(version)
 }
 
+/// 导出当前插件注册表快照（启用状态 + 配置键值）。
+pub async fn snapshot_registry(state: &PluginState) -> PluginRegistry {
+    state.registry.read().await.clone()
+}
+
+/// 恢复插件注册表：
+/// - `replace = true`：整份替换为备份注册表；
+/// - `replace = false`：合并模式，仅补齐本机缺失的启用项与配置键。
+pub async fn restore_registry(
+    state: &PluginState,
+    incoming: PluginRegistry,
+    replace: bool,
+) -> Result<bool, AppError> {
+    let _guard = state.registry_write.lock().await;
+    let mut registry = state.registry.write().await;
+
+    let mut next = if replace {
+        let mut r = incoming;
+        r.version = r.version.max(1);
+        r
+    } else {
+        let mut merged = registry.clone();
+        for (plugin_id, enabled) in incoming.enabled {
+            merged.enabled.entry(plugin_id).or_insert(enabled);
+        }
+        for (plugin_id, inc_cfg) in incoming.configs {
+            match merged.configs.get_mut(&plugin_id) {
+                None => {
+                    merged.configs.insert(plugin_id, inc_cfg);
+                }
+                Some(cur_cfg) => {
+                    if let (Some(cur_obj), serde_json::Value::Object(inc_map)) =
+                        (cur_cfg.values.as_object_mut(), inc_cfg.values)
+                    {
+                        let mut changed = false;
+                        for (k, v) in inc_map {
+                            if !cur_obj.contains_key(&k) {
+                                cur_obj.insert(k, v);
+                                changed = true;
+                            }
+                        }
+                        if changed {
+                            cur_cfg.version += 1;
+                        }
+                    }
+                }
+            }
+        }
+        merged
+    };
+    next.version = next.version.max(1);
+
+    registry::persist(&state.data_dir, &next).await?;
+    *registry = next;
+    drop(registry);
+    drop(_guard);
+
+    broadcast(state, json!({"type": "config", "id": "*"}));
+    Ok(true)
+}
+
 pub async fn set_enabled(state: &PluginState, id: &str, enabled: bool) -> Result<(), AppError> {
     let _guard = state.registry_write.lock().await;
     let mut registry = state.registry.write().await;

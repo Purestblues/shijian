@@ -10,12 +10,24 @@ use tracing::{info, warn};
 
 use crate::error::AppError;
 use crate::migrations::{self, MIGRATION_STEPS};
+use crate::models::config::{
+    BehaviorModel, ConfigModel, GeneralModel, McpModel, S3Model, ShortcutModel, WebDavModel,
+};
+use crate::plugins::registry::{self as plugin_registry, PluginRegistry};
+use crate::plugins::service as plugin_service;
+use crate::plugins::PluginState;
+use crate::services::backup_crypto::{self, BackupEncryptionInfo};
 use crate::services::backup_zip::{build_zip, read_zip, ZipEntryData};
+use crate::services::config::ConfigService;
 
 static TEMP_SEQ: AtomicU64 = AtomicU64::new(1);
 
-pub const BACKUP_FORMAT_VERSION: u32 = 1;
+pub const BACKUP_FORMAT_VERSION: u32 = 2;
+const LEGACY_FORMAT_VERSION: u32 = 1;
 const MAX_ROLLBACK_FILES: usize = 10;
+const CONFIG_ENTRY: &str = "config.json";
+const PLUGIN_REGISTRY_ENTRY: &str = "plugins_registry.json";
+const ENCRYPTED_PAYLOAD_ENTRY: &str = "payload.enc";
 const REQUIRED_TABLES: [&str; 8] = [
     "CategoryModels",
     "AppModels",
@@ -91,20 +103,73 @@ pub struct BackupCounts {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+pub struct BackupConfigPayload {
+    pub version: u32,
+    pub general: GeneralModel,
+    pub behavior: BehaviorModel,
+    pub shortcut: ShortcutModel,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub webdav: Option<WebDavModel>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub s3: Option<S3Model>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mcp: Option<McpModel>,
+}
+
+#[derive(Debug, Clone)]
+pub struct BackupExportOptions {
+    pub app_version: String,
+    pub include_icons: bool,
+    pub include_config: bool,
+    pub include_plugin_registry: bool,
+    pub include_cloud_backup_data: bool,
+    pub password: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct BackupManifest {
     pub format_version: u32,
     pub app_name: String,
     pub app_version: String,
     pub created_at_utc: String,
+    #[serde(default)]
     pub device_name: String,
+    #[serde(default)]
     pub schema_version: usize,
+    #[serde(default)]
     pub migration_count: usize,
+    #[serde(default)]
     pub applied_migrations: Vec<String>,
+    #[serde(default)]
     pub db_file_name: String,
+    #[serde(default)]
     pub db_sha256: String,
+    #[serde(default)]
     pub db_size_bytes: u64,
+    #[serde(default)]
     pub includes_icons: bool,
+    #[serde(default)]
     pub icon_count: usize,
+    #[serde(default)]
+    pub includes_config: bool,
+    #[serde(default)]
+    pub includes_plugin_registry: bool,
+    #[serde(default)]
+    pub includes_cloud_backup_data: bool,
+    #[serde(default)]
+    pub config_sha256: String,
+    #[serde(default)]
+    pub plugin_registry_sha256: String,
+    #[serde(default)]
+    pub encrypted: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub encryption: Option<BackupEncryptionInfo>,
+    #[serde(default)]
+    pub payload_file_name: String,
+    #[serde(default)]
+    pub payload_sha256: String,
+    #[serde(default)]
     pub counts: BackupCounts,
 }
 
@@ -116,6 +181,8 @@ pub struct BackupInspectResult {
     pub compatibility_note: String,
     pub sha256_verified: bool,
     pub sqlite_integrity_ok: bool,
+    #[serde(default)]
+    pub requires_password: bool,
     pub manifest: BackupManifest,
     pub current_schema_version: usize,
 }
@@ -128,6 +195,12 @@ pub struct BackupImportResult {
     pub imported_schema_version: usize,
     pub migrated_from_older: bool,
     pub restored_icons: usize,
+    #[serde(default)]
+    pub restored_config: bool,
+    #[serde(default)]
+    pub restored_cloud_backup_data: bool,
+    #[serde(default)]
+    pub restored_plugin_registry: bool,
     pub counts: BackupCounts,
 }
 
@@ -175,13 +248,68 @@ pub fn detect_device_name() -> String {
 pub struct BackupService;
 
 impl BackupService {
-    /// 生成 `.shijian-backup` 一致性快照归档（`VACUUM INTO` + `manifest.json` + SHA-256 + 可选图标）。
+    /// 兼容旧版导出：仅含 SQLite 快照与可选图标（不含云凭据、不加密），供 WebDAV/S3 自动同步沿用。
     pub async fn export_archive(
         pool: &SqlitePool,
         paths: &BackupPaths,
         app_version: &str,
         include_icons: bool,
     ) -> Result<(Vec<u8>, BackupManifest), AppError> {
+        Self::export_archive_with_options(
+            pool,
+            paths,
+            None,
+            None,
+            BackupExportOptions {
+                app_version: app_version.to_string(),
+                include_icons,
+                include_config: false,
+                include_plugin_registry: false,
+                include_cloud_backup_data: false,
+                password: None,
+            },
+        )
+        .await
+    }
+
+    /// 全量导出 `.shijian-backup`：支持配置/插件快照，以及云备份/MCP 凭据可选并强制加密。
+    pub async fn export_archive_with_options(
+        pool: &SqlitePool,
+        paths: &BackupPaths,
+        config_service: Option<&ConfigService>,
+        plugin_state: Option<&PluginState>,
+        opts: BackupExportOptions,
+    ) -> Result<(Vec<u8>, BackupManifest), AppError> {
+        let normalized_password = opts
+            .password
+            .as_deref()
+            .filter(|p| !p.is_empty());
+
+        if opts.include_cloud_backup_data {
+            let Some(pwd) = normalized_password else {
+                return Err(AppError::Business(
+                    "包含云备份与敏感凭据时必须设置导出密码".to_string(),
+                ));
+            };
+            backup_crypto::validate_password(pwd)?;
+        } else if let Some(pwd) = normalized_password {
+            backup_crypto::validate_password(pwd)?;
+        }
+
+        let effective_include_config = opts.include_config || opts.include_cloud_backup_data;
+        let is_encrypted = normalized_password.is_some();
+        let format_version = if effective_include_config || opts.include_plugin_registry || is_encrypted {
+            BACKUP_FORMAT_VERSION
+        } else {
+            LEGACY_FORMAT_VERSION
+        };
+        let resolved_version = if opts.app_version.trim().is_empty() {
+            env!("CARGO_PKG_VERSION").to_string()
+        } else {
+            opts.app_version.trim().to_string()
+        };
+        let created_at_utc = chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, true);
+
         let temp_guard = TempFileGuard::new("export_snap", "db");
         vacuum_into(pool, &temp_guard.path).await?;
 
@@ -198,7 +326,7 @@ impl BackupService {
         }];
 
         let mut icon_count = 0usize;
-        if include_icons {
+        if opts.include_icons {
             icon_count += collect_icon_entries(&paths.web_favicons_dir, "WebFavicons", &mut entries);
             let mut seen_app_icons = std::collections::HashSet::new();
             for dir in &paths.app_icons_dirs {
@@ -211,15 +339,67 @@ impl BackupService {
             }
         }
 
-        let manifest = BackupManifest {
-            format_version: BACKUP_FORMAT_VERSION,
+        let mut includes_config = false;
+        let mut config_sha256 = String::new();
+        if effective_include_config {
+            if let Some(cfg_svc) = config_service {
+                let cfg = cfg_svc.get_or_load().await?;
+                let payload = BackupConfigPayload {
+                    version: cfg.version,
+                    general: cfg.general.clone(),
+                    behavior: cfg.behavior.clone(),
+                    shortcut: cfg.shortcut.clone(),
+                    webdav: if opts.include_cloud_backup_data {
+                        Some(cfg.webdav.clone())
+                    } else {
+                        None
+                    },
+                    s3: if opts.include_cloud_backup_data {
+                        Some(cfg.s3.clone())
+                    } else {
+                        None
+                    },
+                    mcp: if opts.include_cloud_backup_data {
+                        Some(cfg.mcp.clone())
+                    } else {
+                        None
+                    },
+                };
+                let cfg_bytes = serde_json::to_vec_pretty(&payload)
+                    .map_err(|e| AppError::Internal(format!("序列化 config.json 失败: {}", e)))?;
+                config_sha256 = sha256_hex(&cfg_bytes);
+                includes_config = true;
+                entries.push(ZipEntryData {
+                    name: CONFIG_ENTRY.to_string(),
+                    data: cfg_bytes,
+                });
+            } else if opts.include_cloud_backup_data {
+                return Err(AppError::Internal("配置服务不可用，无法导出云备份数据".to_string()));
+            }
+        }
+
+        let mut includes_plugin_registry = false;
+        let mut plugin_registry_sha256 = String::new();
+        if opts.include_plugin_registry {
+            if let Some(p_state) = plugin_state {
+                let reg = plugin_service::snapshot_registry(p_state).await;
+                let reg_bytes = serde_json::to_vec_pretty(&reg).map_err(|e| {
+                    AppError::Internal(format!("序列化 plugins_registry.json 失败: {}", e))
+                })?;
+                plugin_registry_sha256 = sha256_hex(&reg_bytes);
+                includes_plugin_registry = true;
+                entries.push(ZipEntryData {
+                    name: PLUGIN_REGISTRY_ENTRY.to_string(),
+                    data: reg_bytes,
+                });
+            }
+        }
+
+        let inner_manifest = BackupManifest {
+            format_version,
             app_name: "ShiJian".to_string(),
-            app_version: if app_version.trim().is_empty() {
-                env!("CARGO_PKG_VERSION").to_string()
-            } else {
-                app_version.trim().to_string()
-            },
-            created_at_utc: chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, true),
+            app_version: resolved_version.clone(),
+            created_at_utc: created_at_utc.clone(),
             device_name: paths.device_name.clone(),
             schema_version: applied_migrations.len(),
             migration_count: applied_migrations.len(),
@@ -227,12 +407,21 @@ impl BackupService {
             db_file_name: "data.db".to_string(),
             db_sha256,
             db_size_bytes,
-            includes_icons: include_icons && icon_count > 0,
+            includes_icons: opts.include_icons && icon_count > 0,
             icon_count,
+            includes_config,
+            includes_plugin_registry,
+            includes_cloud_backup_data: opts.include_cloud_backup_data,
+            config_sha256,
+            plugin_registry_sha256,
+            encrypted: false,
+            encryption: None,
+            payload_file_name: String::new(),
+            payload_sha256: String::new(),
             counts,
         };
 
-        let manifest_bytes = serde_json::to_vec_pretty(&manifest)
+        let manifest_bytes = serde_json::to_vec_pretty(&inner_manifest)
             .map_err(|e| AppError::Internal(format!("序列化 manifest.json 失败: {}", e)))?;
         entries.insert(
             0,
@@ -242,19 +431,107 @@ impl BackupService {
             },
         );
 
-        let zip_bytes = build_zip(&entries).map_err(AppError::Internal)?;
+        let inner_zip = build_zip(&entries).map_err(AppError::Internal)?;
+
+        if let Some(pwd) = normalized_password {
+            let (ciphertext, enc_info) = backup_crypto::encrypt_payload(
+                &inner_zip,
+                pwd,
+                BACKUP_FORMAT_VERSION,
+                "ShiJian",
+                opts.include_cloud_backup_data,
+            )?;
+            let payload_sha256 = sha256_hex(&ciphertext);
+
+            // 外层 manifest 刻意不写入 counts / dbSha256 / migrations / deviceName，避免未输入密码前泄露元数据
+            let outer_manifest = BackupManifest {
+                format_version: BACKUP_FORMAT_VERSION,
+                app_name: "ShiJian".to_string(),
+                app_version: resolved_version,
+                created_at_utc,
+                device_name: String::new(),
+                schema_version: 0,
+                migration_count: 0,
+                applied_migrations: Vec::new(),
+                db_file_name: String::new(),
+                db_sha256: String::new(),
+                db_size_bytes: 0,
+                includes_icons: false,
+                icon_count: 0,
+                includes_config: false,
+                includes_plugin_registry: false,
+                includes_cloud_backup_data: opts.include_cloud_backup_data,
+                config_sha256: String::new(),
+                plugin_registry_sha256: String::new(),
+                encrypted: true,
+                encryption: Some(enc_info),
+                payload_file_name: ENCRYPTED_PAYLOAD_ENTRY.to_string(),
+                payload_sha256,
+                counts: BackupCounts::default(),
+            };
+
+            let outer_manifest_bytes = serde_json::to_vec_pretty(&outer_manifest)
+                .map_err(|e| AppError::Internal(format!("序列化外层 manifest.json 失败: {}", e)))?;
+            let outer_zip = build_zip(&[
+                ZipEntryData {
+                    name: "manifest.json".to_string(),
+                    data: outer_manifest_bytes,
+                },
+                ZipEntryData {
+                    name: ENCRYPTED_PAYLOAD_ENTRY.to_string(),
+                    data: ciphertext,
+                },
+            ])
+            .map_err(AppError::Internal)?;
+
+            info!(
+                bytes = outer_zip.len(),
+                encrypted = true,
+                includes_cloud = opts.include_cloud_backup_data,
+                includes_config = includes_config,
+                includes_plugins = includes_plugin_registry,
+                icons = icon_count,
+                "已导出加密 .shijian-backup 全量快照"
+            );
+            return Ok((outer_zip, outer_manifest));
+        }
+
         info!(
-            bytes = zip_bytes.len(),
+            bytes = inner_zip.len(),
             db_bytes = db_size_bytes,
+            includes_config = includes_config,
+            includes_plugins = includes_plugin_registry,
             icons = icon_count,
-            "已导出 .shijian-backup 一致性快照"
+            "已导出 .shijian-backup 快照"
         );
-        Ok((zip_bytes, manifest))
+        Ok((inner_zip, inner_manifest))
     }
 
     /// 校验并解析 `.shijian-backup` 归档包（不修改当前数据库）。
     pub async fn inspect_archive(archive_bytes: &[u8]) -> Result<BackupInspectResult, AppError> {
-        let entries = read_zip(archive_bytes).map_err(AppError::Business)?;
+        Self::inspect_archive_with_password(archive_bytes, None).await
+    }
+
+    /// 支持密码解锁的归档校验：加密包在未传密码时返回 `requires_password = true`，不泄露内部计数。
+    pub async fn inspect_archive_with_password(
+        archive_bytes: &[u8],
+        password: Option<&str>,
+    ) -> Result<BackupInspectResult, AppError> {
+        let current_schema = MIGRATION_STEPS.len();
+        let (entries, outer_enc_meta) = unwrap_archive_entries(archive_bytes, password)?;
+
+        if let Some((outer_manifest, true)) = outer_enc_meta {
+            return Ok(BackupInspectResult {
+                valid: true,
+                compatible: true,
+                compatibility_note: "该备份包已加密，请输入密码解锁校验".to_string(),
+                sha256_verified: true,
+                sqlite_integrity_ok: false,
+                requires_password: true,
+                manifest: outer_manifest,
+                current_schema_version: current_schema,
+            });
+        }
 
         let manifest_bytes = entries
             .get("manifest.json")
@@ -262,10 +539,10 @@ impl BackupService {
         let mut manifest: BackupManifest = serde_json::from_slice(manifest_bytes)
             .map_err(|e| AppError::Business(format!("manifest.json 解析失败: {}", e)))?;
 
-        if manifest.format_version != BACKUP_FORMAT_VERSION {
+        if !(LEGACY_FORMAT_VERSION..=BACKUP_FORMAT_VERSION).contains(&manifest.format_version) {
             return Err(AppError::Business(format!(
-                "不支持的备份包格式版本: {}（当前支持版本 {}）",
-                manifest.format_version, BACKUP_FORMAT_VERSION
+                "不支持的备份包格式版本: {}（当前支持版本 {}~{}）",
+                manifest.format_version, LEGACY_FORMAT_VERSION, BACKUP_FORMAT_VERSION
             )));
         }
         if manifest.app_name != "ShiJian" {
@@ -289,6 +566,36 @@ impl BackupService {
             return Err(AppError::Business(
                 "备份数据库 SHA-256 校验失败，文件可能已损坏或被篡改".to_string(),
             ));
+        }
+
+        // 若声明包含 config.json / plugins_registry.json，同步校验哈希与结构合法性
+        if manifest.includes_config {
+            let cfg_bytes = entries
+                .get(CONFIG_ENTRY)
+                .ok_or_else(|| AppError::Business("备份包缺少 config.json".to_string()))?;
+            if !manifest.config_sha256.trim().is_empty()
+                && !sha256_hex(cfg_bytes).eq_ignore_ascii_case(manifest.config_sha256.trim())
+            {
+                return Err(AppError::Business(
+                    "备份配置文件 SHA-256 校验失败，文件可能已损坏或被篡改".to_string(),
+                ));
+            }
+            let _: BackupConfigPayload = serde_json::from_slice(cfg_bytes)
+                .map_err(|e| AppError::Business(format!("备份配置文件解析失败: {}", e)))?;
+        }
+        if manifest.includes_plugin_registry {
+            let reg_bytes = entries
+                .get(PLUGIN_REGISTRY_ENTRY)
+                .ok_or_else(|| AppError::Business("备份包缺少 plugins_registry.json".to_string()))?;
+            if !manifest.plugin_registry_sha256.trim().is_empty()
+                && !sha256_hex(reg_bytes).eq_ignore_ascii_case(manifest.plugin_registry_sha256.trim())
+            {
+                return Err(AppError::Business(
+                    "备份插件配置 SHA-256 校验失败，文件可能已损坏或被篡改".to_string(),
+                ));
+            }
+            let _: PluginRegistry = serde_json::from_slice(reg_bytes)
+                .map_err(|e| AppError::Business(format!("备份插件配置解析失败: {}", e)))?;
         }
 
         let temp_guard = TempFileGuard::new("inspect_snap", "db");
@@ -340,7 +647,13 @@ impl BackupService {
         manifest.applied_migrations = actual_migrations;
         manifest.counts = actual_counts;
 
-        let current_schema = MIGRATION_STEPS.len();
+        if let Some((outer_manifest, false)) = outer_enc_meta {
+            manifest.encrypted = true;
+            manifest.encryption = outer_manifest.encryption;
+            manifest.includes_cloud_backup_data =
+                manifest.includes_cloud_backup_data || outer_manifest.includes_cloud_backup_data;
+        }
+
         let (compatible, compatibility_note) = if manifest.schema_version > current_schema {
             (
                 false,
@@ -370,12 +683,13 @@ impl BackupService {
             compatibility_note,
             sha256_verified: true,
             sqlite_integrity_ok: true,
+            requires_password: false,
             manifest,
             current_schema_version: current_schema,
         })
     }
 
-    /// 导入 `.shijian-backup`：先校验、自动创建回滚备份、平滑迁移 staging 库，再在单事务内合并或替换。
+    /// 兼容旧版导入接口（无配置服务/无密码）。
     pub async fn import_archive(
         pool: &SqlitePool,
         paths: &BackupPaths,
@@ -383,21 +697,40 @@ impl BackupService {
         mode: ImportMode,
         tz_id: &str,
     ) -> Result<BackupImportResult, AppError> {
-        let inspected = Self::inspect_archive(archive_bytes).await?;
+        Self::import_archive_with_options(pool, paths, None, None, archive_bytes, mode, tz_id, None)
+            .await
+    }
+
+    /// 全量导入 `.shijian-backup`：支持解密、自动创建 DB/配置/插件回滚点、平滑迁移并在单事务内合并或替换。
+    pub async fn import_archive_with_options(
+        pool: &SqlitePool,
+        paths: &BackupPaths,
+        config_service: Option<&ConfigService>,
+        plugin_state: Option<&PluginState>,
+        archive_bytes: &[u8],
+        mode: ImportMode,
+        tz_id: &str,
+        password: Option<&str>,
+    ) -> Result<BackupImportResult, AppError> {
+        let inspected = Self::inspect_archive_with_password(archive_bytes, password).await?;
+        if inspected.requires_password {
+            return Err(AppError::Business("该备份包已加密，请提供解密密码".to_string()));
+        }
         if !inspected.compatible {
             return Err(AppError::Business(inspected.compatibility_note));
         }
 
-        // 1. 导入前自动创建当前库一致性回滚备份
+        // 1. 导入前自动创建当前库与配置/插件注册表一致性回滚快照
         let rollback_path = create_rollback_snapshot(pool, &paths.backups_dir(), "pre_import").await?;
         let rollback_file = rollback_path
             .file_name()
             .and_then(|n| n.to_str())
             .unwrap_or_default()
             .to_string();
+        backup_sidecar_config_files(paths, &rollback_file).await;
 
         // 2. 解包并将 staging db 升至当前 schema
-        let entries = read_zip(archive_bytes).map_err(AppError::Business)?;
+        let (entries, _) = unwrap_archive_entries(archive_bytes, password)?;
         let db_entry_name = if inspected.manifest.db_file_name.trim().is_empty() {
             "data.db"
         } else {
@@ -433,10 +766,37 @@ impl BackupService {
         stage_pool.close().await;
         import_res?;
 
-        // 3. 恢复归档中的图标资源（缺失时补齐）
+        // 3. 恢复配置与云备份/MCP 凭据（若归档中包含且服务可用）
+        let mut restored_config = false;
+        let mut restored_cloud_backup_data = false;
+        if let (Some(cfg_bytes), Some(cfg_svc)) = (entries.get(CONFIG_ENTRY), config_service) {
+            let incoming: BackupConfigPayload = serde_json::from_slice(cfg_bytes)
+                .map_err(|e| AppError::Business(format!("备份配置文件解析失败: {}", e)))?;
+            let current = cfg_svc.get_or_load().await?;
+            let (mut next_cfg, applied_cloud) =
+                apply_backup_config(current.as_ref(), incoming, mode);
+            next_cfg.migrate();
+            cfg_svc.save(&next_cfg).await?;
+            restored_config = true;
+            restored_cloud_backup_data = applied_cloud;
+        }
+
+        // 4. 恢复插件启用状态与配置
+        let mut restored_plugin_registry = false;
+        if let (Some(reg_bytes), Some(p_state)) =
+            (entries.get(PLUGIN_REGISTRY_ENTRY), plugin_state)
+        {
+            let incoming: PluginRegistry = serde_json::from_slice(reg_bytes)
+                .map_err(|e| AppError::Business(format!("备份插件配置解析失败: {}", e)))?;
+            restored_plugin_registry =
+                plugin_service::restore_registry(p_state, incoming, mode == ImportMode::Replace)
+                    .await?;
+        }
+
+        // 5. 恢复归档中的图标资源（缺失时补齐）
         let restored_icons = restore_icons_from_entries(&entries, paths);
 
-        // 4. 刷新服务端内存缓存
+        // 6. 刷新服务端内存缓存
         crate::services::category::invalidate_category_cache().await;
         if let Err(e) = crate::services::web_data::WebDataService::warmup_url_match_cache(pool).await {
             warn!("导入后重建 URL 匹配缓存失败: {}", e);
@@ -447,6 +807,9 @@ impl BackupService {
             mode = ?mode,
             rollback_file = %rollback_file,
             restored_icons = restored_icons,
+            restored_config = restored_config,
+            restored_cloud = restored_cloud_backup_data,
+            restored_plugins = restored_plugin_registry,
             "备份导入完成"
         );
 
@@ -456,6 +819,9 @@ impl BackupService {
             imported_schema_version: inspected.manifest.schema_version,
             migrated_from_older,
             restored_icons,
+            restored_config,
+            restored_cloud_backup_data,
+            restored_plugin_registry,
             counts: final_counts,
         })
     }
@@ -543,9 +909,319 @@ impl BackupService {
             imported_schema_version: MIGRATION_STEPS.len(),
             migrated_from_older: false,
             restored_icons: 0,
+            restored_config: false,
+            restored_cloud_backup_data: false,
+            restored_plugin_registry: false,
             counts,
         })
     }
+}
+
+/// 解包归档条目；若外层 manifest 声明已加密且未传密码，则返回 `Some((outer_manifest, true))`。
+fn unwrap_archive_entries(
+    archive_bytes: &[u8],
+    password: Option<&str>,
+) -> Result<(HashMap<String, Vec<u8>>, Option<(BackupManifest, bool)>), AppError> {
+    let outer_entries = read_zip(archive_bytes).map_err(AppError::Business)?;
+    let manifest_bytes = outer_entries
+        .get("manifest.json")
+        .ok_or_else(|| AppError::Business("备份包缺少 manifest.json".to_string()))?;
+    let outer_manifest: BackupManifest = serde_json::from_slice(manifest_bytes)
+        .map_err(|e| AppError::Business(format!("manifest.json 解析失败: {}", e)))?;
+
+    if !(LEGACY_FORMAT_VERSION..=BACKUP_FORMAT_VERSION).contains(&outer_manifest.format_version) {
+        return Err(AppError::Business(format!(
+            "不支持的备份包格式版本: {}（当前支持版本 {}~{}）",
+            outer_manifest.format_version, LEGACY_FORMAT_VERSION, BACKUP_FORMAT_VERSION
+        )));
+    }
+    if outer_manifest.app_name != "ShiJian" {
+        return Err(AppError::Business(format!(
+            "非时见备份文件（appName = {}）",
+            outer_manifest.app_name
+        )));
+    }
+
+    if !outer_manifest.encrypted {
+        return Ok((outer_entries, None));
+    }
+
+    let enc_info = outer_manifest
+        .encryption
+        .as_ref()
+        .ok_or_else(|| AppError::Business("加密备份包缺少加密元数据".to_string()))?;
+    let payload_name = if outer_manifest.payload_file_name.trim().is_empty() {
+        ENCRYPTED_PAYLOAD_ENTRY
+    } else {
+        outer_manifest.payload_file_name.trim()
+    };
+    let ciphertext = outer_entries
+        .get(payload_name)
+        .ok_or_else(|| AppError::Business(format!("加密备份包缺少载荷文件 {}", payload_name)))?;
+
+    if !outer_manifest.payload_sha256.trim().is_empty()
+        && !sha256_hex(ciphertext).eq_ignore_ascii_case(outer_manifest.payload_sha256.trim())
+    {
+        return Err(AppError::Business(
+            "加密备份包完整性校验失败，文件可能已损坏或被篡改".to_string(),
+        ));
+    }
+
+    let Some(pwd) = password.filter(|p| !p.is_empty()) else {
+        return Ok((HashMap::new(), Some((outer_manifest, true))));
+    };
+
+    let decrypted_zip = backup_crypto::decrypt_payload(
+        ciphertext,
+        pwd,
+        outer_manifest.format_version,
+        &outer_manifest.app_name,
+        outer_manifest.includes_cloud_backup_data,
+        enc_info,
+    )?;
+    let inner_entries = read_zip(&decrypted_zip).map_err(AppError::Business)?;
+    Ok((inner_entries, Some((outer_manifest, false))))
+}
+
+async fn backup_sidecar_config_files(paths: &BackupPaths, rollback_db_file: &str) {
+    let base = rollback_db_file.strip_suffix(".db").unwrap_or(rollback_db_file);
+    let backups_dir = paths.backups_dir();
+    if tokio::fs::create_dir_all(&backups_dir).await.is_err() {
+        return;
+    }
+
+    let app_cfg = paths.data_dir.join("AppConfig.json");
+    if app_cfg.is_file() {
+        let dst = backups_dir.join(format!("{}.AppConfig.json", base));
+        if let Err(e) = tokio::fs::copy(&app_cfg, &dst).await {
+            warn!("备份导入前 AppConfig.json 失败: {}", e);
+        }
+    }
+
+    let plugin_reg = plugin_registry::registry_path(&paths.data_dir);
+    if plugin_reg.is_file() {
+        let dst = backups_dir.join(format!("{}.plugins_registry.json", base));
+        if let Err(e) = tokio::fs::copy(&plugin_reg, &dst).await {
+            warn!("备份导入前 plugins/registry.json 失败: {}", e);
+        }
+    }
+}
+
+fn merge_string_lists(base: &[String], incoming: &[String]) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut seen = std::collections::HashSet::new();
+    for item in base.iter().chain(incoming.iter()) {
+        let trimmed = item.trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+        if seen.insert(trimmed.to_ascii_lowercase()) {
+            out.push(trimmed.to_string());
+        }
+    }
+    out
+}
+
+fn apply_backup_config(
+    current: &ConfigModel,
+    incoming: BackupConfigPayload,
+    mode: ImportMode,
+) -> (ConfigModel, bool) {
+    let mut next = current.clone();
+    let mut applied_cloud = false;
+
+    match mode {
+        ImportMode::Replace => {
+            next.general = incoming.general;
+            next.behavior = incoming.behavior;
+            next.shortcut = incoming.shortcut;
+            if let Some(wd) = incoming.webdav {
+                next.webdav = wd;
+                applied_cloud = true;
+            }
+            if let Some(s3) = incoming.s3 {
+                next.s3 = s3;
+                applied_cloud = true;
+            }
+            if let Some(mcp) = incoming.mcp {
+                next.mcp = mcp;
+                applied_cloud = true;
+            }
+        }
+        ImportMode::Merge => {
+            let def_gen = GeneralModel::default();
+            if next.general.theme == def_gen.theme && incoming.general.theme != def_gen.theme {
+                next.general.theme = incoming.general.theme;
+            }
+            if next.general.theme_color == def_gen.theme_color
+                && !incoming.general.theme_color.trim().is_empty()
+            {
+                next.general.theme_color = incoming.general.theme_color;
+            }
+            if next.general.language == def_gen.language
+                && incoming.general.language != def_gen.language
+            {
+                next.general.language = incoming.general.language;
+            }
+            if next.general.start_page == def_gen.start_page
+                && incoming.general.start_page != def_gen.start_page
+            {
+                next.general.start_page = incoming.general.start_page;
+            }
+            if next.general.is_auto_update == def_gen.is_auto_update
+                && incoming.general.is_auto_update != def_gen.is_auto_update
+            {
+                next.general.is_auto_update = incoming.general.is_auto_update;
+            }
+            if next.general.index_page_frequent_use_num == def_gen.index_page_frequent_use_num
+                && incoming.general.index_page_frequent_use_num
+                    != def_gen.index_page_frequent_use_num
+            {
+                next.general.index_page_frequent_use_num =
+                    incoming.general.index_page_frequent_use_num;
+            }
+            if next.general.index_page_more_num == def_gen.index_page_more_num
+                && incoming.general.index_page_more_num != def_gen.index_page_more_num
+            {
+                next.general.index_page_more_num = incoming.general.index_page_more_num;
+            }
+            if next.general.is_web_enabled == def_gen.is_web_enabled
+                && incoming.general.is_web_enabled != def_gen.is_web_enabled
+            {
+                next.general.is_web_enabled = incoming.general.is_web_enabled;
+            }
+            if next.general.is_enable_tray == def_gen.is_enable_tray
+                && incoming.general.is_enable_tray != def_gen.is_enable_tray
+            {
+                next.general.is_enable_tray = incoming.general.is_enable_tray;
+            }
+            if next.general.sync_url.trim().is_empty() && !incoming.general.sync_url.trim().is_empty()
+            {
+                next.general.sync_url = incoming.general.sync_url;
+            }
+            if next.general.window_gradient_scheme == def_gen.window_gradient_scheme
+                && incoming.general.window_gradient_scheme != def_gen.window_gradient_scheme
+            {
+                next.general.window_gradient_scheme = incoming.general.window_gradient_scheme;
+            }
+            if next.general.is_save_window_size == def_gen.is_save_window_size
+                && incoming.general.is_save_window_size != def_gen.is_save_window_size
+            {
+                next.general.is_save_window_size = incoming.general.is_save_window_size;
+            }
+            if next.general.motion_mode == def_gen.motion_mode
+                && incoming.general.motion_mode != def_gen.motion_mode
+            {
+                next.general.motion_mode = incoming.general.motion_mode;
+            }
+            if next.general.font_preset == def_gen.font_preset
+                && incoming.general.font_preset != def_gen.font_preset
+            {
+                next.general.font_preset = incoming.general.font_preset;
+            }
+            if next.general.default_browser.trim().is_empty()
+                && !incoming.general.default_browser.trim().is_empty()
+            {
+                next.general.default_browser = incoming.general.default_browser;
+            }
+
+            let def_beh = BehaviorModel::default();
+            next.behavior.ignore_process_list = merge_string_lists(
+                &next.behavior.ignore_process_list,
+                &incoming.behavior.ignore_process_list,
+            );
+            next.behavior.ignore_url_list = merge_string_lists(
+                &next.behavior.ignore_url_list,
+                &incoming.behavior.ignore_url_list,
+            );
+            next.behavior.process_white_list = merge_string_lists(
+                &next.behavior.process_white_list,
+                &incoming.behavior.process_white_list,
+            );
+            if next.behavior.is_sleep_watch == def_beh.is_sleep_watch
+                && incoming.behavior.is_sleep_watch != def_beh.is_sleep_watch
+            {
+                next.behavior.is_sleep_watch = incoming.behavior.is_sleep_watch;
+            }
+            if next.behavior.is_white_list == def_beh.is_white_list
+                && incoming.behavior.is_white_list != def_beh.is_white_list
+            {
+                next.behavior.is_white_list = incoming.behavior.is_white_list;
+            }
+            if next.behavior.inactive_threshold == def_beh.inactive_threshold
+                && incoming.behavior.inactive_threshold != def_beh.inactive_threshold
+            {
+                next.behavior.inactive_threshold = incoming.behavior.inactive_threshold;
+            }
+            if next.behavior.max_sound_duration == def_beh.max_sound_duration
+                && incoming.behavior.max_sound_duration != def_beh.max_sound_duration
+            {
+                next.behavior.max_sound_duration = incoming.behavior.max_sound_duration;
+            }
+
+            let def_sc = ShortcutModel::default();
+            if (next.shortcut.refresh.trim().is_empty() || next.shortcut.refresh == def_sc.refresh)
+                && !incoming.shortcut.refresh.trim().is_empty()
+            {
+                next.shortcut.refresh = incoming.shortcut.refresh;
+            }
+            if (next.shortcut.search.trim().is_empty() || next.shortcut.search == def_sc.search)
+                && !incoming.shortcut.search.trim().is_empty()
+            {
+                next.shortcut.search = incoming.shortcut.search;
+            }
+            if (next.shortcut.navigate_back.trim().is_empty()
+                || next.shortcut.navigate_back == def_sc.navigate_back)
+                && !incoming.shortcut.navigate_back.trim().is_empty()
+            {
+                next.shortcut.navigate_back = incoming.shortcut.navigate_back;
+            }
+
+            if let Some(wd) = incoming.webdav {
+                if next.webdav.url.trim().is_empty() && !wd.url.trim().is_empty() {
+                    next.webdav = wd;
+                    applied_cloud = true;
+                } else {
+                    if next.webdav.username.trim().is_empty() && !wd.username.trim().is_empty() {
+                        next.webdav.username = wd.username;
+                        applied_cloud = true;
+                    }
+                    if next.webdav.password.is_empty() && !wd.password.is_empty() {
+                        next.webdav.password = wd.password;
+                        applied_cloud = true;
+                    }
+                }
+            }
+
+            if let Some(s3) = incoming.s3 {
+                if (next.s3.endpoint.trim().is_empty() || next.s3.bucket.trim().is_empty())
+                    && !s3.endpoint.trim().is_empty()
+                {
+                    next.s3 = s3;
+                    applied_cloud = true;
+                } else {
+                    if next.s3.access_key_id.trim().is_empty() && !s3.access_key_id.trim().is_empty()
+                    {
+                        next.s3.access_key_id = s3.access_key_id;
+                        applied_cloud = true;
+                    }
+                    if next.s3.secret_access_key.is_empty() && !s3.secret_access_key.is_empty() {
+                        next.s3.secret_access_key = s3.secret_access_key;
+                        applied_cloud = true;
+                    }
+                }
+            }
+
+            if let Some(mcp) = incoming.mcp {
+                if next.mcp.token.trim().is_empty() && !mcp.token.trim().is_empty() {
+                    next.mcp = mcp;
+                    applied_cloud = true;
+                }
+            }
+        }
+    }
+
+    (next, applied_cloud)
 }
 
 async fn vacuum_into(pool: &SqlitePool, dest: &Path) -> Result<(), AppError> {
@@ -1776,5 +2452,201 @@ mod tests {
 
         pool.close().await;
         let _ = std::fs::remove_dir_all(paths.data_dir.parent().unwrap());
+    }
+
+    #[tokio::test]
+    async fn full_export_strips_secrets_without_cloud_opt_in_and_encrypts_with_opt_in() {
+        let src_paths = temp_backup_paths("full_src");
+        let dst_paths = temp_backup_paths("full_dst");
+        let src_pool = setup_test_db(&src_paths).await;
+        let dst_pool = setup_test_db(&dst_paths).await;
+
+        let src_cfg_svc = ConfigService::new(&src_paths.data_dir);
+        let mut src_cfg = ConfigModel::default();
+        src_cfg.general.font_preset = 2;
+        src_cfg.general.default_browser = "edge".to_string();
+        src_cfg.behavior.ignore_process_list.push("NoiseProc".to_string());
+        src_cfg.webdav.enabled = true;
+        src_cfg.webdav.url = "https://dav.example.com/shijian".to_string();
+        src_cfg.webdav.username = "dav-user-secret".to_string();
+        src_cfg.webdav.password = "dav-pass-ultra-secret".to_string();
+        src_cfg.s3.enabled = true;
+        src_cfg.s3.endpoint = "https://r2.example.com".to_string();
+        src_cfg.s3.bucket = "my-bucket".to_string();
+        src_cfg.s3.access_key_id = "ak-secret-id".to_string();
+        src_cfg.s3.secret_access_key = "sk-ultra-secret-value".to_string();
+        src_cfg.mcp.enabled = true;
+        src_cfg.mcp.token = "sj_mcp_super_secret_token".to_string();
+        src_cfg_svc.save(&src_cfg).await.unwrap();
+
+        let src_plugins_dir = src_paths.data_dir.parent().unwrap().join("plugins");
+        let src_plugin_state = PluginState::init(&src_plugins_dir, &src_paths.data_dir).await.unwrap();
+        plugin_service::set_enabled(&src_plugin_state, "reminder", true).await.unwrap();
+        plugin_service::save_config(
+            &src_plugin_state,
+            "reminder",
+            serde_json::json!({ "intervalMin": 45 }),
+        )
+        .await
+        .unwrap();
+
+        // 1. 不勾选云备份/敏感凭据导出：包含常规配置与插件注册表，但严禁包含任何凭据
+        let (plain_archive, plain_manifest) = BackupService::export_archive_with_options(
+            &src_pool,
+            &src_paths,
+            Some(&src_cfg_svc),
+            Some(&src_plugin_state),
+            BackupExportOptions {
+                app_version: "3.3.0".to_string(),
+                include_icons: false,
+                include_config: true,
+                include_plugin_registry: true,
+                include_cloud_backup_data: false,
+                password: None,
+            },
+        )
+        .await
+        .unwrap();
+        assert_eq!(plain_manifest.format_version, BACKUP_FORMAT_VERSION);
+        assert!(plain_manifest.includes_config);
+        assert!(plain_manifest.includes_plugin_registry);
+        assert!(!plain_manifest.includes_cloud_backup_data);
+        assert!(!plain_manifest.encrypted);
+
+        let plain_entries = read_zip(&plain_archive).unwrap();
+        let plain_cfg_text = String::from_utf8(plain_entries.get(CONFIG_ENTRY).unwrap().clone()).unwrap();
+        for secret in [
+            "dav-user-secret",
+            "dav-pass-ultra-secret",
+            "ak-secret-id",
+            "sk-ultra-secret-value",
+            "sj_mcp_super_secret_token",
+        ] {
+            assert!(!plain_cfg_text.contains(secret), "secret leaked: {}", secret);
+        }
+
+        // 2. 勾选云备份但无密码或密码过短 -> 必须拒绝
+        assert!(BackupService::export_archive_with_options(
+            &src_pool,
+            &src_paths,
+            Some(&src_cfg_svc),
+            Some(&src_plugin_state),
+            BackupExportOptions {
+                app_version: "3.3.0".to_string(),
+                include_icons: false,
+                include_config: true,
+                include_plugin_registry: true,
+                include_cloud_backup_data: true,
+                password: None,
+            },
+        )
+        .await
+        .is_err());
+
+        assert!(BackupService::export_archive_with_options(
+            &src_pool,
+            &src_paths,
+            Some(&src_cfg_svc),
+            Some(&src_plugin_state),
+            BackupExportOptions {
+                app_version: "3.3.0".to_string(),
+                include_icons: false,
+                include_config: true,
+                include_plugin_registry: true,
+                include_cloud_backup_data: true,
+                password: Some("short".to_string()),
+            },
+        )
+        .await
+        .is_err());
+
+        // 3. 勾选云备份 + 合法密码 -> 外层加密无明文凭据且不泄露 counts
+        let pwd = "MyStrongPassword#2026";
+        let (enc_archive, enc_manifest) = BackupService::export_archive_with_options(
+            &src_pool,
+            &src_paths,
+            Some(&src_cfg_svc),
+            Some(&src_plugin_state),
+            BackupExportOptions {
+                app_version: "3.3.0".to_string(),
+                include_icons: false,
+                include_config: true,
+                include_plugin_registry: true,
+                include_cloud_backup_data: true,
+                password: Some(pwd.to_string()),
+            },
+        )
+        .await
+        .unwrap();
+        assert!(enc_manifest.encrypted);
+        assert!(enc_manifest.includes_cloud_backup_data);
+        let raw_text = String::from_utf8_lossy(&enc_archive);
+        assert!(!raw_text.contains("dav-pass-ultra-secret"));
+        assert!(!raw_text.contains("sk-ultra-secret-value"));
+        assert!(!raw_text.contains("sj_mcp_super_secret_token"));
+
+        let inspect_locked = BackupService::inspect_archive_with_password(&enc_archive, None)
+            .await
+            .unwrap();
+        assert!(inspect_locked.valid);
+        assert!(inspect_locked.requires_password);
+        assert_eq!(inspect_locked.manifest.counts.apps, 0);
+
+        // 错误密码被拒绝
+        assert!(
+            BackupService::inspect_archive_with_password(&enc_archive, Some("wrong-password-1"))
+                .await
+                .is_err()
+        );
+
+        let inspect_unlocked = BackupService::inspect_archive_with_password(&enc_archive, Some(pwd))
+            .await
+            .unwrap();
+        assert!(!inspect_unlocked.requires_password);
+        assert!(inspect_unlocked.manifest.includes_cloud_backup_data);
+        assert!(inspect_unlocked.manifest.includes_config);
+        assert!(inspect_unlocked.manifest.includes_plugin_registry);
+
+        // 4. 导入 Replace 到目标环境：完整恢复 DB + Config + WebDAV/S3/MCP + 插件注册表
+        let dst_cfg_svc = ConfigService::new(&dst_paths.data_dir);
+        let _ = dst_cfg_svc.get_or_load().await.unwrap();
+        let dst_plugins_dir = dst_paths.data_dir.parent().unwrap().join("plugins");
+        let dst_plugin_state = PluginState::init(&dst_plugins_dir, &dst_paths.data_dir).await.unwrap();
+
+        let import_res = BackupService::import_archive_with_options(
+            &dst_pool,
+            &dst_paths,
+            Some(&dst_cfg_svc),
+            Some(&dst_plugin_state),
+            &enc_archive,
+            ImportMode::Replace,
+            "UTC",
+            Some(pwd),
+        )
+        .await
+        .unwrap();
+        assert!(import_res.restored_config);
+        assert!(import_res.restored_cloud_backup_data);
+        assert!(import_res.restored_plugin_registry);
+
+        let restored_cfg = dst_cfg_svc.get_or_load().await.unwrap();
+        assert_eq!(restored_cfg.general.font_preset, 2);
+        assert_eq!(restored_cfg.general.default_browser, "edge");
+        assert!(restored_cfg.behavior.ignore_process_list.contains(&"NoiseProc".to_string()));
+        assert_eq!(restored_cfg.webdav.password, "dav-pass-ultra-secret");
+        assert_eq!(restored_cfg.s3.secret_access_key, "sk-ultra-secret-value");
+        assert_eq!(restored_cfg.mcp.token, "sj_mcp_super_secret_token");
+
+        let restored_reg = plugin_service::snapshot_registry(&dst_plugin_state).await;
+        assert_eq!(restored_reg.enabled.get("reminder").copied(), Some(true));
+        assert_eq!(
+            restored_reg.configs.get("reminder").unwrap().values["intervalMin"],
+            serde_json::json!(45)
+        );
+
+        src_pool.close().await;
+        dst_pool.close().await;
+        let _ = std::fs::remove_dir_all(src_paths.data_dir.parent().unwrap());
+        let _ = std::fs::remove_dir_all(dst_paths.data_dir.parent().unwrap());
     }
 }

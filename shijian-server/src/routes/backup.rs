@@ -1,19 +1,22 @@
 use axum::{
     body::Bytes,
     extract::{DefaultBodyLimit, Extension, Query, State},
-    http::{header, HeaderValue, StatusCode},
+    http::{header, HeaderMap, HeaderValue, StatusCode},
     response::{IntoResponse, Response},
     routing::{get, post},
     Json, Router,
 };
+use base64::{engine::general_purpose::STANDARD as BASE64, Engine as _};
 use serde::Deserialize;
 use sqlx::SqlitePool;
 use std::sync::Arc;
 
 use crate::error::AppError;
+use crate::plugins::PluginState;
 use crate::response::ApiResponse;
 use crate::services::backup::{
-    BackupImportResult, BackupInspectResult, BackupPaths, BackupService, ImportMode, RollbackItem,
+    BackupExportOptions, BackupImportResult, BackupInspectResult, BackupPaths, BackupService,
+    ImportMode, RollbackItem,
 };
 use crate::services::config::ConfigService;
 use crate::services::s3::{S3Service, S3SyncResult, S3TestRequest, S3TestResult};
@@ -23,12 +26,30 @@ use crate::services::webdav::{
 use crate::utils;
 
 const MAX_BACKUP_BODY_BYTES: usize = 512 * 1024 * 1024;
+const BACKUP_PASSWORD_HEADER: &str = "x-shijian-backup-password";
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct ExportQuery {
     #[serde(default = "default_true")]
     include_icons: bool,
+    #[serde(default)]
+    app_version: String,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ExportBackupRequest {
+    #[serde(default = "default_true")]
+    include_icons: bool,
+    #[serde(default = "default_true")]
+    include_config: bool,
+    #[serde(default = "default_true")]
+    include_plugin_registry: bool,
+    #[serde(default)]
+    include_cloud_backup_data: bool,
+    #[serde(default)]
+    password: Option<String>,
     #[serde(default)]
     app_version: String,
 }
@@ -84,7 +105,7 @@ pub fn router() -> Router<SqlitePool> {
         .layer(DefaultBodyLimit::max(MAX_BACKUP_BODY_BYTES));
 
     Router::new()
-        .route("/api/data/backup/export", get(export_backup))
+        .route("/api/data/backup/export", get(export_backup).post(export_backup_post))
         .route("/api/data/backup/rollbacks", get(list_rollbacks))
         .route("/api/data/backup/rollback", post(rollback_backup))
         .route("/api/webdav/test", post(test_webdav))
@@ -98,19 +119,30 @@ pub fn router() -> Router<SqlitePool> {
         .merge(upload_routes)
 }
 
-async fn export_backup(
-    State(pool): State<SqlitePool>,
-    Extension(paths): Extension<Arc<BackupPaths>>,
-    Query(query): Query<ExportQuery>,
-) -> Result<Response, AppError> {
-    let (bytes, _manifest) = BackupService::export_archive(
-        &pool,
-        &paths,
-        &query.app_version,
-        query.include_icons,
-    )
-    .await?;
+fn extract_backup_password(headers: &HeaderMap) -> Result<Option<String>, AppError> {
+    let Some(raw) = headers.get(BACKUP_PASSWORD_HEADER) else {
+        return Ok(None);
+    };
+    let encoded = raw
+        .to_str()
+        .map_err(|_| AppError::Business("备份密码请求头格式无效".to_string()))?
+        .trim();
+    if encoded.is_empty() {
+        return Ok(None);
+    }
+    let decoded = BASE64
+        .decode(encoded)
+        .map_err(|_| AppError::Business("备份密码请求头解码失败".to_string()))?;
+    let pwd = String::from_utf8(decoded)
+        .map_err(|_| AppError::Business("备份密码必须为有效 UTF-8".to_string()))?;
+    if pwd.is_empty() {
+        Ok(None)
+    } else {
+        Ok(Some(pwd))
+    }
+}
 
+fn build_backup_download_response(bytes: Vec<u8>) -> Response {
     let filename = format!(
         "ShiJian_backup_{}.shijian-backup",
         chrono::Local::now().format("%Y%m%d_%H%M%S")
@@ -126,20 +158,67 @@ async fn export_backup(
     if let Ok(val) = HeaderValue::from_str(&disposition) {
         headers.insert(header::CONTENT_DISPOSITION, val);
     }
-    Ok(resp)
+    resp
 }
 
-async fn inspect_backup(body: Bytes) -> Result<Json<ApiResponse<BackupInspectResult>>, AppError> {
+async fn export_backup(
+    State(pool): State<SqlitePool>,
+    Extension(paths): Extension<Arc<BackupPaths>>,
+    Query(query): Query<ExportQuery>,
+) -> Result<Response, AppError> {
+    let (bytes, _manifest) = BackupService::export_archive(
+        &pool,
+        &paths,
+        &query.app_version,
+        query.include_icons,
+    )
+    .await?;
+    Ok(build_backup_download_response(bytes))
+}
+
+async fn export_backup_post(
+    State(pool): State<SqlitePool>,
+    Extension(paths): Extension<Arc<BackupPaths>>,
+    Extension(config_service): Extension<Arc<ConfigService>>,
+    Extension(plugin_state): Extension<Arc<PluginState>>,
+    Json(req): Json<ExportBackupRequest>,
+) -> Result<Response, AppError> {
+    let (bytes, _manifest) = BackupService::export_archive_with_options(
+        &pool,
+        &paths,
+        Some(config_service.as_ref()),
+        Some(plugin_state.as_ref()),
+        BackupExportOptions {
+            app_version: req.app_version,
+            include_icons: req.include_icons,
+            include_config: req.include_config,
+            include_plugin_registry: req.include_plugin_registry,
+            include_cloud_backup_data: req.include_cloud_backup_data,
+            password: req.password,
+        },
+    )
+    .await?;
+    Ok(build_backup_download_response(bytes))
+}
+
+async fn inspect_backup(
+    headers: HeaderMap,
+    body: Bytes,
+) -> Result<Json<ApiResponse<BackupInspectResult>>, AppError> {
     if body.is_empty() {
         return Err(AppError::Business("上传的备份文件为空".to_string()));
     }
-    let result = BackupService::inspect_archive(&body).await?;
+    let password = extract_backup_password(&headers)?;
+    let result = BackupService::inspect_archive_with_password(&body, password.as_deref()).await?;
     Ok(Json(ApiResponse::ok(result)))
 }
 
 async fn import_backup(
     State(pool): State<SqlitePool>,
     Extension(paths): Extension<Arc<BackupPaths>>,
+    Extension(config_service): Extension<Arc<ConfigService>>,
+    Extension(plugin_state): Extension<Arc<PluginState>>,
+    headers: HeaderMap,
     Query(query): Query<ImportQuery>,
     body: Bytes,
 ) -> Result<Json<ApiResponse<BackupImportResult>>, AppError> {
@@ -147,8 +226,19 @@ async fn import_backup(
         return Err(AppError::Business("上传的备份文件为空".to_string()));
     }
     let mode = ImportMode::parse(query.mode.as_deref())?;
+    let password = extract_backup_password(&headers)?;
     let tz_id = utils::host_timezone().name().to_string();
-    let result = BackupService::import_archive(&pool, &paths, &body, mode, &tz_id).await?;
+    let result = BackupService::import_archive_with_options(
+        &pool,
+        &paths,
+        Some(config_service.as_ref()),
+        Some(plugin_state.as_ref()),
+        &body,
+        mode,
+        &tz_id,
+        password.as_deref(),
+    )
+    .await?;
     Ok(Json(ApiResponse::ok(result)))
 }
 

@@ -2,6 +2,7 @@ pub mod app_data;
 pub mod app_timer;
 pub mod auto_category;
 pub mod backup;
+pub mod backup_crypto;
 pub mod backup_zip;
 pub mod category;
 pub mod category_summary;

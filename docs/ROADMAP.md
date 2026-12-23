@@ -313,8 +313,8 @@ G1 / G3 / G6 已在 M1 修复，G4 核验为「已经具备」；G8 / G9 已在 
 - **Batch 2 · 客户端交互缺陷收口**
   - [ ] **SJ-02 [P2]** 修复「应用」页右上角「排序」下拉点击误触下方卡片（`Select` 改按下/松开闭环 + 空白区拦截 + 卡片按下源同源校验）
   - [ ] **SJ-01 [P2]** 排查并修复部分按钮首次悬停闪烁（公共按钮/下拉悬停令牌与透明底插值治理 + 多主题多 DPI `/gui-verify` 复核）
-- **Batch 3 · 全量备份与加密安全**
-  - [ ] **SJ-05 [P1]** `.shijian-backup` 升级为全量数据（补齐 `AppConfig.json` 与 `plugins/registry.json`），云备份配置与凭据（WebDAV / S3）默认不勾选，勾选后强制设密码并使用 Argon2id + AES-256-GCM 整包认证加密，兼容旧版 `v1` 导入
+- **Batch 3 · 全量备份与加密安全（已完成）**
+  - [x] **SJ-05 [P1]** `.shijian-backup` 升级为全量数据（`formatVersion: 2`，补齐 `AppConfig.json` 与 `plugins/registry.json`，兼容旧版 `v1` 导入），云备份与 MCP 凭据（WebDAV / S3 / MCP Token）默认不勾选，勾选后强制设 ≥8 位密码并使用 Argon2id + AES-256-GCM 整包认证加密；密码走 POST JSON Body / 安全请求头，导入支持弹窗解锁、热重载与配置/插件回滚备份
 
 ### M4 · 工程化（3/4 完成）
 

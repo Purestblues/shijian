@@ -16,6 +16,27 @@ public class BackupCounts
     public long PluginRecords { get; set; }
 }
 
+public class BackupEncryptionInfo
+{
+    public string Cipher { get; set; } = string.Empty;
+    public string Kdf { get; set; } = string.Empty;
+    public string SaltBase64 { get; set; } = string.Empty;
+    public string NonceBase64 { get; set; } = string.Empty;
+    public int MemoryKib { get; set; }
+    public int Iterations { get; set; }
+    public int Parallelism { get; set; }
+}
+
+public class BackupExportRequest
+{
+    public bool IncludeIcons { get; set; } = true;
+    public bool IncludeConfig { get; set; } = true;
+    public bool IncludePluginRegistry { get; set; } = true;
+    public bool IncludeCloudBackupData { get; set; }
+    public string? Password { get; set; }
+    public string AppVersion { get; set; } = string.Empty;
+}
+
 public class BackupManifest
 {
     public int FormatVersion { get; set; }
@@ -31,6 +52,15 @@ public class BackupManifest
     public long DbSizeBytes { get; set; }
     public bool IncludesIcons { get; set; }
     public int IconCount { get; set; }
+    public bool IncludesConfig { get; set; }
+    public bool IncludesPluginRegistry { get; set; }
+    public bool IncludesCloudBackupData { get; set; }
+    public string ConfigSha256 { get; set; } = string.Empty;
+    public string PluginRegistrySha256 { get; set; } = string.Empty;
+    public bool Encrypted { get; set; }
+    public BackupEncryptionInfo? Encryption { get; set; }
+    public string PayloadFileName { get; set; } = string.Empty;
+    public string PayloadSha256 { get; set; } = string.Empty;
     public BackupCounts Counts { get; set; } = new();
 }
 
@@ -41,6 +71,7 @@ public class BackupInspectResult
     public string CompatibilityNote { get; set; } = string.Empty;
     public bool Sha256Verified { get; set; }
     public bool SqliteIntegrityOk { get; set; }
+    public bool RequiresPassword { get; set; }
     public BackupManifest Manifest { get; set; } = new();
     public int CurrentSchemaVersion { get; set; }
 }
@@ -52,6 +83,9 @@ public class BackupImportResult
     public int ImportedSchemaVersion { get; set; }
     public bool MigratedFromOlder { get; set; }
     public int RestoredIcons { get; set; }
+    public bool RestoredConfig { get; set; }
+    public bool RestoredCloudBackupData { get; set; }
+    public bool RestoredPluginRegistry { get; set; }
     public BackupCounts Counts { get; set; } = new();
 }
 

@@ -66,6 +66,21 @@ public partial class SettingPageModel : ModelBase
     private string _mcpStatusText = string.Empty;
     private string _mcpInstallPrompt = string.Empty;
     private ObservableCollection<McpExamplePromptItem> _mcpExamplePrompts = [];
+    private bool _backupExportModalVisible;
+    private bool _backupExportIncludeCloudData;
+    private string _backupExportPassword = string.Empty;
+    private string _backupExportConfirmPassword = string.Empty;
+    private bool _backupExportShowPassword;
+    private string _backupExportPasswordStrengthText = string.Empty;
+    private string _backupExportError = string.Empty;
+    private bool _canConfirmBackupExport = true;
+    private bool _backupExportBusy;
+    private bool _backupImportPasswordModalVisible;
+    private string _backupImportPassword = string.Empty;
+    private bool _backupImportShowPassword;
+    private string _backupImportPasswordError = string.Empty;
+    private bool _backupImportPasswordBusy;
+    private string _backupImportFileName = string.Empty;
 
     public object? Data
     {
@@ -701,4 +716,207 @@ public partial class SettingPageModel : ModelBase
             OnPropertyChanged();
         }
     }
+
+    public bool BackupExportModalVisible
+    {
+        get => _backupExportModalVisible;
+        set
+        {
+            if (_backupExportModalVisible == value) return;
+            _backupExportModalVisible = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public bool BackupExportIncludeCloudData
+    {
+        get => _backupExportIncludeCloudData;
+        set
+        {
+            if (_backupExportIncludeCloudData == value) return;
+            _backupExportIncludeCloudData = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public string BackupExportPassword
+    {
+        get => _backupExportPassword;
+        set
+        {
+            var next = value ?? string.Empty;
+            if (_backupExportPassword == next) return;
+            _backupExportPassword = next;
+            OnPropertyChanged();
+        }
+    }
+
+    public string BackupExportConfirmPassword
+    {
+        get => _backupExportConfirmPassword;
+        set
+        {
+            var next = value ?? string.Empty;
+            if (_backupExportConfirmPassword == next) return;
+            _backupExportConfirmPassword = next;
+            OnPropertyChanged();
+        }
+    }
+
+    public bool BackupExportShowPassword
+    {
+        get => _backupExportShowPassword;
+        set
+        {
+            if (_backupExportShowPassword == value) return;
+            _backupExportShowPassword = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(BackupExportPasswordChar));
+            OnPropertyChanged(nameof(BackupExportPasswordToggleText));
+        }
+    }
+
+    public char BackupExportPasswordChar => _backupExportShowPassword ? '\0' : '*';
+
+    public string BackupExportPasswordToggleText => _backupExportShowPassword
+        ? ResourceStrings.BackupHidePassword
+        : ResourceStrings.BackupShowPassword;
+
+    public string BackupExportPasswordStrengthText
+    {
+        get => _backupExportPasswordStrengthText;
+        set
+        {
+            if (_backupExportPasswordStrengthText == value) return;
+            _backupExportPasswordStrengthText = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(HasBackupExportPasswordStrength));
+        }
+    }
+
+    public bool HasBackupExportPasswordStrength => !string.IsNullOrWhiteSpace(_backupExportPasswordStrengthText);
+
+    public string BackupExportError
+    {
+        get => _backupExportError;
+        set
+        {
+            if (_backupExportError == value) return;
+            _backupExportError = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(HasBackupExportError));
+        }
+    }
+
+    public bool HasBackupExportError => !string.IsNullOrWhiteSpace(_backupExportError);
+
+    public bool CanConfirmBackupExport
+    {
+        get => _canConfirmBackupExport;
+        set
+        {
+            if (_canConfirmBackupExport == value) return;
+            _canConfirmBackupExport = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public bool BackupExportBusy
+    {
+        get => _backupExportBusy;
+        set
+        {
+            if (_backupExportBusy == value) return;
+            _backupExportBusy = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(BackupExportNotBusy));
+        }
+    }
+
+    public bool BackupExportNotBusy => !_backupExportBusy;
+
+    public bool BackupImportPasswordModalVisible
+    {
+        get => _backupImportPasswordModalVisible;
+        set
+        {
+            if (_backupImportPasswordModalVisible == value) return;
+            _backupImportPasswordModalVisible = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public string BackupImportPassword
+    {
+        get => _backupImportPassword;
+        set
+        {
+            var next = value ?? string.Empty;
+            if (_backupImportPassword == next) return;
+            _backupImportPassword = next;
+            OnPropertyChanged();
+        }
+    }
+
+    public bool BackupImportShowPassword
+    {
+        get => _backupImportShowPassword;
+        set
+        {
+            if (_backupImportShowPassword == value) return;
+            _backupImportShowPassword = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(BackupImportPasswordChar));
+            OnPropertyChanged(nameof(BackupImportPasswordToggleText));
+        }
+    }
+
+    public char BackupImportPasswordChar => _backupImportShowPassword ? '\0' : '*';
+
+    public string BackupImportPasswordToggleText => _backupImportShowPassword
+        ? ResourceStrings.BackupHidePassword
+        : ResourceStrings.BackupShowPassword;
+
+    public string BackupImportPasswordError
+    {
+        get => _backupImportPasswordError;
+        set
+        {
+            if (_backupImportPasswordError == value) return;
+            _backupImportPasswordError = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(HasBackupImportPasswordError));
+        }
+    }
+
+    public bool HasBackupImportPasswordError => !string.IsNullOrWhiteSpace(_backupImportPasswordError);
+
+    public bool BackupImportPasswordBusy
+    {
+        get => _backupImportPasswordBusy;
+        set
+        {
+            if (_backupImportPasswordBusy == value) return;
+            _backupImportPasswordBusy = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(BackupImportPasswordNotBusy));
+        }
+    }
+
+    public bool BackupImportPasswordNotBusy => !_backupImportPasswordBusy;
+
+    public string BackupImportFileName
+    {
+        get => _backupImportFileName;
+        set
+        {
+            if (_backupImportFileName == value) return;
+            _backupImportFileName = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(BackupImportPasswordDescText));
+        }
+    }
+
+    public string BackupImportPasswordDescText =>
+        string.Format(ResourceStrings.BackupImportPasswordDesc, _backupImportFileName);
 }

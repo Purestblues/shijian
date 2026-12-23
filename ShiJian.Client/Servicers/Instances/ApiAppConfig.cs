@@ -79,6 +79,17 @@ public class ApiAppConfig : IAppConfig
         return Task.CompletedTask;
     }
 
+    public async Task ReloadFromServerAsync()
+    {
+        var remoteConfig = await LoadFromServerAsync();
+        if (remoteConfig != null)
+        {
+            ApplyConfig(remoteConfig);
+            SaveToCache(remoteConfig);
+            _serverSnapshot = CloneConfig(remoteConfig);
+        }
+    }
+
     private async Task LoadFromRemoteAndApplyAsync()
     {
         try

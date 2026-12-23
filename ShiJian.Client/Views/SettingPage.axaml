@@ -1197,6 +1197,186 @@
                 </Grid>
             </Border>
         </base:PageModal>
+
+        <!-- 全量导出选项弹窗（SJ-05：云备份与 MCP 凭据可选且勾选后强制设密码） -->
+        <base:PageModal Grid.RowSpan="2"
+                        IsOpen="{Binding BackupExportModalVisible}"
+                        CloseCommand="{Binding CloseBackupExportModalCommand}">
+            <Border x:Name="BackupExportModalRoot"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    Margin="24"
+                    Width="480"
+                    Background="{DynamicResource PopupBackgroundBrush}"
+                    BorderBrush="{DynamicResource PopupBorderBrush}"
+                    BorderThickness="1"
+                    CornerRadius="{StaticResource RadiusLarge}"
+                    BoxShadow="{DynamicResource Elevation3}"
+                    Padding="20">
+                <StackPanel Spacing="12">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <TextBlock Grid.Column="0"
+                                   Text="{DynamicResource BackupExportModalTitle}"
+                                   FontSize="16" FontWeight="SemiBold"
+                                   VerticalAlignment="Center" />
+                        <Button Grid.Column="1" Background="Transparent" BorderThickness="0" Padding="6"
+                                Command="{Binding CloseBackupExportModalCommand}">
+                            <base:Icon IconType="ChromeClose" FontSize="12" />
+                        </Button>
+                    </Grid>
+
+                    <TextBlock Text="{DynamicResource BackupExportModalDesc}"
+                               FontSize="12.5"
+                               Foreground="{DynamicResource SubTextBrush}"
+                               TextWrapping="Wrap" />
+
+                    <Border Background="{DynamicResource Surface2Brush}"
+                            BorderBrush="{DynamicResource DividerSubtleBrush}"
+                            BorderThickness="1"
+                            CornerRadius="{StaticResource RadiusMedium}"
+                            Padding="12">
+                        <StackPanel Spacing="6">
+                            <CheckBox x:Name="BackupExportIncludeCloudCheck"
+                                      IsChecked="{Binding BackupExportIncludeCloudData, Mode=TwoWay}"
+                                      Content="{DynamicResource BackupExportIncludeCloudLabel}" />
+                            <TextBlock Text="{DynamicResource BackupExportIncludeCloudHint}"
+                                       FontSize="11.5"
+                                       Foreground="{DynamicResource SubTextBrush}"
+                                       TextWrapping="Wrap"
+                                       Margin="26,0,0,0" />
+                        </StackPanel>
+                    </Border>
+
+                    <!-- 勾选后强制展开密码设置区 -->
+                    <StackPanel Spacing="10" IsVisible="{Binding BackupExportIncludeCloudData}">
+                        <StackPanel Spacing="4">
+                            <Grid ColumnDefinitions="*,Auto">
+                                <TextBlock Grid.Column="0"
+                                           Text="{DynamicResource BackupExportPasswordLabel}"
+                                           FontSize="12" Foreground="{DynamicResource SubTextBrush}" />
+                                <Btn:Button Grid.Column="1"
+                                            Classes="ghost"
+                                            Height="22" Padding="6,0" FontSize="11"
+                                            Content="{Binding BackupExportPasswordToggleText}"
+                                            Command="{Binding ToggleBackupExportPasswordVisibilityCommand}" />
+                            </Grid>
+                            <input:InputBox Text="{Binding BackupExportPassword, Mode=TwoWay}"
+                                            Placeholder="{DynamicResource BackupExportPasswordPlaceholder}"
+                                            PasswordChar="{Binding BackupExportPasswordChar}" />
+                        </StackPanel>
+
+                        <StackPanel Spacing="4">
+                            <TextBlock Text="{DynamicResource BackupExportConfirmPasswordLabel}"
+                                       FontSize="12" Foreground="{DynamicResource SubTextBrush}" />
+                            <input:InputBox Text="{Binding BackupExportConfirmPassword, Mode=TwoWay}"
+                                            Placeholder="{DynamicResource BackupExportConfirmPasswordPlaceholder}"
+                                            PasswordChar="{Binding BackupExportPasswordChar}" />
+                        </StackPanel>
+
+                        <TextBlock Text="{Binding BackupExportPasswordStrengthText}"
+                                   IsVisible="{Binding HasBackupExportPasswordStrength}"
+                                   FontSize="11.5"
+                                   Foreground="{DynamicResource ThemeBrush}" />
+
+                        <TextBlock Text="{DynamicResource BackupExportPasswordLossWarning}"
+                                   FontSize="11.5"
+                                   Foreground="{DynamicResource WarningBrush}"
+                                   TextWrapping="Wrap" />
+                    </StackPanel>
+
+                    <TextBlock Text="{Binding BackupExportError}"
+                               IsVisible="{Binding HasBackupExportError}"
+                               FontSize="12"
+                               Foreground="{DynamicResource DangerBrush}"
+                               TextWrapping="Wrap" />
+
+                    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10" Margin="0,4,0,0">
+                        <Btn:Button Grid.Column="1"
+                                    Content="{DynamicResource Cancel}"
+                                    Width="90" Height="32"
+                                    IsEnabled="{Binding BackupExportNotBusy}"
+                                    Command="{Binding CloseBackupExportModalCommand}" />
+                        <Btn:Button Grid.Column="2"
+                                    Classes="primary"
+                                    Content="{DynamicResource BackupExportConfirmBtn}"
+                                    Width="106" Height="32"
+                                    IsEnabled="{Binding CanConfirmBackupExport}"
+                                    Command="{Binding ConfirmBackupExportCommand}" />
+                    </Grid>
+                </StackPanel>
+            </Border>
+        </base:PageModal>
+
+        <!-- 加密备份解锁密码弹窗（SJ-05） -->
+        <base:PageModal Grid.RowSpan="2"
+                        IsOpen="{Binding BackupImportPasswordModalVisible}"
+                        CloseCommand="{Binding CloseBackupImportPasswordModalCommand}">
+            <Border x:Name="BackupImportPasswordModalRoot"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    Margin="24"
+                    Width="440"
+                    Background="{DynamicResource PopupBackgroundBrush}"
+                    BorderBrush="{DynamicResource PopupBorderBrush}"
+                    BorderThickness="1"
+                    CornerRadius="{StaticResource RadiusLarge}"
+                    BoxShadow="{DynamicResource Elevation3}"
+                    Padding="20">
+                <StackPanel Spacing="12">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <TextBlock Grid.Column="0"
+                                   Text="{DynamicResource BackupImportPasswordTitle}"
+                                   FontSize="16" FontWeight="SemiBold"
+                                   VerticalAlignment="Center" />
+                        <Button Grid.Column="1" Background="Transparent" BorderThickness="0" Padding="6"
+                                Command="{Binding CloseBackupImportPasswordModalCommand}">
+                            <base:Icon IconType="ChromeClose" FontSize="12" />
+                        </Button>
+                    </Grid>
+
+                    <TextBlock Text="{Binding BackupImportPasswordDescText}"
+                               FontSize="12.5"
+                               Foreground="{DynamicResource SubTextBrush}"
+                               TextWrapping="Wrap" />
+
+                    <StackPanel Spacing="4">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <TextBlock Grid.Column="0"
+                                       Text="{DynamicResource BackupExportPasswordLabel}"
+                                       FontSize="12" Foreground="{DynamicResource SubTextBrush}" />
+                            <Btn:Button Grid.Column="1"
+                                        Classes="ghost"
+                                        Height="22" Padding="6,0" FontSize="11"
+                                        Content="{Binding BackupImportPasswordToggleText}"
+                                        Command="{Binding ToggleBackupImportPasswordVisibilityCommand}" />
+                        </Grid>
+                        <input:InputBox Text="{Binding BackupImportPassword, Mode=TwoWay}"
+                                        Placeholder="{DynamicResource BackupImportPasswordPlaceholder}"
+                                        PasswordChar="{Binding BackupImportPasswordChar}" />
+                    </StackPanel>
+
+                    <TextBlock Text="{Binding BackupImportPasswordError}"
+                               IsVisible="{Binding HasBackupImportPasswordError}"
+                               FontSize="12"
+                               Foreground="{DynamicResource DangerBrush}"
+                               TextWrapping="Wrap" />
+
+                    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10" Margin="0,4,0,0">
+                        <Btn:Button Grid.Column="1"
+                                    Content="{DynamicResource Cancel}"
+                                    Width="90" Height="32"
+                                    IsEnabled="{Binding BackupImportPasswordNotBusy}"
+                                    Command="{Binding CloseBackupImportPasswordModalCommand}" />
+                        <Btn:Button Grid.Column="2"
+                                    Classes="primary"
+                                    Content="{DynamicResource BackupImportUnlockBtn}"
+                                    Width="110" Height="32"
+                                    IsEnabled="{Binding BackupImportPasswordNotBusy}"
+                                    Command="{Binding ConfirmBackupImportPasswordCommand}" />
+                    </Grid>
+                </StackPanel>
+            </Border>
+        </base:PageModal>
     </Grid>
 </UserControl>
 

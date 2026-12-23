@@ -9,6 +9,8 @@ public interface IAppConfig
 {
     Task LoadAsync();
 
+    Task ReloadFromServerAsync() => LoadAsync();
+
     ConfigModel GetConfig();
 
     Task SaveAsync();

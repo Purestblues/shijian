@@ -312,6 +312,8 @@ public class SettingPageTests
         bool csvDataCalled = false;
         bool csvWebCalled = false;
         bool savePickerCalled = false;
+        bool? exportedIncludeCloud = null;
+        string? exportedPassword = "unset";
 
         try
         {
@@ -343,16 +345,28 @@ public class SettingPageTests
                 },
                 apiHandlers: new()
                 {
-                    [nameof(ShiJian.Client.Librarys.Api.IShiJianApiClient.ExportBackupAsync)] = _ =>
-                        Task.FromResult((expectedBytes, "backup.shijian-backup"))
+                    [nameof(ShiJian.Client.Librarys.Api.IShiJianApiClient.ExportBackupAsync)] = args =>
+                    {
+                        exportedIncludeCloud = args.Length > 2 && args[2] is bool b ? b : null;
+                        exportedPassword = args.Length > 3 ? args[3] as string : null;
+                        return Task.FromResult((expectedBytes, "backup.shijian-backup"));
+                    }
                 });
 
             vm.ExportDataCommand.Execute(null);
+            Assert.True(vm.BackupExportModalVisible);
+            Assert.False(vm.BackupExportIncludeCloudData);
+            Assert.True(vm.CanConfirmBackupExport);
+
+            vm.ConfirmBackupExportCommand.Execute(null);
             await Task.Delay(50, TestContext.Current.CancellationToken);
 
             Assert.True(savePickerCalled);
             Assert.False(csvDataCalled);
             Assert.False(csvWebCalled);
+            Assert.Equal(false, exportedIncludeCloud);
+            Assert.Null(exportedPassword);
+            Assert.False(vm.BackupExportModalVisible);
             Assert.True(System.IO.File.Exists(tempFile));
             Assert.Equal(expectedBytes, await System.IO.File.ReadAllBytesAsync(tempFile, TestContext.Current.CancellationToken));
 
@@ -360,6 +374,183 @@ public class SettingPageTests
             await Task.Delay(50, TestContext.Current.CancellationToken);
             Assert.True(csvDataCalled);
             Assert.True(csvWebCalled);
+        }
+        finally
+        {
+            if (System.IO.File.Exists(tempFile)) System.IO.File.Delete(tempFile);
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task SettingPageViewModel_ExportBackupWithCloudData_EnforcesPasswordAndClearsAfterExport()
+    {
+        var tempFile = System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"shijian-enc-{Guid.NewGuid():N}.shijian-backup");
+        bool apiCalled = false;
+        bool? capturedCloud = null;
+        string? capturedPassword = null;
+
+        try
+        {
+            using var vm = CreateViewModel(
+                dialogHandlers: new()
+                {
+                    [nameof(ShiJian.Client.Servicers.Interfaces.IDialogService.ShowSaveFilePickerAsync)] = _ =>
+                        Task.FromResult<string?>(tempFile)
+                },
+                apiHandlers: new()
+                {
+                    [nameof(ShiJian.Client.Librarys.Api.IShiJianApiClient.ExportBackupAsync)] = args =>
+                    {
+                        apiCalled = true;
+                        capturedCloud = args.Length > 2 && args[2] is bool b ? b : null;
+                        capturedPassword = args.Length > 3 ? args[3] as string : null;
+                        return Task.FromResult((new byte[] { 1, 2, 3, 4 }, "enc.shijian-backup"));
+                    }
+                });
+
+            vm.ExportDataCommand.Execute(null);
+            vm.BackupExportIncludeCloudData = true;
+            Assert.False(vm.CanConfirmBackupExport);
+            Assert.True(vm.HasBackupExportError);
+
+            vm.ConfirmBackupExportCommand.Execute(null);
+            await Task.Delay(30, TestContext.Current.CancellationToken);
+            Assert.False(apiCalled);
+
+            // 长度不足 8 位仍被阻断
+            vm.BackupExportPassword = "short";
+            vm.BackupExportConfirmPassword = "short";
+            Assert.False(vm.CanConfirmBackupExport);
+
+            // 两次不一致仍被阻断
+            vm.BackupExportPassword = "StrongPassword#1";
+            vm.BackupExportConfirmPassword = "StrongPassword#2";
+            Assert.False(vm.CanConfirmBackupExport);
+
+            // 合法密码且一致 -> 允许导出并在完成后清空内存密码
+            vm.BackupExportConfirmPassword = "StrongPassword#1";
+            Assert.True(vm.CanConfirmBackupExport);
+            Assert.False(vm.HasBackupExportError);
+
+            vm.ConfirmBackupExportCommand.Execute(null);
+            await Task.Delay(50, TestContext.Current.CancellationToken);
+
+            Assert.True(apiCalled);
+            Assert.Equal(true, capturedCloud);
+            Assert.Equal("StrongPassword#1", capturedPassword);
+            Assert.False(vm.BackupExportModalVisible);
+            Assert.Equal(string.Empty, vm.BackupExportPassword);
+            Assert.Equal(string.Empty, vm.BackupExportConfirmPassword);
+        }
+        finally
+        {
+            if (System.IO.File.Exists(tempFile)) System.IO.File.Delete(tempFile);
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task SettingPageViewModel_ImportEncryptedBackup_PromptsPasswordRejectsWrongAndReloadsOnSuccess()
+    {
+        var tempFile = System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"shijian-imp-{Guid.NewGuid():N}.shijian-backup");
+        await System.IO.File.WriteAllBytesAsync(tempFile, [0x50, 0x4B, 0x03, 0x04], TestContext.Current.CancellationToken);
+        bool importCalled = false;
+        string? importPwd = null;
+        bool reloadCalled = false;
+
+        try
+        {
+            using var vm = CreateViewModel(
+                dialogHandlers: new()
+                {
+                    [nameof(ShiJian.Client.Servicers.Interfaces.IDialogService.ShowOpenFilePickerAsync)] = _ =>
+                        Task.FromResult<string?>(tempFile),
+                    [nameof(ShiJian.Client.Servicers.Interfaces.IDialogService.ShowActionDialogAsync)] = _ =>
+                        Task.FromResult(0)
+                },
+                apiHandlers: new()
+                {
+                    [nameof(ShiJian.Client.Librarys.Api.IShiJianApiClient.InspectBackupAsync)] = args =>
+                    {
+                        var pwd = args.Length > 1 ? args[1] as string : null;
+                        if (string.IsNullOrEmpty(pwd))
+                        {
+                            return Task.FromResult(new ShiJian.Client.Shared.Models.Data.BackupInspectResult
+                            {
+                                Valid = true,
+                                Compatible = true,
+                                RequiresPassword = true,
+                                Manifest = new() { Encrypted = true, IncludesCloudBackupData = true }
+                            });
+                        }
+                        if (pwd != "GoodPass#2026")
+                        {
+                            throw new InvalidOperationException("密码错误或数据包已损坏");
+                        }
+                        return Task.FromResult(new ShiJian.Client.Shared.Models.Data.BackupInspectResult
+                        {
+                            Valid = true,
+                            Compatible = true,
+                            Sha256Verified = true,
+                            SqliteIntegrityOk = true,
+                            RequiresPassword = false,
+                            Manifest = new()
+                            {
+                                FormatVersion = 2,
+                                AppVersion = "3.3.0",
+                                SchemaVersion = 10,
+                                IncludesConfig = true,
+                                IncludesPluginRegistry = true,
+                                IncludesCloudBackupData = true,
+                                Encrypted = true,
+                                Counts = new() { Apps = 2, DailyLogs = 3 }
+                            }
+                        });
+                    },
+                    [nameof(ShiJian.Client.Librarys.Api.IShiJianApiClient.ImportBackupAsync)] = args =>
+                    {
+                        importCalled = true;
+                        importPwd = args.Length > 2 ? args[2] as string : null;
+                        return Task.FromResult(new ShiJian.Client.Shared.Models.Data.BackupImportResult
+                        {
+                            Mode = "merge",
+                            RestoredConfig = true,
+                            RestoredCloudBackupData = true,
+                            RestoredPluginRegistry = true,
+                            Counts = new() { DailyLogs = 3, HoursLogs = 5, WebBrowseLogs = 1 }
+                        });
+                    }
+                },
+                appConfigReloadHandler: () =>
+                {
+                    reloadCalled = true;
+                    return Task.CompletedTask;
+                });
+
+            vm.ImportBackupCommand.Execute(null);
+            await Task.Delay(50, TestContext.Current.CancellationToken);
+
+            Assert.True(vm.BackupImportPasswordModalVisible);
+            Assert.False(importCalled);
+
+            // 错误密码：展示错误，不调用 ImportBackupAsync
+            vm.BackupImportPassword = "WrongPassword";
+            vm.ConfirmBackupImportPasswordCommand.Execute(null);
+            await Task.Delay(50, TestContext.Current.CancellationToken);
+
+            Assert.True(vm.BackupImportPasswordModalVisible);
+            Assert.True(vm.HasBackupImportPasswordError);
+            Assert.False(importCalled);
+
+            // 正确密码：解锁并完成导入 + 重载配置 + 清空密码
+            vm.BackupImportPassword = "GoodPass#2026";
+            vm.ConfirmBackupImportPasswordCommand.Execute(null);
+            await Task.Delay(60, TestContext.Current.CancellationToken);
+
+            Assert.False(vm.BackupImportPasswordModalVisible);
+            Assert.Equal(string.Empty, vm.BackupImportPassword);
+            Assert.True(importCalled);
+            Assert.Equal("GoodPass#2026", importPwd);
+            Assert.True(reloadCalled);
         }
         finally
         {
@@ -517,13 +708,16 @@ public class SettingPageTests
         Dictionary<string, Func<object?[], object?>>? appDataHandlers = null,
         Dictionary<string, Func<object?[], object?>>? webSiteDataHandlers = null,
         Dictionary<string, Func<object?[], object?>>? clipboardHandlers = null,
-        Dictionary<string, Func<object?[], object?>>? toastHandlers = null)
+        Dictionary<string, Func<object?[], object?>>? toastHandlers = null,
+        Func<Task>? appConfigReloadHandler = null)
     {
         var config = new ConfigModel();
         var appConfig = StubProxy<ShiJian.Client.Shared.Servicers.Interfaces.IAppConfig>.Create(new Dictionary<string, Func<object?[], object?>>
         {
             [nameof(ShiJian.Client.Shared.Servicers.Interfaces.IAppConfig.GetConfig)] = _ => config,
-            [nameof(ShiJian.Client.Shared.Servicers.Interfaces.IAppConfig.SaveAsync)] = _ => Task.CompletedTask
+            [nameof(ShiJian.Client.Shared.Servicers.Interfaces.IAppConfig.SaveAsync)] = _ => Task.CompletedTask,
+            [nameof(ShiJian.Client.Shared.Servicers.Interfaces.IAppConfig.ReloadFromServerAsync)] = _ =>
+                appConfigReloadHandler != null ? appConfigReloadHandler() : Task.CompletedTask
         });
         var toast = StubProxy<ShiJian.Client.Servicers.Interfaces.IToastService>.Create(toastHandlers ?? []);
         var data = StubProxy<ShiJian.Client.Shared.Servicers.Interfaces.IData>.Create(dataHandlers ?? []);

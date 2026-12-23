@@ -411,6 +411,34 @@ public static class ResourceStrings
     public static string CategoryMembersCountFormat => GetStringValue("CategoryMembersCountFormat");
     public static string CategoryClearSelection => GetStringValue("CategoryClearSelection");
     public static string CategoryLineHint => GetStringValue("CategoryLineHint");
+    public static string BackupExportModalTitle => GetStringValue("BackupExportModalTitle");
+    public static string BackupExportModalDesc => GetStringValue("BackupExportModalDesc");
+    public static string BackupExportIncludeCloudLabel => GetStringValue("BackupExportIncludeCloudLabel");
+    public static string BackupExportIncludeCloudHint => GetStringValue("BackupExportIncludeCloudHint");
+    public static string BackupExportPasswordLabel => GetStringValue("BackupExportPasswordLabel");
+    public static string BackupExportPasswordPlaceholder => GetStringValue("BackupExportPasswordPlaceholder");
+    public static string BackupExportConfirmPasswordLabel => GetStringValue("BackupExportConfirmPasswordLabel");
+    public static string BackupExportConfirmPasswordPlaceholder => GetStringValue("BackupExportConfirmPasswordPlaceholder");
+    public static string BackupExportPasswordLossWarning => GetStringValue("BackupExportPasswordLossWarning");
+    public static string BackupExportPasswordTooShort => GetStringValue("BackupExportPasswordTooShort");
+    public static string BackupExportPasswordMismatch => GetStringValue("BackupExportPasswordMismatch");
+    public static string BackupExportPasswordStrengthWeak => GetStringValue("BackupExportPasswordStrengthWeak");
+    public static string BackupExportPasswordStrengthMedium => GetStringValue("BackupExportPasswordStrengthMedium");
+    public static string BackupExportPasswordStrengthStrong => GetStringValue("BackupExportPasswordStrengthStrong");
+    public static string BackupExportConfirmBtn => GetStringValue("BackupExportConfirmBtn");
+    public static string BackupShowPassword => GetStringValue("BackupShowPassword");
+    public static string BackupHidePassword => GetStringValue("BackupHidePassword");
+    public static string BackupImportPasswordTitle => GetStringValue("BackupImportPasswordTitle");
+    public static string BackupImportPasswordDesc => GetStringValue("BackupImportPasswordDesc");
+    public static string BackupImportPasswordPlaceholder => GetStringValue("BackupImportPasswordPlaceholder");
+    public static string BackupImportPasswordRequired => GetStringValue("BackupImportPasswordRequired");
+    public static string BackupImportPasswordWrong => GetStringValue("BackupImportPasswordWrong");
+    public static string BackupImportUnlockBtn => GetStringValue("BackupImportUnlockBtn");
+    public static string BackupInspectExtrasFormat => GetStringValue("BackupInspectExtrasFormat");
+    public static string BackupInspectExtraConfig => GetStringValue("BackupInspectExtraConfig");
+    public static string BackupInspectExtraPlugins => GetStringValue("BackupInspectExtraPlugins");
+    public static string BackupInspectExtraCloud => GetStringValue("BackupInspectExtraCloud");
+    public static string BackupImportCloudRestoredHint => GetStringValue("BackupImportCloudRestoredHint");
 
     private static string GetStringValue(string key)
     {

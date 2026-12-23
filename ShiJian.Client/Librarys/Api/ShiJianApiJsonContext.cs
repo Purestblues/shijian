@@ -83,6 +83,8 @@ namespace ShiJian.Client.Librarys.Api;
 [JsonSerializable(typeof(McpModel))]
 [JsonSerializable(typeof(List<string>))]
 [JsonSerializable(typeof(BackupCounts))]
+[JsonSerializable(typeof(BackupEncryptionInfo))]
+[JsonSerializable(typeof(BackupExportRequest))]
 [JsonSerializable(typeof(BackupManifest))]
 [JsonSerializable(typeof(BackupInspectResult))]
 [JsonSerializable(typeof(ApiResponse<BackupInspectResult>))]

@@ -55,9 +55,10 @@ public class SettingPageViewModel : SettingPageModel
     private CancellationTokenSource? _webDavSaveDebounceCts;
     private CancellationTokenSource? _s3SaveDebounceCts;
     private readonly IToastService _toastService;
-    private readonly ConfigModel _config;
+    private ConfigModel _config;
     private List<MergeCandidateRow> _allMergeCandidates = [];
     private int _editingGroupId;
+    private byte[]? _pendingImportBytes;
 
     public SettingPageViewModel(
         IAppConfig appConfig,
@@ -95,9 +96,15 @@ public class SettingPageViewModel : SettingPageModel
 
         OpenURL = AsyncRelayCommand.Create<object>(OnOpenURL).DisposeWith(Disposables);
         DelDataCommand = AsyncRelayCommand.CreateFromTask<object>(OnDelDataAsync).DisposeWith(Disposables);
-        ExportDataCommand = AsyncRelayCommand.CreateFromTask<object>(OnExportDataAsync).DisposeWith(Disposables);
+        ExportDataCommand = AsyncRelayCommand.Create<object>(OnOpenExportBackupModal).DisposeWith(Disposables);
+        CloseBackupExportModalCommand = AsyncRelayCommand.Create<object>(_ => CloseAndClearBackupExportModal()).DisposeWith(Disposables);
+        ConfirmBackupExportCommand = AsyncRelayCommand.CreateFromTask(OnConfirmBackupExportAsync).DisposeWith(Disposables);
+        ToggleBackupExportPasswordVisibilityCommand = AsyncRelayCommand.Create<object>(_ => { BackupExportShowPassword = !BackupExportShowPassword; }).DisposeWith(Disposables);
         ExportCsvCommand = AsyncRelayCommand.CreateFromTask<object>(OnExportCsvAsync).DisposeWith(Disposables);
         ImportBackupCommand = AsyncRelayCommand.CreateFromTask<object>(OnImportBackupAsync).DisposeWith(Disposables);
+        CloseBackupImportPasswordModalCommand = AsyncRelayCommand.Create<object>(_ => CloseAndClearBackupImportPasswordModal()).DisposeWith(Disposables);
+        ConfirmBackupImportPasswordCommand = AsyncRelayCommand.CreateFromTask(OnConfirmBackupImportPasswordAsync).DisposeWith(Disposables);
+        ToggleBackupImportPasswordVisibilityCommand = AsyncRelayCommand.Create<object>(_ => { BackupImportShowPassword = !BackupImportShowPassword; }).DisposeWith(Disposables);
         TestWebDavCommand = AsyncRelayCommand.CreateFromTask(OnTestWebDavAsync).DisposeWith(Disposables);
         SyncWebDavCommand = AsyncRelayCommand.CreateFromTask(OnSyncWebDavAsync).DisposeWith(Disposables);
         LoadWebDavBackupsCommand = AsyncRelayCommand.CreateFromTask(OnLoadWebDavBackupsAsync).DisposeWith(Disposables);
@@ -133,6 +140,17 @@ public class SettingPageViewModel : SettingPageModel
             if (e.PropertyName == nameof(McpEnabled))
             {
                 _ = OnMcpEnabledChangedAsync();
+            }
+            else if (e.PropertyName is nameof(BackupExportIncludeCloudData)
+                     or nameof(BackupExportPassword)
+                     or nameof(BackupExportConfirmPassword)
+                     or nameof(BackupExportBusy))
+            {
+                UpdateBackupExportValidation();
+            }
+            else if (e.PropertyName == nameof(BackupImportPassword) && HasBackupImportPasswordError)
+            {
+                BackupImportPasswordError = string.Empty;
             }
         };
 
@@ -571,8 +589,14 @@ public class SettingPageViewModel : SettingPageModel
     public ICommand CheckUpdate { get; }
     public ICommand DelDataCommand { get; }
     public ICommand ExportDataCommand { get; }
+    public ICommand CloseBackupExportModalCommand { get; }
+    public ICommand ConfirmBackupExportCommand { get; }
+    public ICommand ToggleBackupExportPasswordVisibilityCommand { get; }
     public ICommand ExportCsvCommand { get; }
     public ICommand ImportBackupCommand { get; }
+    public ICommand CloseBackupImportPasswordModalCommand { get; }
+    public ICommand ConfirmBackupImportPasswordCommand { get; }
+    public ICommand ToggleBackupImportPasswordVisibilityCommand { get; }
     public ICommand TestWebDavCommand { get; }
     public ICommand SyncWebDavCommand { get; }
     public ICommand LoadWebDavBackupsCommand { get; }
@@ -983,9 +1007,103 @@ public class SettingPageViewModel : SettingPageModel
         }
     }
 
-    /// <summary>主导出动作：生成 `.shijian-backup`（SQLite VACUUM INTO + SHA-256 + manifest + 图标包）</summary>
-    private async Task OnExportDataAsync(object obj)
+    private const int MinBackupPasswordLength = 8;
+
+    /// <summary>打开导出全量备份选项弹窗（默认不勾选云备份/敏感凭据）</summary>
+    private void OnOpenExportBackupModal(object? _)
     {
+        BackupExportIncludeCloudData = false;
+        BackupExportPassword = string.Empty;
+        BackupExportConfirmPassword = string.Empty;
+        BackupExportShowPassword = false;
+        BackupExportBusy = false;
+        BackupExportError = string.Empty;
+        BackupExportPasswordStrengthText = string.Empty;
+        UpdateBackupExportValidation();
+        BackupExportModalVisible = true;
+    }
+
+    private void CloseAndClearBackupExportModal()
+    {
+        BackupExportModalVisible = false;
+        BackupExportPassword = string.Empty;
+        BackupExportConfirmPassword = string.Empty;
+        BackupExportShowPassword = false;
+        BackupExportError = string.Empty;
+        BackupExportPasswordStrengthText = string.Empty;
+        BackupExportBusy = false;
+        UpdateBackupExportValidation();
+    }
+
+    private void CloseAndClearBackupImportPasswordModal()
+    {
+        BackupImportPasswordModalVisible = false;
+        BackupImportPassword = string.Empty;
+        BackupImportShowPassword = false;
+        BackupImportPasswordError = string.Empty;
+        BackupImportPasswordBusy = false;
+        BackupImportFileName = string.Empty;
+        _pendingImportBytes = null;
+    }
+
+    private void UpdateBackupExportValidation()
+    {
+        if (!BackupExportIncludeCloudData)
+        {
+            BackupExportPasswordStrengthText = string.Empty;
+            BackupExportError = string.Empty;
+            CanConfirmBackupExport = !BackupExportBusy;
+            return;
+        }
+
+        var pwd = BackupExportPassword ?? string.Empty;
+        var confirm = BackupExportConfirmPassword ?? string.Empty;
+
+        BackupExportPasswordStrengthText = ComputePasswordStrengthText(pwd);
+
+        if (pwd.Length < MinBackupPasswordLength)
+        {
+            BackupExportError = ResourceStrings.BackupExportPasswordTooShort;
+            CanConfirmBackupExport = false;
+            return;
+        }
+
+        if (!string.Equals(pwd, confirm, StringComparison.Ordinal))
+        {
+            BackupExportError = ResourceStrings.BackupExportPasswordMismatch;
+            CanConfirmBackupExport = false;
+            return;
+        }
+
+        BackupExportError = string.Empty;
+        CanConfirmBackupExport = !BackupExportBusy;
+    }
+
+    private static string ComputePasswordStrengthText(string password)
+    {
+        if (string.IsNullOrEmpty(password)) return string.Empty;
+        var score = 0;
+        if (password.Length >= 8) score++;
+        if (password.Length >= 12) score++;
+        if (password.Any(char.IsUpper) && password.Any(char.IsLower)) score++;
+        if (password.Any(char.IsDigit)) score++;
+        if (password.Any(ch => !char.IsLetterOrDigit(ch))) score++;
+
+        if (score >= 4) return ResourceStrings.BackupExportPasswordStrengthStrong;
+        if (score >= 2) return ResourceStrings.BackupExportPasswordStrengthMedium;
+        return ResourceStrings.BackupExportPasswordStrengthWeak;
+    }
+
+    /// <summary>主导出动作：生成 `.shijian-backup` 全量数据包（云备份与 MCP 凭据可选且勾选后强制加密）</summary>
+    private async Task OnConfirmBackupExportAsync()
+    {
+        UpdateBackupExportValidation();
+        if (!CanConfirmBackupExport) return;
+
+        var includeCloud = BackupExportIncludeCloudData;
+        var exportPassword = includeCloud ? BackupExportPassword : null;
+
+        BackupExportBusy = true;
         try
         {
             var suggestedName = $"shijian-backup-{DateTime.Now:yyyyMMdd-HHmm}.shijian-backup";
@@ -999,14 +1117,22 @@ public class SettingPageViewModel : SettingPageModel
 
             var (data, _) = await _apiClient.ExportBackupAsync(
                 includeIcons: true,
-                appVersion: AppVersionHelper.GetDisplayVersion());
+                appVersion: AppVersionHelper.GetDisplayVersion(),
+                includeCloudBackupData: includeCloud,
+                password: exportPassword);
             await File.WriteAllBytesAsync(filePath, data);
+            CloseAndClearBackupExportModal();
             _toastService.Success(string.Format(ResourceStrings.BackupExportSuccess, Path.GetFileName(filePath)));
         }
         catch (Exception ex)
         {
             Logger.Error(ex.Message, ex);
             _toastService.Toast(string.Format(ResourceStrings.BackupExportFailed, ex.Message), ToastType.Error, IconTypes.IncidentTriangle);
+        }
+        finally
+        {
+            BackupExportBusy = false;
+            exportPassword = null;
         }
     }
 
@@ -1037,7 +1163,7 @@ public class SettingPageViewModel : SettingPageModel
         }
     }
 
-    /// <summary>从 `.shijian-backup` 校验完整性并执行 merge / replace 导入恢复（导入前服务端自动生成本地回滚点）</summary>
+    /// <summary>从 `.shijian-backup` 校验完整性（加密包先弹密码框解锁）并执行 merge / replace 导入恢复</summary>
     private async Task OnImportBackupAsync(object obj)
     {
         try
@@ -1050,55 +1176,130 @@ public class SettingPageViewModel : SettingPageModel
 
             var bytes = await File.ReadAllBytesAsync(filePath);
             var inspect = await _apiClient.InspectBackupAsync(bytes);
-            if (!inspect.Valid || !inspect.Compatible)
+            if (inspect.RequiresPassword)
             {
-                var reason = !string.IsNullOrWhiteSpace(inspect.CompatibilityNote)
-                    ? inspect.CompatibilityNote
-                    : (!inspect.Sha256Verified ? "SHA-256 mismatch" : "Integrity check failed");
-                _toastService.Toast(string.Format(ResourceStrings.BackupInvalidFile, reason), ToastType.Error, IconTypes.IncidentTriangle);
+                _pendingImportBytes = bytes;
+                BackupImportFileName = Path.GetFileName(filePath);
+                BackupImportPassword = string.Empty;
+                BackupImportShowPassword = false;
+                BackupImportPasswordError = string.Empty;
+                BackupImportPasswordBusy = false;
+                BackupImportPasswordModalVisible = true;
                 return;
             }
 
-            var createdAt = DateTimeOffset.TryParse(inspect.Manifest.CreatedAtUtc, out var dto)
-                ? dto.LocalDateTime.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.CurrentCulture)
-                : inspect.Manifest.CreatedAtUtc;
-            var counts = inspect.Manifest.Counts;
-            var summary = string.Format(
-                ResourceStrings.BackupInspectSummary,
-                createdAt,
-                string.IsNullOrWhiteSpace(inspect.Manifest.DeviceName) ? "-" : inspect.Manifest.DeviceName,
-                inspect.Manifest.AppVersion,
-                inspect.Manifest.SchemaVersion,
-                counts.Apps,
-                counts.DailyLogs,
-                counts.HoursLogs,
-                counts.WebSites,
-                counts.WebBrowseLogs,
-                counts.Categories,
-                FormatByteSize(bytes.LongLength));
-
-            var choice = await _dialogService.ShowActionDialogAsync(
-                ResourceStrings.BackupInspectTitle,
-                summary,
-                [ResourceStrings.BackupModeMerge, ResourceStrings.BackupModeReplace, ResourceStrings.Cancel]);
-            if (choice is not (0 or 1)) return;
-
-            var mode = choice == 0 ? "merge" : "replace";
-            var result = await _apiClient.ImportBackupAsync(bytes, mode);
-            await RefreshAfterImportAsync();
-
-            var modeLabel = mode == "merge" ? ResourceStrings.BackupModeMerge : ResourceStrings.BackupModeReplace;
-            _toastService.Success(string.Format(
-                ResourceStrings.BackupImportSuccess,
-                modeLabel,
-                result.Counts.DailyLogs,
-                result.Counts.HoursLogs,
-                result.Counts.WebBrowseLogs));
+            await ContinueImportAfterInspectAsync(bytes, inspect, password: null);
         }
         catch (Exception ex)
         {
             Logger.Error(ex.Message, ex);
             _toastService.Toast(string.Format(ResourceStrings.BackupImportFailed, ex.Message), ToastType.Error, IconTypes.IncidentTriangle);
+        }
+    }
+
+    private async Task OnConfirmBackupImportPasswordAsync()
+    {
+        var bytes = _pendingImportBytes;
+        if (bytes == null || bytes.Length == 0)
+        {
+            CloseAndClearBackupImportPasswordModal();
+            return;
+        }
+
+        var password = BackupImportPassword;
+        if (string.IsNullOrEmpty(password))
+        {
+            BackupImportPasswordError = ResourceStrings.BackupImportPasswordRequired;
+            return;
+        }
+
+        BackupImportPasswordBusy = true;
+        BackupImportPasswordError = string.Empty;
+        try
+        {
+            var inspect = await _apiClient.InspectBackupAsync(bytes, password);
+            if (!inspect.Valid || inspect.RequiresPassword)
+            {
+                BackupImportPasswordError = ResourceStrings.BackupImportPasswordWrong;
+                return;
+            }
+
+            // 校验通过：立刻关闭弹窗并清空密码输入框与暂存字节，仅在当前调用帧完成导入
+            CloseAndClearBackupImportPasswordModal();
+            await ContinueImportAfterInspectAsync(bytes, inspect, password);
+        }
+        catch (Exception ex)
+        {
+            Logger.Warn($"加密备份校验失败: {ex.GetType().Name}");
+            BackupImportPasswordError = ResourceStrings.BackupImportPasswordWrong;
+        }
+        finally
+        {
+            BackupImportPasswordBusy = false;
+            password = string.Empty;
+        }
+    }
+
+    private async Task ContinueImportAfterInspectAsync(byte[] bytes, BackupInspectResult inspect, string? password)
+    {
+        if (!inspect.Valid || !inspect.Compatible)
+        {
+            var reason = !string.IsNullOrWhiteSpace(inspect.CompatibilityNote)
+                ? inspect.CompatibilityNote
+                : (!inspect.Sha256Verified ? "SHA-256 mismatch" : "Integrity check failed");
+            _toastService.Toast(string.Format(ResourceStrings.BackupInvalidFile, reason), ToastType.Error, IconTypes.IncidentTriangle);
+            return;
+        }
+
+        var createdAt = DateTimeOffset.TryParse(inspect.Manifest.CreatedAtUtc, out var dto)
+            ? dto.LocalDateTime.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.CurrentCulture)
+            : inspect.Manifest.CreatedAtUtc;
+        var counts = inspect.Manifest.Counts;
+        var summary = string.Format(
+            ResourceStrings.BackupInspectSummary,
+            createdAt,
+            string.IsNullOrWhiteSpace(inspect.Manifest.DeviceName) ? "-" : inspect.Manifest.DeviceName,
+            inspect.Manifest.AppVersion,
+            inspect.Manifest.SchemaVersion,
+            counts.Apps,
+            counts.DailyLogs,
+            counts.HoursLogs,
+            counts.WebSites,
+            counts.WebBrowseLogs,
+            counts.Categories,
+            FormatByteSize(bytes.LongLength));
+
+        if (inspect.Manifest.IncludesConfig || inspect.Manifest.IncludesPluginRegistry || inspect.Manifest.IncludesCloudBackupData)
+        {
+            var extrasLine = string.Format(
+                ResourceStrings.BackupInspectExtrasFormat,
+                inspect.Manifest.IncludesConfig ? ResourceStrings.BackupInspectExtraConfig : string.Empty,
+                inspect.Manifest.IncludesPluginRegistry ? ResourceStrings.BackupInspectExtraPlugins : string.Empty,
+                inspect.Manifest.IncludesCloudBackupData ? ResourceStrings.BackupInspectExtraCloud : string.Empty);
+            summary = $"{extrasLine}\n{summary}";
+        }
+
+        var choice = await _dialogService.ShowActionDialogAsync(
+            ResourceStrings.BackupInspectTitle,
+            summary,
+            [ResourceStrings.BackupModeMerge, ResourceStrings.BackupModeReplace, ResourceStrings.Cancel]);
+        if (choice is not (0 or 1)) return;
+
+        var mode = choice == 0 ? "merge" : "replace";
+        var result = await _apiClient.ImportBackupAsync(bytes, mode, password);
+        await RefreshAfterImportAsync();
+
+        var modeLabel = mode == "merge" ? ResourceStrings.BackupModeMerge : ResourceStrings.BackupModeReplace;
+        _toastService.Success(string.Format(
+            ResourceStrings.BackupImportSuccess,
+            modeLabel,
+            result.Counts.DailyLogs,
+            result.Counts.HoursLogs,
+            result.Counts.WebBrowseLogs));
+
+        if (result.RestoredCloudBackupData)
+        {
+            _toastService.Info(ResourceStrings.BackupImportCloudRestoredHint);
         }
     }
 
@@ -1342,6 +1543,14 @@ public class SettingPageViewModel : SettingPageModel
 
     private async Task RefreshAfterImportAsync()
     {
+        await _appConfig.ReloadFromServerAsync();
+        _config = _appConfig.GetConfig();
+        LoadWebDavFromConfig();
+        LoadS3FromConfig();
+        LoadMcpFromConfig();
+        OnPropertyChanged(nameof(RefreshShortcut));
+        OnPropertyChanged(nameof(SearchShortcut));
+        OnPropertyChanged(nameof(NavigateBackShortcut));
         await LoadBrowsersAsync();
         await LoadMergeGroupsAsync();
     }
