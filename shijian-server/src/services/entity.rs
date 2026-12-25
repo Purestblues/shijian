@@ -3430,7 +3430,7 @@ mod tests {
 
     #[tokio::test]
     async fn edge_browser_ref_maps_exclusively_to_msedge() {
-        let pool = make_pool().await;
+        let pool = test_pool().await;
         let (chrome_id, site_id) = seed(&pool).await;
         let cat_id: i64 = sqlx::query_scalar("SELECT ID FROM CategoryModels LIMIT 1")
             .fetch_one(&pool)

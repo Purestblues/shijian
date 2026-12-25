@@ -2927,7 +2927,7 @@ mod tests {
         entries.insert("manifest.json".to_string(), serde_json::to_vec(&manifest).unwrap());
         let zip_entries: Vec<ZipEntryData> = entries
             .into_iter()
-            .map(|(name, bytes)| ZipEntryData { name, bytes })
+            .map(|(name, data)| ZipEntryData { name, data })
             .collect();
         let taix_zip = build_zip(&zip_entries).unwrap();
 
