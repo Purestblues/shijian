@@ -533,11 +533,28 @@
     <system:String x:Key="Save">保存</system:String>
     <system:String x:Key="ExportCsv">导出 CSV</system:String>
     <system:String x:Key="ExportCsvDesc">按选定月份范围导出应用与网页明细为三个 CSV 表格文件</system:String>
-    <system:String x:Key="BackupFileFilter">时见备份包 (.shijian-backup)</system:String>
+    <system:String x:Key="BackupFileFilter">时见 / Taix 备份或 Tai 数据库 (.shijian-backup; .taix-backup; .db)</system:String>
     <system:String x:Key="BackupExportSuccess">备份包已保存到 {0}</system:String>
     <system:String x:Key="BackupExportFailed">备份包导出失败：{0}</system:String>
     <system:String x:Key="ImportBackup">导入备份</system:String>
-    <system:String x:Key="ImportBackupDesc">从 .shijian-backup 备份包校验 SHA-256 与数据完整性后合并或全量恢复（导入前自动生成本地回滚点）</system:String>
+    <system:String x:Key="ImportBackupDesc">支持导入 .shijian-backup、.taix-backup 或 Tai / Taix 原始 data.db，自动校验完整性并升级表结构（导入前生成本地回滚点）</system:String>
+    <system:String x:Key="BackupLegacySourceBadge">来源：{0} 旧版数据（导入时将自动升级至当前结构，历史记录完整保留）</system:String>
+    <system:String x:Key="WebSocketPortLabel">网站统计监听端口</system:String>
+    <system:String x:Key="WebSocketPortDesc">默认 8908（协议路径 /ws/web-sentry）。如端口冲突可在此修改，并同步更新浏览器扩展弹窗中的端口。</system:String>
+    <system:String x:Key="WebSocketPortInvalid">请输入 1024 到 65535 之间的整数端口</system:String>
+    <system:String x:Key="WebSocketPortSaved">监听端口已更新为 {0}</system:String>
+    <system:String x:Key="BrowserExtCardTitle">浏览器扩展（v3 协议）</system:String>
+    <system:String x:Key="BrowserExtCardDesc">不再兼容旧版 Tai / Taix 插件，请加载随安装包解压的新版扩展以防重复或漏记。</system:String>
+    <system:String x:Key="BrowserExtCopyPath">复制路径</system:String>
+    <system:String x:Key="BrowserExtOpenFolder">打开目录</system:String>
+    <system:String x:Key="BrowserExtMissingHint">未检测到随包解压的扩展目录，请重新运行安装包或先在源码目录执行构建。</system:String>
+    <system:String x:Key="BrowserExtStepsChrome">Chrome / Edge 加载步骤（仅首次需要，后续升级自动同步）：
+1. 打开 chrome://extensions（Edge 打开 edge://extensions）并开启右上角「开发者模式」
+2. 点击「加载未打包的扩展程序」
+3. 粘贴上方目录路径并确认选择</system:String>
+    <system:String x:Key="BrowserExtFirefoxAuto">Firefox：安装包已包含 Mozilla 签名扩展，安装时会自动注册策略，重启 Firefox 即可生效。</system:String>
+    <system:String x:Key="BrowserExtFirefoxPending">Firefox：当前安装包未内置已签名 .xpi（配置 AMO Secrets 后自动启用静默加载）。</system:String>
+    <system:String x:Key="BrowserExtCopiedToast">扩展目录路径已复制</system:String>
     <system:String x:Key="ChooseBackupFile">选择备份包</system:String>
     <system:String x:Key="BackupInspectTitle">确认导入备份包</system:String>
     <system:String x:Key="BackupInspectSummary">导出时间：{0}

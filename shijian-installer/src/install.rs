@@ -74,6 +74,12 @@ pub fn run_install(
         <() as Platform>::register_startup(&shell_exe, TASK_NAME)?;
     }
 
+    match crate::browser_ext::install_firefox_policy(&dest) {
+        Ok(true) => println!("已自动注册 Firefox 浏览器扩展（重启 Firefox 后生效）"),
+        Ok(false) => {}
+        Err(e) => println!("[警告] 注册 Firefox 浏览器扩展失败: {e}"),
+    }
+
     // 启动 shijian-shell
     if shell_exe.exists() {
         let _ = <() as Platform>::start_process(&shell_exe);
@@ -83,6 +89,12 @@ pub fn run_install(
 
     cli::show_complete("安装完成!");
     println!("安装目录: {}", dest.display());
+    let chrome_ext = crate::browser_ext::chrome_ext_dir(&dest);
+    if chrome_ext.is_dir() {
+        println!("\nChrome / Edge 浏览器扩展目录: {}", chrome_ext.display());
+        println!("  1. 打开 chrome://extensions（或 edge://extensions）并开启「开发者模式」");
+        println!("  2. 点击「加载未打包的扩展程序」并选择上述目录（后续升级会自动同步）");
+    }
     cli::wait_exit();
 
     Ok(())
@@ -155,6 +167,12 @@ pub fn run_uninstall(install_dir: Option<PathBuf>, _silent: bool) -> Result<()> 
     if resources_dir.exists() {
         let _ = std::fs::remove_dir_all(&resources_dir);
     }
+
+    let browser_ext_dir = install_dir.join("browser-extension");
+    if browser_ext_dir.exists() {
+        let _ = std::fs::remove_dir_all(&browser_ext_dir);
+    }
+    let _ = crate::browser_ext::uninstall_firefox_policy();
 
     remove_install_location()?;
 

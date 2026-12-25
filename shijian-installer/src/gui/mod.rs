@@ -33,7 +33,12 @@ enum InstEvent {
     Progress { step: u32, total: u32, message: String },
     StatusText(String),
     Extracting,
-    Complete(String),
+    Complete {
+        message: String,
+        action: String,
+        chrome_ext_dir: Option<String>,
+        firefox_auto_installed: bool,
+    },
     Error(String),
     StatusResponse {
         has_payload: bool,
@@ -226,10 +231,18 @@ pub fn run_gui() {
                         "window.onRustMessage(JSON.stringify({type:'extracting'}))",
                     );
                 }
-                InstEvent::Complete(msg) => {
+                InstEvent::Complete {
+                    message,
+                    action,
+                    chrome_ext_dir,
+                    firefox_auto_installed,
+                } => {
                     let json = serde_json::json!({
                         "type": "complete",
-                        "message": msg
+                        "message": message,
+                        "action": action,
+                        "chrome_ext_dir": chrome_ext_dir,
+                        "firefox_auto_installed": firefox_auto_installed
                     });
                     let _ = webview.evaluate_script(&format!(
                         "window.onRustMessage({})",
@@ -320,8 +333,8 @@ fn handle_ipc(
                 };
 
                 match result {
-                    Ok(msg) => {
-                        let _ = proxy.send_event(InstEvent::Complete(msg));
+                    Ok(event) => {
+                        let _ = proxy.send_event(event);
                     }
                     Err(e) => {
                         let _ = proxy.send_event(InstEvent::Error(format!("{}", e)));
@@ -338,6 +351,27 @@ fn handle_ipc(
 
             let selected = browse_folder(&default, hwnd);
             let _ = proxy.send_event(InstEvent::DirSelected(selected));
+        }
+        "open_folder" => {
+            let path = msg
+                .payload
+                .and_then(|p| p.get("path").and_then(|v| v.as_str().map(String::from)))
+                .unwrap_or_default();
+            if !path.is_empty() && std::path::Path::new(&path).exists() {
+                #[cfg(target_os = "windows")]
+                unsafe {
+                    use windows::Win32::UI::Shell::ShellExecuteW;
+                    use windows::Win32::UI::WindowsAndMessaging::SW_SHOW;
+                    let _ = ShellExecuteW(
+                        None,
+                        None,
+                        &windows::core::HSTRING::from(&path),
+                        None,
+                        None,
+                        SW_SHOW,
+                    );
+                }
+            }
         }
         "open_link" => {
             let url = msg
@@ -370,7 +404,7 @@ fn run_install_with_progress(
     dir: Option<String>,
     proxy: &EventLoopProxy<InstEvent>,
     i18n: &I18n,
-) -> Result<String> {
+) -> Result<InstEvent> {
     if !sfx::has_payload() {
         anyhow::bail!("{}", i18n.err_invalid_installer());
     }
@@ -442,20 +476,33 @@ fn run_install_with_progress(
     if shell_exe.exists() {
         <() as platform::Platform>::register_startup(&shell_exe, platform::TASK_NAME)?;
     }
+    let firefox_auto_installed = crate::browser_ext::install_firefox_policy(&dest).unwrap_or(false);
     if shell_exe.exists() {
         let _ = <() as platform::Platform>::start_process(&shell_exe);
     }
 
     platform::save_install_location(&dest)?;
 
-    Ok(i18n.complete_install(&dest.display().to_string()))
+    let chrome_ext_path = crate::browser_ext::chrome_ext_dir(&dest);
+    let chrome_ext_dir = if chrome_ext_path.is_dir() {
+        Some(chrome_ext_path.to_string_lossy().to_string())
+    } else {
+        None
+    };
+
+    Ok(InstEvent::Complete {
+        message: i18n.complete_install(&dest.display().to_string()),
+        action: "install".to_string(),
+        chrome_ext_dir,
+        firefox_auto_installed,
+    })
 }
 
 fn run_update_with_progress(
     dir: Option<String>,
     proxy: &EventLoopProxy<InstEvent>,
     i18n: &I18n,
-) -> Result<String> {
+) -> Result<InstEvent> {
     if !sfx::has_payload() {
         anyhow::bail!("{}", i18n.err_invalid_installer());
     }
@@ -536,6 +583,7 @@ fn run_update_with_progress(
     }
 
     progress(5, 5, i18n.step_restart(), proxy);
+    let firefox_auto_installed = crate::browser_ext::install_firefox_policy(&install_dir).unwrap_or(false);
     let shell_exe = install_dir.join("shijian-shell.exe");
     <() as platform::Platform>::register_startup(&shell_exe, platform::TASK_NAME)?;
     let _ = <() as platform::Platform>::start_process(&shell_exe);
@@ -544,14 +592,26 @@ fn run_update_with_progress(
     let _ = std::fs::remove_dir_all(&backup_dir);
     platform::save_install_location(&install_dir)?;
 
-    Ok(i18n.complete_update(&install_dir.display().to_string()))
+    let chrome_ext_path = crate::browser_ext::chrome_ext_dir(&install_dir);
+    let chrome_ext_dir = if chrome_ext_path.is_dir() {
+        Some(chrome_ext_path.to_string_lossy().to_string())
+    } else {
+        None
+    };
+
+    Ok(InstEvent::Complete {
+        message: i18n.complete_update(&install_dir.display().to_string()),
+        action: "update".to_string(),
+        chrome_ext_dir,
+        firefox_auto_installed,
+    })
 }
 
 fn run_uninstall_with_progress(
     dir: Option<String>,
     proxy: &EventLoopProxy<InstEvent>,
     i18n: &I18n,
-) -> Result<String> {
+) -> Result<InstEvent> {
     let install_dir = if let Some(ref d) = dir {
         std::path::PathBuf::from(d)
     } else {
@@ -623,10 +683,20 @@ fn run_uninstall_with_progress(
     if resources_dir.exists() {
         let _ = std::fs::remove_dir_all(&resources_dir);
     }
+    let browser_ext_dir = install_dir.join("browser-extension");
+    if browser_ext_dir.exists() {
+        let _ = std::fs::remove_dir_all(&browser_ext_dir);
+    }
+    let _ = crate::browser_ext::uninstall_firefox_policy();
 
     platform::remove_install_location()?;
 
-    Ok(i18n.complete_uninstall().to_string())
+    Ok(InstEvent::Complete {
+        message: i18n.complete_uninstall().to_string(),
+        action: "uninstall".to_string(),
+        chrome_ext_dir: None,
+        firefox_auto_installed: false,
+    })
 }
 
 fn browse_folder(default: &str, hwnd: isize) -> Option<String> {

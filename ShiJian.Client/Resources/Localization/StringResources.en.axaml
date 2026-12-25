@@ -519,11 +519,28 @@
     <system:String x:Key="Save">Save</system:String>
     <system:String x:Key="ExportCsv">Export CSV</system:String>
     <system:String x:Key="ExportCsvDesc">Export app and web logs within the selected month range as CSV files</system:String>
-    <system:String x:Key="BackupFileFilter">ShiJian Backup (.shijian-backup)</system:String>
+    <system:String x:Key="BackupFileFilter">ShiJian / Taix Backup or Tai DB (.shijian-backup; .taix-backup; .db)</system:String>
     <system:String x:Key="BackupExportSuccess">Backup saved to {0}</system:String>
     <system:String x:Key="BackupExportFailed">Backup export failed: {0}</system:String>
     <system:String x:Key="ImportBackup">Import Backup</system:String>
-    <system:String x:Key="ImportBackupDesc">Verify SHA-256 and SQLite integrity from a .shijian-backup archive, then merge or replace (auto rollback point created)</system:String>
+    <system:String x:Key="ImportBackupDesc">Import .shijian-backup, .taix-backup, or raw Tai / Taix data.db with integrity checks and automatic schema upgrade (creates a rollback point first)</system:String>
+    <system:String x:Key="BackupLegacySourceBadge">Source: Legacy {0} data (will be upgraded automatically on import with full history preserved)</system:String>
+    <system:String x:Key="WebSocketPortLabel">Web Tracking Port</system:String>
+    <system:String x:Key="WebSocketPortDesc">Default 8908 (path /ws/web-sentry). Change here if the port conflicts, and match it in the browser extension popup.</system:String>
+    <system:String x:Key="WebSocketPortInvalid">Enter an integer port between 1024 and 65535</system:String>
+    <system:String x:Key="WebSocketPortSaved">Listening port updated to {0}</system:String>
+    <system:String x:Key="BrowserExtCardTitle">Browser Extension (v3 Protocol)</system:String>
+    <system:String x:Key="BrowserExtCardDesc">Legacy Tai / Taix extensions are no longer supported. Load the bundled extension below.</system:String>
+    <system:String x:Key="BrowserExtCopyPath">Copy Path</system:String>
+    <system:String x:Key="BrowserExtOpenFolder">Open Folder</system:String>
+    <system:String x:Key="BrowserExtMissingHint">Bundled extension directory not found. Re-run the installer or build shijian-browser-extension locally.</system:String>
+    <system:String x:Key="BrowserExtStepsChrome">Chrome / Edge setup (one-time only; app updates keep files in sync):
+1. Open chrome://extensions (or edge://extensions) and turn on Developer mode
+2. Click "Load unpacked"
+3. Paste the directory path above and select it</system:String>
+    <system:String x:Key="BrowserExtFirefoxAuto">Firefox: Signed extension included and auto-registered by the installer. Restart Firefox to activate.</system:String>
+    <system:String x:Key="BrowserExtFirefoxPending">Firefox: No signed .xpi bundled yet (auto-enabled once AMO Secrets are configured in CI).</system:String>
+    <system:String x:Key="BrowserExtCopiedToast">Extension directory path copied</system:String>
     <system:String x:Key="ChooseBackupFile">Select Backup</system:String>
     <system:String x:Key="BackupInspectTitle">Confirm Backup Import</system:String>
     <system:String x:Key="BackupInspectSummary">Exported: {0}

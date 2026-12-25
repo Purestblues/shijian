@@ -17,7 +17,8 @@ use serde::{Deserialize, Serialize};
 /// - v8: 添加 Mcp 本地 AI 接入配置（默认关闭 + Bearer Token）
 /// - v9: 添加 S3 云同步配置
 /// - v10: 添加 FontPreset（界面字体预设，0 内置现代 / 1 系统默认 / 2 本机现代优先）
-pub const CURRENT_CONFIG_VERSION: u32 = 10;
+/// - v11: 添加 WebSocketPort（网站统计 WebSocket 监听端口，默认 8908）
+pub const CURRENT_CONFIG_VERSION: u32 = 11;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
@@ -76,6 +77,10 @@ impl ConfigModel {
             || self.behavior.max_sound_duration > 480
             || self.behavior.max_sound_duration % 15 != 0 {
             return Err("声音持续时间必须在 15 到 480 分钟之间，且为 15 的倍数".to_string());
+        }
+
+        if self.general.web_socket_port < 1024 {
+            return Err("网站统计端口必须在 1024 到 65535 之间".to_string());
         }
 
         if !(0..=2).contains(&self.general.font_preset) {
@@ -150,6 +155,9 @@ pub struct GeneralModel {
     pub index_page_more_num: i32,
     #[serde(rename = "IsWebEnabled")]
     pub is_web_enabled: bool,
+    /// 网站统计 WebSocket 监听端口（默认 8908）
+    #[serde(rename = "WebSocketPort", default = "default_websocket_port")]
+    pub web_socket_port: u16,
     #[serde(rename = "IsEnableTray")]
     pub is_enable_tray: bool,
     #[serde(rename = "SyncUrl")]
@@ -183,6 +191,7 @@ impl Default for GeneralModel {
             index_page_frequent_use_num: constants::DEFAULT_FREQUENT_USE_NUM,
             index_page_more_num: constants::DEFAULT_MORE_NUM,
             is_web_enabled: false,
+            web_socket_port: constants::DEFAULT_WEBSOCKET_PORT,
             is_enable_tray: true,
             sync_url: String::new(),
             data_retention_days: 31,
@@ -193,6 +202,10 @@ impl Default for GeneralModel {
             default_browser: String::new(),
         }
     }
+}
+
+fn default_websocket_port() -> u16 {
+    constants::DEFAULT_WEBSOCKET_PORT
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

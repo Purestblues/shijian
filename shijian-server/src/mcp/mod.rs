@@ -137,7 +137,7 @@ async fn handle_post(
     headers: HeaderMap,
     State(pool): State<SqlitePool>,
     Extension(config_service): Extension<Arc<ConfigService>>,
-    Extension(web_enabled_tx): Extension<watch::Sender<bool>>,
+    Extension(web_sentry_tx): Extension<watch::Sender<crate::websocket_manager::WebSentryConfig>>,
     Extension(plugin_state): Extension<Arc<PluginState>>,
     body: String,
 ) -> Response {
@@ -159,7 +159,7 @@ async fn handle_post(
     let ctx = McpContext {
         pool,
         config_service,
-        web_enabled_tx,
+        web_sentry_tx,
         plugin_state,
     };
 
@@ -373,7 +373,7 @@ mod tests {
         cfg.s3.secret_access_key = "sk_super_secret".to_string();
         config_service.save(&cfg).await.unwrap();
 
-        let (web_tx, _web_rx) = watch::channel(false);
+        let (web_tx, _web_rx) = watch::channel(crate::websocket_manager::WebSentryConfig::default());
         let plugin_state = Arc::new(PluginState::init(&plugins_dir, &data_dir).await.unwrap());
         let backup_paths = Arc::new(BackupPaths::from_env(&data_dir, &web_favicons, &dir.path));
 

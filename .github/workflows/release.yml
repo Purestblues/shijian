@@ -73,6 +73,7 @@ jobs:
           cache-dependency-path: |
             shijian-webui/package-lock.json
             shijian-plugins/reminder/ui/package-lock.json
+            shijian-browser-extension/package-lock.json
 
       - name: Set APP_VERSION environment variable
         shell: pwsh
@@ -140,14 +141,49 @@ jobs:
           Pop-Location
           if ($code -ne 0) { exit $code }
 
-      - name: 把 webui 与插件放进安装包
+      - name: Build 浏览器扩展（v3 协议）
+        shell: pwsh
+        run: |
+          npm ci --prefix shijian-browser-extension
+          npm run typecheck --prefix shijian-browser-extension
+          npm test --prefix shijian-browser-extension
+          npm run build --prefix shijian-browser-extension
+
+      - name: Firefox 扩展自适应 AMO 签名（未配置 Secrets 时跳过不阻塞）
+        shell: pwsh
+        env:
+          AMO_JWT_ISSUER: ${{ secrets.AMO_JWT_ISSUER }}
+          AMO_JWT_SECRET: ${{ secrets.AMO_JWT_SECRET }}
+        run: |
+          $outFirefox = "shijian-browser-extension/dist/firefox-signed"
+          New-Item -ItemType Directory -Force -Path $outFirefox | Out-Null
+          if ([string]::IsNullOrWhiteSpace($env:AMO_JWT_ISSUER) -or [string]::IsNullOrWhiteSpace($env:AMO_JWT_SECRET)) {
+            Write-Host "::notice::未配置 AMO_JWT_ISSUER / AMO_JWT_SECRET，跳过 Firefox 扩展签名（配置后 CI 将自动产出 shijian-web-sentry.xpi 并启用自动加载）。"
+          } else {
+            npx --yes web-ext sign --channel=unlisted `
+              --source-dir shijian-browser-extension/dist/firefox `
+              --artifacts-dir $outFirefox `
+              --api-key $env:AMO_JWT_ISSUER `
+              --api-secret $env:AMO_JWT_SECRET
+            $xpis = Get-ChildItem -Path $outFirefox -Filter "*.xpi" -File
+            if ($xpis.Count -eq 0) {
+              throw "web-ext sign 未生成 .xpi 文件"
+            }
+          }
+
+      - name: 把 webui、插件与浏览器扩展放进安装包
         shell: pwsh
         run: |
           $publishDir = "./output/${{ matrix.cpu }}"
           $need = @(
             "shijian-webui/dist/index.html",
             "shijian-plugins/reminder/ui/dist/config.js",
-            "shijian-plugins/reminder/target/x86_64-pc-windows-msvc/release/shijian-plugin-reminder.exe"
+            "shijian-plugins/reminder/target/x86_64-pc-windows-msvc/release/shijian-plugin-reminder.exe",
+            "shijian-browser-extension/dist/chrome/manifest.json",
+            "shijian-browser-extension/dist/chrome/background.js",
+            "shijian-browser-extension/dist/chrome/content.js",
+            "shijian-browser-extension/dist/chrome/popup.html",
+            "shijian-browser-extension/dist/chrome/popup.js"
           )
           foreach ($f in $need) {
             if (-not (Test-Path $f)) { throw "缺少产物：$f" }
@@ -158,7 +194,19 @@ jobs:
           Copy-Item "shijian-plugins/reminder/plugin.json" -Destination $plug -Force
           Copy-Item "shijian-plugins/reminder/target/x86_64-pc-windows-msvc/release/shijian-plugin-reminder.exe" -Destination $plug -Force
           Copy-Item "shijian-plugins/reminder/ui/dist/config.js" -Destination "$plug/ui" -Force
-          Write-Host "已放入 webui 与 plugins/reminder（含 ui）"
+
+          $extChromeDest = "$publishDir/browser-extension/chrome"
+          $extFirefoxDest = "$publishDir/browser-extension/firefox"
+          New-Item -ItemType Directory -Force -Path $extChromeDest | Out-Null
+          New-Item -ItemType Directory -Force -Path $extFirefoxDest | Out-Null
+          Copy-Item "shijian-browser-extension/dist/chrome/*" -Destination $extChromeDest -Recurse -Force
+          Copy-Item "shijian-browser-extension/dist/firefox/*" -Destination $extFirefoxDest -Recurse -Force
+          $signedXpi = Get-ChildItem -Path "shijian-browser-extension/dist/firefox-signed" -Filter "*.xpi" -File -ErrorAction SilentlyContinue | Select-Object -First 1
+          if ($signedXpi) {
+            Copy-Item $signedXpi.FullName -Destination (Join-Path $extFirefoxDest "shijian-web-sentry.xpi") -Force
+            Write-Host "已放入签名 Firefox 扩展：shijian-web-sentry.xpi"
+          }
+          Write-Host "已放入 webui、plugins/reminder 与 browser-extension（chrome/firefox）"
 
       - name: Install 7-Zip for ultra compression
         shell: pwsh

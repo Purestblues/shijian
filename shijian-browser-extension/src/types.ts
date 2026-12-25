@@ -6,20 +6,52 @@ export interface ActivePage {
 }
 
 export interface BrowseData {
+  /** 严格 v2 协议版本：服务端拒绝不携带该字段或版本不匹配的旧插件消息 */
+  ProtocolVersion: 2;
   Url: string;
   Title: string;
   Icon: string;
   Duration: number;
   ActiveTime: number;
-  /** 构建期注入的浏览器标识（chrome / firefox / safari），服务端据此把站点归属到浏览器 */
+  /** 浏览器标识（如 chrome / edge / brave / vivaldi / opera / arc / firefox / safari） */
   Browser: string;
 }
 
+export interface ExtensionSettings {
+  port: number;
+  isPaused: boolean;
+  browserOverride: string;
+}
+
 export interface SavedState {
-  activePage?: ActivePage;
+  activePage?: ActivePage | null;
   isSleep?: boolean;
   reconnectFail?: number;
   notifyFailList?: BrowseData[];
+  port?: number;
+  isPaused?: boolean;
+  browserOverride?: string;
+}
+
+export type EffectiveStatus = 'connected' | 'disconnected' | 'sleep' | 'paused';
+
+export interface StatusSnapshot {
+  status: EffectiveStatus;
+  connectionStatus: 'connected' | 'disconnected' | 'sleep';
+  port: number;
+  wsUrl: string;
+  isPaused: boolean;
+  detectedBrowser: string;
+  effectiveBrowser: string;
+  browserOverride: string;
+  activePage: {
+    url: string;
+    title: string;
+    domain: string;
+  } | null;
+  queueLength: number;
+  lastError: string;
+  version: string;
 }
 
 export interface TabInfo {
@@ -72,3 +104,9 @@ export interface VisibilityMessage {
   state: 'visible' | 'hidden';
   url?: string;
 }
+
+export type PopupRequest =
+  | { type: 'getStatus' }
+  | { type: 'reconnect' }
+  | { type: 'setPaused'; paused: boolean }
+  | { type: 'updateSettings'; port?: number; browserOverride?: string };

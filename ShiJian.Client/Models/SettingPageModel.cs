@@ -81,6 +81,11 @@ public partial class SettingPageModel : ModelBase
     private string _backupImportPasswordError = string.Empty;
     private bool _backupImportPasswordBusy;
     private string _backupImportFileName = string.Empty;
+    private string _webSocketPortText = "8908";
+    private string _webSocketPortError = string.Empty;
+    private string _browserExtensionPath = string.Empty;
+    private bool _browserExtensionExists;
+    private bool _firefoxExtensionSigned;
 
     public object? Data
     {
@@ -919,4 +924,62 @@ public partial class SettingPageModel : ModelBase
 
     public string BackupImportPasswordDescText =>
         string.Format(ResourceStrings.BackupImportPasswordDesc, _backupImportFileName);
+
+    public string WebSocketPortText
+    {
+        get => _webSocketPortText;
+        set
+        {
+            if (_webSocketPortText == value) return;
+            _webSocketPortText = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public string WebSocketPortError
+    {
+        get => _webSocketPortError;
+        set
+        {
+            if (_webSocketPortError == value) return;
+            _webSocketPortError = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(HasWebSocketPortError));
+        }
+    }
+
+    public bool HasWebSocketPortError => !string.IsNullOrWhiteSpace(_webSocketPortError);
+
+    public string BrowserExtensionPath
+    {
+        get => _browserExtensionPath;
+        set
+        {
+            if (_browserExtensionPath == value) return;
+            _browserExtensionPath = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public bool BrowserExtensionExists
+    {
+        get => _browserExtensionExists;
+        set
+        {
+            if (_browserExtensionExists == value) return;
+            _browserExtensionExists = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public bool FirefoxExtensionSigned
+    {
+        get => _firefoxExtensionSigned;
+        set
+        {
+            if (_firefoxExtensionSigned == value) return;
+            _firefoxExtensionSigned = value;
+            OnPropertyChanged();
+        }
+    }
 }

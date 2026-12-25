@@ -11,6 +11,7 @@ use tokio::sync::watch;
 use crate::models::config::ConfigModel;
 use crate::response::ApiResponse;
 use crate::services::config::ConfigService;
+use crate::websocket_manager::WebSentryConfig;
 
 pub fn router() -> Router<SqlitePool> {
     Router::new()
@@ -40,7 +41,7 @@ async fn get_config(Extension(service): Extension<Arc<ConfigService>>) -> Json<A
 
 async fn save_config(
     Extension(service): Extension<Arc<ConfigService>>,
-    Extension(web_enabled_tx): Extension<watch::Sender<bool>>,
+    Extension(web_sentry_tx): Extension<watch::Sender<WebSentryConfig>>,
     Json(mut req): Json<Value>,
 ) -> Json<ApiResponse<()>> {
     to_pascal_case_keys(&mut req);
@@ -54,33 +55,46 @@ async fn save_config(
             });
         }
     };
+    if config.general.web_socket_port < 1024 {
+        return Json(ApiResponse {
+            code: 400,
+            message: "网站统计端口必须在 1024 到 65535 之间".to_string(),
+            data: None,
+        });
+    }
     config.ensure_mcp_token();
 
-    // 读取旧配置，用于比较 is_web_enabled 是否变化
-    let old_enabled = match service.get_cached().await {
-        Ok(old) => old.general.is_web_enabled,
-        Err(_) => {
-            // 缓存未预热时回退到加载
-            match service.get_or_load().await {
-                Ok(old) => old.general.is_web_enabled,
-                Err(e) => {
-                    tracing::warn!("Failed to load old config before save: {}", e);
-                    false
-                }
+    // 读取旧配置，用于比较 WebSocket 开关或端口是否变化
+    let old_ws_cfg = match service.get_cached().await {
+        Ok(old) => WebSentryConfig {
+            enabled: old.general.is_web_enabled,
+            port: old.general.web_socket_port,
+        },
+        Err(_) => match service.get_or_load().await {
+            Ok(old) => WebSentryConfig {
+                enabled: old.general.is_web_enabled,
+                port: old.general.web_socket_port,
+            },
+            Err(e) => {
+                tracing::warn!("Failed to load old config before save: {}", e);
+                WebSentryConfig::default()
             }
-        }
+        },
     };
 
-    let new_enabled = config.general.is_web_enabled;
+    let new_ws_cfg = WebSentryConfig {
+        enabled: config.general.is_web_enabled,
+        port: config.general.web_socket_port,
+    };
 
     match service.save(&config).await {
         Ok(_) => {
-            if old_enabled != new_enabled {
-                let _ = web_enabled_tx.send(new_enabled);
+            if old_ws_cfg != new_ws_cfg {
+                let _ = web_sentry_tx.send(new_ws_cfg);
                 tracing::info!(
-                    "WebSocket enabled config changed: {} -> {}",
-                    old_enabled,
-                    new_enabled
+                    "WebSocket config changed: {:?} -> {:?}",
+                    old_ws_cfg,
+                    new_ws_cfg
                 );
             }
             Json(ApiResponse::ok_empty())

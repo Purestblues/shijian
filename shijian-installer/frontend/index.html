@@ -312,6 +312,30 @@ html,body{
 .license-popup .co{color:var(--text-muted);font-style:italic}
 
 
+.ext-guide{
+  margin-top:10px;padding:10px 12px;border-radius:var(--radius-md);
+  background:var(--card);border:1px solid var(--divider);
+  font-size:11px;color:var(--text-secondary);line-height:1.5;
+}
+.ext-guide-title{font-weight:600;color:var(--text);margin-bottom:4px;font-size:12px}
+.ext-path-row{display:flex;gap:6px;margin:6px 0}
+.ext-path-input{
+  flex:1;min-width:0;padding:5px 8px;border:1px solid var(--divider);
+  border-radius:6px;background:var(--bg);color:var(--text);
+  font-family:"Cascadia Code","Consolas",monospace;font-size:10px;
+}
+.ext-btn{
+  padding:4px 9px;border-radius:6px;border:1px solid var(--divider);
+  background:var(--bg);color:var(--text);font-size:11px;font-weight:500;
+  cursor:pointer;white-space:nowrap;
+}
+.ext-btn:hover{border-color:var(--primary);color:var(--primary)}
+.ext-steps{margin:4px 0 0;padding-left:16px}
+.ext-firefox-ok{
+  margin-top:6px;padding:5px 8px;border-radius:6px;
+  background:rgba(163,190,140,0.20);color:#3b6b38;font-weight:500;
+}
+
 .hidden{display:none!important}
 </style>
 </head>
@@ -385,6 +409,16 @@ html,body{
             <div class="finish-desc" id="finishDesc">时见 已成功安装到您的计算机。</div>
           </div>
         </div>
+        <div class="ext-guide hidden" id="extGuide">
+          <div class="ext-guide-title" id="extGuideTitle">浏览器扩展（Chrome / Edge）</div>
+          <div class="ext-path-row">
+            <input type="text" class="ext-path-input" id="extPathInput" readonly>
+            <button type="button" class="ext-btn" id="extCopyBtn" onclick="copyExtPath()">复制路径</button>
+            <button type="button" class="ext-btn" id="extOpenBtn" onclick="openExtFolder()">打开目录</button>
+          </div>
+          <ol class="ext-steps" id="extSteps"></ol>
+          <div class="ext-firefox-ok hidden" id="extFirefoxOk"></div>
+        </div>
       </div>
     </div>
   </div>
@@ -422,6 +456,12 @@ var i18n={
       extracting:'正在解压...'
     },
     complete:{ install:'安装完成！', update:'更新完成！', uninstall:'卸载完成！', installDesc:'时见 已成功安装到您的计算机。', updateDesc:'时见 已成功更新。', uninstallNote:'注意: 用户数据已保留' },
+    ext:{
+      title:'浏览器扩展（Chrome / Edge · v3 协议）',
+      copy:'复制路径', copied:'已复制', open:'打开目录',
+      steps:['打开 chrome://extensions（或 edge://extensions）并开启「开发者模式」','点击「加载未打包的扩展程序」','粘贴上方路径并选择该目录（后续升级会自动同步）'],
+      firefoxOk:'Firefox 扩展已自动注册，重启 Firefox 即可生效。'
+    },
     error:{ title:'操作失败', msg:'操作失败', confirmClose:'操作正在运行中，确定要关闭窗口吗？' },
     log:{
       checkProcess:'检查运行中的进程...',
@@ -449,6 +489,12 @@ var i18n={
       extracting:'Extracting...'
     },
     complete:{ install:'Installation complete!', update:'Update complete!', uninstall:'Uninstall complete!', installDesc:'ShiJian has been successfully installed.', updateDesc:'ShiJian has been successfully updated.', uninstallNote:'Note: User data has been preserved' },
+    ext:{
+      title:'Browser Extension (Chrome / Edge · v3)',
+      copy:'Copy Path', copied:'Copied', open:'Open Folder',
+      steps:['Open chrome://extensions (or edge://extensions) and enable Developer mode','Click "Load unpacked"','Paste the path above and select the folder (auto-synced on future updates)'],
+      firefoxOk:'Firefox extension auto-registered. Restart Firefox to activate.'
+    },
     error:{ title:'Operation failed', msg:'Operation failed', confirmClose:'An operation is running. Are you sure you want to close?' },
     log:{
       checkProcess:'Checking running processes...',
@@ -567,10 +613,38 @@ window.onRustMessage=function(d){
       $('progressFill').style.width='100%';
       $('progressPct').textContent='100%';
       setTimeout(function(){
-        var act=S.act;
+        var act=d.action||S.act;
         $('progressSection').classList.remove('open');
         $('finishTitle').textContent=t('complete.'+act);
         $('finishDesc').textContent=d.message||t('complete.'+act+'Desc')||t('complete.installDesc');
+        var guide=$('extGuide');
+        if((act==='install'||act==='update')&&d.chrome_ext_dir){
+          S.extDir=d.chrome_ext_dir;
+          $('extGuideTitle').textContent=t('ext.title');
+          $('extPathInput').value=d.chrome_ext_dir;
+          $('extCopyBtn').textContent=t('ext.copy');
+          $('extOpenBtn').textContent=t('ext.open');
+          var stepsEl=$('extSteps');
+          stepsEl.innerHTML='';
+          var steps=t('ext.steps');
+          if(Array.isArray(steps)){
+            steps.forEach(function(s){
+              var li=document.createElement('li');
+              li.textContent=s;
+              stepsEl.appendChild(li);
+            });
+          }
+          var ff=$('extFirefoxOk');
+          if(d.firefox_auto_installed){
+            ff.textContent=t('ext.firefoxOk');
+            ff.classList.remove('hidden');
+          }else{
+            ff.classList.add('hidden');
+          }
+          guide.classList.remove('hidden');
+        }else{
+          guide.classList.add('hidden');
+        }
         $('finishSection').classList.add('open');
         setFinished();
       },400);
@@ -664,6 +738,33 @@ function handleAction(){
   $('progressTitle').textContent=t('progress.'+S.act)||t('progress.install');
 
   send(S.act,{dir:S.dir||S.dd});
+}
+
+function copyExtPath(){
+  var val=S.extDir||$('extPathInput').value||'';
+  if(!val)return;
+  function done(){
+    var btn=$('extCopyBtn');
+    btn.textContent=t('ext.copied');
+    setTimeout(function(){btn.textContent=t('ext.copy')},1800);
+  }
+  if(navigator.clipboard&&navigator.clipboard.writeText){
+    navigator.clipboard.writeText(val).then(done).catch(fallbackCopy);
+  }else{
+    fallbackCopy();
+  }
+  function fallbackCopy(){
+    var ta=document.createElement('textarea');
+    ta.value=val;ta.style.position='fixed';ta.style.opacity='0';
+    document.body.appendChild(ta);ta.select();
+    try{document.execCommand('copy');done()}catch(e){}
+    document.body.removeChild(ta);
+  }
+}
+
+function openExtFolder(){
+  var val=S.extDir||$('extPathInput').value||'';
+  if(val)send('open_folder',{path:val});
 }
 
 function handleSecondary(){

@@ -51,7 +51,7 @@ pub fn parse_server_addr() -> anyhow::Result<SocketAddr> {
 pub fn create_app(
     pool: SqlitePool,
     config_service: Arc<ConfigService>,
-    web_enabled_tx: tokio::sync::watch::Sender<bool>,
+    web_sentry_tx: tokio::sync::watch::Sender<websocket_manager::WebSentryConfig>,
     plugin_state: Arc<plugins::PluginState>,
     backup_paths: Arc<BackupPaths>,
     exe_dir: &Path,
@@ -106,7 +106,7 @@ pub fn create_app(
             origin_check::check,
         ))
         .layer(axum::extract::Extension(config_service))
-        .layer(axum::extract::Extension(web_enabled_tx))
+        .layer(axum::extract::Extension(web_sentry_tx))
         .layer(axum::extract::Extension(plugin_state))
         .layer(axum::extract::Extension(backup_paths))
         .with_state(pool)

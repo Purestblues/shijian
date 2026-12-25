@@ -1,0 +1,361 @@
+:root {
+  color-scheme: light dark;
+  --bg: #f6f7fa;
+  --surface: #eceff4;
+  --card: #ffffff;
+  --border: #d8dee9;
+  --text: #2e3440;
+  --subtext: #4c566a;
+  --muted: #6c778c;
+  --accent: #5e81ac;
+  --accent-hover: #4f729e;
+  --accent-text: #ffffff;
+  --ok-bg: rgba(163, 190, 140, 0.22);
+  --ok-fg: #3b6b38;
+  --ok-dot: #4f9a4b;
+  --warn-bg: rgba(235, 203, 139, 0.28);
+  --warn-fg: #7c5812;
+  --warn-dot: #c98f22;
+  --err-bg: rgba(191, 97, 106, 0.14);
+  --err-fg: #9c3842;
+  --err-dot: #bf616a;
+  --pause-bg: rgba(129, 161, 193, 0.22);
+  --pause-fg: #3d5c7c;
+  --pause-dot: #5e81ac;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #242933;
+    --surface: #2e3440;
+    --card: #3b4252;
+    --border: #434c5e;
+    --text: #eceff4;
+    --subtext: #d8dee9;
+    --muted: #aeb7c7;
+    --accent: #88c0d0;
+    --accent-hover: #96cad9;
+    --accent-text: #1f242d;
+    --ok-bg: rgba(163, 190, 140, 0.2);
+    --ok-fg: #b8d39f;
+    --ok-dot: #a3be8c;
+    --warn-bg: rgba(235, 203, 139, 0.2);
+    --warn-fg: #f0d79c;
+    --warn-dot: #ebcb8b;
+    --err-bg: rgba(191, 97, 106, 0.22);
+    --err-fg: #e29ca3;
+    --err-dot: #bf616a;
+    --pause-bg: rgba(136, 192, 208, 0.18);
+    --pause-fg: #9fd0de;
+    --pause-dot: #88c0d0;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  width: 320px;
+  font-family: "Segoe UI", "Microsoft YaHei UI", system-ui, -apple-system, sans-serif;
+  font-size: 13px;
+  color: var(--text);
+  background: var(--bg);
+}
+
+.app {
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.brand-icon {
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+}
+
+.brand-title {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.brand-sub {
+  font-size: 11px;
+  color: var(--muted);
+  margin-top: 1px;
+}
+
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.status-connected {
+  background: var(--ok-bg);
+  color: var(--ok-fg);
+}
+.status-connected .status-dot {
+  background: var(--ok-dot);
+}
+
+.status-disconnected {
+  background: var(--err-bg);
+  color: var(--err-fg);
+}
+.status-disconnected .status-dot {
+  background: var(--err-dot);
+}
+
+.status-sleep {
+  background: var(--warn-bg);
+  color: var(--warn-fg);
+}
+.status-sleep .status-dot {
+  background: var(--warn-dot);
+}
+
+.status-paused {
+  background: var(--pause-bg);
+  color: var(--pause-fg);
+}
+.status-paused .status-dot {
+  background: var(--pause-dot);
+}
+
+.card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 11px 12px;
+}
+
+.card-label {
+  font-size: 11px;
+  color: var(--muted);
+  margin-bottom: 4px;
+}
+
+.page-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.page-domain {
+  font-size: 11px;
+  color: var(--subtext);
+  margin-top: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.meta-row {
+  margin-top: 10px;
+  padding-top: 9px;
+  border-top: 1px solid var(--border);
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.meta-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.meta-key {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.meta-val {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+.error-banner {
+  background: var(--err-bg);
+  color: var(--err-fg);
+  border: 1px solid rgba(191, 97, 106, 0.25);
+  border-radius: 8px;
+  padding: 7px 10px;
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.hidden {
+  display: none;
+}
+
+.actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.btn {
+  appearance: none;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  padding: 7px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+
+.btn:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.btn-primary {
+  background: var(--accent);
+  color: var(--accent-text);
+}
+.btn-primary:hover:not(:disabled) {
+  background: var(--accent-hover);
+}
+
+.btn-secondary {
+  background: var(--surface);
+  color: var(--text);
+  border-color: var(--border);
+}
+.btn-secondary:hover:not(:disabled) {
+  background: var(--border);
+}
+
+.btn-small {
+  padding: 6px 11px;
+  white-space: nowrap;
+}
+
+.settings-panel {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.settings-summary {
+  list-style: none;
+  cursor: pointer;
+  padding: 9px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--subtext);
+  user-select: none;
+}
+.settings-summary::-webkit-details-marker {
+  display: none;
+}
+.settings-summary:hover {
+  background: var(--surface);
+}
+
+.summary-port {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.settings-body {
+  padding: 10px 12px 12px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.field-label {
+  font-size: 11px;
+  color: var(--subtext);
+}
+
+.field-inline {
+  display: flex;
+  gap: 6px;
+}
+
+input[type="number"],
+select {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--bg);
+  color: var(--text);
+  padding: 6px 8px;
+  font-size: 12px;
+  outline: none;
+}
+
+input[type="number"]:focus,
+select:focus {
+  border-color: var(--accent);
+}
+
+.field-hint {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.field-hint.error {
+  color: var(--err-fg);
+}
+
+.field-hint.ok {
+  color: var(--ok-fg);
+}

@@ -48,6 +48,75 @@
                     <SettingPanel:SettingPanel Data="{Binding GeneralSettings,Mode=TwoWay}"
                                                IncludeGroups="采集与统计|Tracking" />
 
+                    <!-- 网站统计监听端口 -->
+                    <Border Background="{DynamicResource CardBgBrush}"
+                            CornerRadius="{StaticResource RadiusMedium}"
+                            BorderBrush="{DynamicResource CardBorderBrush}"
+                            BorderThickness="1">
+                        <StackPanel Margin="15,14,15,14" Spacing="4">
+                            <TextBlock Text="{DynamicResource WebSocketPortLabel}" Classes="cardTitle" />
+                            <TextBlock Text="{DynamicResource WebSocketPortDesc}" Classes="caption"
+                                       TextWrapping="Wrap" />
+                            <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,8,0,0">
+                                <TextBox Width="120"
+                                         Text="{Binding WebSocketPortText,Mode=TwoWay}"
+                                         Watermark="8908" />
+                                <Btn:Button Content="{DynamicResource Save}"
+                                            Command="{Binding SaveWebSocketPortCommand}"
+                                            Height="30" Padding="14,0" />
+                            </StackPanel>
+                            <TextBlock Text="{Binding WebSocketPortError}"
+                                       IsVisible="{Binding HasWebSocketPortError}"
+                                       FontSize="12"
+                                       Foreground="{DynamicResource DangerBrush}" />
+                        </StackPanel>
+                    </Border>
+
+                    <!-- 浏览器扩展加载引导 -->
+                    <Border Background="{DynamicResource CardBgBrush}"
+                            CornerRadius="{StaticResource RadiusMedium}"
+                            BorderBrush="{DynamicResource CardBorderBrush}"
+                            BorderThickness="1">
+                        <StackPanel Margin="15,14,15,14" Spacing="8">
+                            <StackPanel Spacing="3">
+                                <TextBlock Text="{DynamicResource BrowserExtCardTitle}" Classes="cardTitle" />
+                                <TextBlock Text="{DynamicResource BrowserExtCardDesc}" Classes="caption"
+                                           TextWrapping="Wrap" />
+                            </StackPanel>
+                            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                                <TextBox Grid.Column="0"
+                                         Text="{Binding BrowserExtensionPath}"
+                                         IsReadOnly="True"
+                                         FontSize="12" />
+                                <Btn:Button Grid.Column="1"
+                                            Content="{DynamicResource BrowserExtCopyPath}"
+                                            Command="{Binding CopyBrowserExtPathCommand}"
+                                            Height="32" Padding="12,0" />
+                                <Btn:Button Grid.Column="2"
+                                            Content="{DynamicResource BrowserExtOpenFolder}"
+                                            Command="{Binding OpenBrowserExtFolderCommand}"
+                                            Height="32" Padding="12,0" />
+                            </Grid>
+                            <TextBlock Text="{DynamicResource BrowserExtMissingHint}"
+                                       IsVisible="{Binding !BrowserExtensionExists}"
+                                       FontSize="12"
+                                       Foreground="{DynamicResource DangerBrush}"
+                                       TextWrapping="Wrap" />
+                            <TextBlock Text="{DynamicResource BrowserExtStepsChrome}"
+                                       Classes="caption"
+                                       TextWrapping="Wrap"
+                                       LineHeight="19" />
+                            <TextBlock Text="{DynamicResource BrowserExtFirefoxAuto}"
+                                       IsVisible="{Binding FirefoxExtensionSigned}"
+                                       Classes="caption"
+                                       TextWrapping="Wrap" />
+                            <TextBlock Text="{DynamicResource BrowserExtFirefoxPending}"
+                                       IsVisible="{Binding !FirefoxExtensionSigned}"
+                                       Classes="caption"
+                                       TextWrapping="Wrap" />
+                        </StackPanel>
+                    </Border>
+
                     <!-- 默认浏览器（N2）：历史站点记录没有浏览器标识时归给它 -->
                     <Border Background="{DynamicResource CardBgBrush}"
                             CornerRadius="{StaticResource RadiusMedium}"
@@ -636,8 +705,7 @@
 
                             <!-- 浏览器统计插件 -->
                             <Border Classes="about-row">
-                                <HyperlinkButton Command="{Binding OpenURL}"
-                                                 CommandParameter="https://github.com/Purestblues/shijian/tree/main/shijian-browser-extension"
+                                <HyperlinkButton Command="{Binding OpenBrowserExtTabCommand}"
                                                  Content="{DynamicResource PlugIn}" />
                             </Border>
 

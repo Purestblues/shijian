@@ -24,6 +24,7 @@ use crate::services::webdav::{
     RemoteBackupItem, WebDavService, WebDavSyncResult, WebDavTestRequest, WebDavTestResult,
 };
 use crate::utils;
+use crate::websocket_manager::WebSentryConfig;
 
 const MAX_BACKUP_BODY_BYTES: usize = 512 * 1024 * 1024;
 const BACKUP_PASSWORD_HEADER: &str = "x-shijian-backup-password";
@@ -218,6 +219,7 @@ async fn import_backup(
     Extension(paths): Extension<Arc<BackupPaths>>,
     Extension(config_service): Extension<Arc<ConfigService>>,
     Extension(plugin_state): Extension<Arc<PluginState>>,
+    Extension(web_sentry_tx): Extension<tokio::sync::watch::Sender<WebSentryConfig>>,
     headers: HeaderMap,
     Query(query): Query<ImportQuery>,
     body: Bytes,
@@ -239,6 +241,14 @@ async fn import_backup(
         password.as_deref(),
     )
     .await?;
+    if result.restored_config {
+        if let Ok(cfg) = config_service.get_or_load().await {
+            let _ = web_sentry_tx.send(WebSentryConfig {
+                enabled: cfg.general.is_web_enabled,
+                port: cfg.general.web_socket_port,
+            });
+        }
+    }
     Ok(Json(ApiResponse::ok(result)))
 }
 

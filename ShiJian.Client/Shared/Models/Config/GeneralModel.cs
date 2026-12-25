@@ -65,13 +65,16 @@ public class GeneralModel
 
 
     [Config(Name = "网站浏览统计",
-        Description = "统计浏览器的网站访问数据，支持：Google Chrome、MSEdge或任何能够安装Chrome拓展的浏览器。请点击 “关于 > 浏览器统计插件” 了解如何安装和使用此功能。",
+        Description = "统计浏览器的网站访问数据，支持 Chrome、Edge、Brave、Firefox 等浏览器。请在下方的「浏览器扩展」卡片查看安装引导。",
         Group = "采集与统计", CultureCode = CultureCode.ZhCn)]
     [Config(Name = "Web Browsing Statistics",
         Description =
-            "Statistics for website visits in the browser, supporting: Google Chrome, MSEdge, or any browser that can install Chrome extensions. Click \"About > Browser Statistics Plugin\" to learn how to install and use this feature.",
+            "Track website visits across Chrome, Edge, Brave, Firefox, and other supported browsers. See the Browser Extension card below for setup steps.",
         Group = "Tracking", ToggleFalseText = "Off", ToggleTrueText = "On", CultureCode = CultureCode.EnUs)]
     public bool IsWebEnabled { get; set; } = false;
+
+    /// <summary>网站统计 WebSocket 监听端口（默认 8908，需与浏览器扩展弹窗内设置一致）。</summary>
+    public int WebSocketPort { get; set; } = 8908;
 
     [Config(Name = "系统托盘", Description = "修改后需重启 shijian-shell 进程生效", Group = "基础", CultureCode = CultureCode.ZhCn)]
     [Config(Name = "System Tray", Description = "Requires restarting shijian-shell process to take effect", Group = "Basics", ToggleFalseText = "Off", ToggleTrueText = "On", CultureCode = CultureCode.EnUs)]

@@ -28,6 +28,7 @@ const MAX_ROLLBACK_FILES: usize = 10;
 const CONFIG_ENTRY: &str = "config.json";
 const PLUGIN_REGISTRY_ENTRY: &str = "plugins_registry.json";
 const ENCRYPTED_PAYLOAD_ENTRY: &str = "payload.enc";
+const SQLITE_MAGIC: &[u8] = b"SQLite format 3\0";
 const REQUIRED_TABLES: [&str; 8] = [
     "CategoryModels",
     "AppModels",
@@ -513,11 +514,15 @@ impl BackupService {
     }
 
     /// 支持密码解锁的归档校验：加密包在未传密码时返回 `requires_password = true`，不泄露内部计数。
+    /// 同时兼容识别 Tai / Taix 原始 SQLite `data.db` 文件。
     pub async fn inspect_archive_with_password(
         archive_bytes: &[u8],
         password: Option<&str>,
     ) -> Result<BackupInspectResult, AppError> {
         let current_schema = MIGRATION_STEPS.len();
+        if is_raw_sqlite_db(archive_bytes) {
+            return inspect_raw_sqlite_db(archive_bytes, current_schema).await;
+        }
         let (entries, outer_enc_meta) = unwrap_archive_entries(archive_bytes, password)?;
 
         if let Some((outer_manifest, true)) = outer_enc_meta {
@@ -545,9 +550,9 @@ impl BackupService {
                 manifest.format_version, LEGACY_FORMAT_VERSION, BACKUP_FORMAT_VERSION
             )));
         }
-        if manifest.app_name != "ShiJian" {
+        if manifest.app_name != "ShiJian" && manifest.app_name != "Taix" {
             return Err(AppError::Business(format!(
-                "非时见备份文件（appName = {}）",
+                "非时见或 Taix 备份文件（appName = {}）",
                 manifest.app_name
             )));
         }
@@ -729,19 +734,26 @@ impl BackupService {
             .to_string();
         backup_sidecar_config_files(paths, &rollback_file).await;
 
-        // 2. 解包并将 staging db 升至当前 schema
-        let (entries, _) = unwrap_archive_entries(archive_bytes, password)?;
-        let db_entry_name = if inspected.manifest.db_file_name.trim().is_empty() {
-            "data.db"
+        // 2. 解包并将 staging db 升至当前 schema（兼容 Tai / Taix 原始 data.db）
+        let is_raw_db = is_raw_sqlite_db(archive_bytes);
+        let (entries, db_bytes): (HashMap<String, Vec<u8>>, Vec<u8>) = if is_raw_db {
+            (HashMap::new(), archive_bytes.to_vec())
         } else {
-            inspected.manifest.db_file_name.trim()
+            let (entries, _) = unwrap_archive_entries(archive_bytes, password)?;
+            let db_entry_name = if inspected.manifest.db_file_name.trim().is_empty() {
+                "data.db"
+            } else {
+                inspected.manifest.db_file_name.trim()
+            };
+            let db_bytes = entries
+                .get(db_entry_name)
+                .ok_or_else(|| AppError::Business("备份包缺少数据库文件".to_string()))?
+                .clone();
+            (entries, db_bytes)
         };
-        let db_bytes = entries
-            .get(db_entry_name)
-            .ok_or_else(|| AppError::Business("备份包缺少数据库文件".to_string()))?;
 
         let temp_guard = TempFileGuard::new("import_stage", "db");
-        tokio::fs::write(&temp_guard.path, db_bytes).await?;
+        tokio::fs::write(&temp_guard.path, &db_bytes).await?;
 
         let stage_opts = SqliteConnectOptions::new()
             .filename(&temp_guard.path)
@@ -1123,6 +1135,12 @@ fn apply_backup_config(
                 && !incoming.general.default_browser.trim().is_empty()
             {
                 next.general.default_browser = incoming.general.default_browser;
+            }
+            if next.general.web_socket_port == def_gen.web_socket_port
+                && incoming.general.web_socket_port != def_gen.web_socket_port
+                && incoming.general.web_socket_port >= 1024
+            {
+                next.general.web_socket_port = incoming.general.web_socket_port;
             }
 
             let def_beh = BehaviorModel::default();
@@ -2215,6 +2233,145 @@ async fn merge_from_stage(dst: &SqlitePool, src: &SqlitePool) -> Result<(), AppE
     Ok(())
 }
 
+fn is_raw_sqlite_db(bytes: &[u8]) -> bool {
+    bytes.len() >= SQLITE_MAGIC.len() && bytes.starts_with(SQLITE_MAGIC)
+}
+
+async fn inspect_raw_sqlite_db(
+    db_bytes: &[u8],
+    current_schema: usize,
+) -> Result<BackupInspectResult, AppError> {
+    let temp_guard = TempFileGuard::new("inspect_raw_db", "db");
+    tokio::fs::write(&temp_guard.path, db_bytes).await?;
+
+    // 1. 只读打开做完整性与核心表探测（不修改原字节）
+    let ro_opts = SqliteConnectOptions::new()
+        .filename(&temp_guard.path)
+        .read_only(true);
+    let ro_pool = SqlitePoolOptions::new()
+        .max_connections(1)
+        .connect_with(ro_opts)
+        .await
+        .map_err(|e| AppError::Business(format!("无法打开 SQLite 数据库文件: {}", e)))?;
+
+    let integrity: String = sqlx::query_scalar("PRAGMA integrity_check")
+        .fetch_one(&ro_pool)
+        .await
+        .unwrap_or_else(|_| "error".to_string());
+    if !integrity.eq_ignore_ascii_case("ok") {
+        ro_pool.close().await;
+        return Err(AppError::Business(format!(
+            "SQLite 数据库完整性检查失败: {}",
+            integrity
+        )));
+    }
+
+    let has_table = |name: &'static str| {
+        let pool = ro_pool.clone();
+        async move {
+            sqlx::query_scalar::<_, i64>(
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?",
+            )
+            .bind(name)
+            .fetch_optional(&pool)
+            .await
+            .ok()
+            .flatten()
+            .is_some()
+        }
+    };
+
+    let has_apps = has_table("AppModels").await;
+    let has_daily = has_table("DailyLogModels").await;
+    let has_hours = has_table("HoursLogModels").await;
+    if !has_apps || (!has_daily && !has_hours) {
+        ro_pool.close().await;
+        return Err(AppError::Business(
+            "该 SQLite 文件不是有效的 Tai / Taix / 时见 数据库（缺少 AppModels 或日志表）"
+                .to_string(),
+        ));
+    }
+
+    let has_migrations = has_table("_migrations").await;
+    let applied_migrations = if has_migrations {
+        query_applied_migrations(&ro_pool).await.unwrap_or_default()
+    } else {
+        Vec::new()
+    };
+    ro_pool.close().await;
+
+    // 2. 在临时副本上试跑升级迁移，确认可平滑升级并获取准确统计
+    let rw_opts = SqliteConnectOptions::new()
+        .filename(&temp_guard.path)
+        .create_if_missing(false);
+    let rw_pool = SqlitePoolOptions::new()
+        .max_connections(1)
+        .connect_with(rw_opts)
+        .await
+        .map_err(|e| AppError::Business(format!("无法创建临时迁移预检库: {}", e)))?;
+
+    let detected_schema = applied_migrations.len();
+    if detected_schema > current_schema {
+        rw_pool.close().await;
+        return Err(AppError::Business(format!(
+            "数据库结构版本（schema v{}）高于当前应用（v{}），请先升级时见客户端后再导入",
+            detected_schema, current_schema
+        )));
+    }
+    if detected_schema < current_schema {
+        if let Err(e) = migrations::run(&rw_pool, "UTC").await {
+            rw_pool.close().await;
+            return Err(AppError::Business(format!(
+                "旧版数据库预检迁移失败: {}",
+                e
+            )));
+        }
+    }
+    let counts = query_counts(&rw_pool).await?;
+    rw_pool.close().await;
+
+    let app_name = if has_migrations { "Taix" } else { "Tai" };
+    let manifest = BackupManifest {
+        format_version: 0,
+        app_name: app_name.to_string(),
+        app_version: "legacy-db".to_string(),
+        created_at_utc: chrono::Utc::now().to_rfc3339(),
+        device_name: String::new(),
+        schema_version: detected_schema,
+        migration_count: detected_schema,
+        applied_migrations,
+        db_file_name: "data.db".to_string(),
+        db_sha256: sha256_hex(db_bytes),
+        db_size_bytes: db_bytes.len() as u64,
+        includes_icons: false,
+        icon_count: 0,
+        includes_config: false,
+        includes_plugin_registry: false,
+        includes_cloud_backup_data: false,
+        config_sha256: String::new(),
+        plugin_registry_sha256: String::new(),
+        encrypted: false,
+        encryption: None,
+        payload_file_name: String::new(),
+        payload_sha256: String::new(),
+        counts,
+    };
+
+    Ok(BackupInspectResult {
+        valid: true,
+        compatible: true,
+        compatibility_note: format!(
+            "识别为 {} 原始数据库（schema v{} → v{}），导入时将自动升级表结构并生成本地回滚点",
+            app_name, detected_schema, current_schema
+        ),
+        sha256_verified: true,
+        sqlite_integrity_ok: true,
+        requires_password: false,
+        manifest,
+        current_schema_version: current_schema,
+    })
+}
+
 fn prefer_non_empty(current: Option<String>, candidate: Option<String>) -> Option<String> {
     if current.as_deref().is_some_and(|s| !s.trim().is_empty()) {
         current
@@ -2648,5 +2805,141 @@ mod tests {
         dst_pool.close().await;
         let _ = std::fs::remove_dir_all(src_paths.data_dir.parent().unwrap());
         let _ = std::fs::remove_dir_all(dst_paths.data_dir.parent().unwrap());
+    }
+
+    #[tokio::test]
+    async fn legacy_tai_raw_db_inspect_merge_and_replace() {
+        // 构造一个模拟早期 Tai 原始 data.db（无 _migrations 表、无 BrowserRef/Publisher 列、本地时间）
+        let legacy_guard = TempFileGuard::new("test_tai_legacy", "db");
+        let legacy_opts = SqliteConnectOptions::new()
+            .filename(&legacy_guard.path)
+            .create_if_missing(true);
+        let legacy_pool = SqlitePoolOptions::new()
+            .max_connections(1)
+            .connect_with(legacy_opts)
+            .await
+            .unwrap();
+        sqlx::query(
+            r#"
+            CREATE TABLE CategoryModels (ID INTEGER PRIMARY KEY AUTOINCREMENT, Name TEXT NOT NULL, IconFile TEXT, Color TEXT, IsDirectoryMatch INTEGER NOT NULL DEFAULT 0, Directories TEXT, IsSystem INTEGER NOT NULL DEFAULT 0);
+            CREATE TABLE AppModels (ID INTEGER PRIMARY KEY AUTOINCREMENT, Name TEXT NOT NULL, Alias TEXT, Description TEXT, File TEXT, CategoryID INTEGER NOT NULL DEFAULT 0, IconFile TEXT, TotalTime INTEGER NOT NULL DEFAULT 0);
+            CREATE TABLE DailyLogModels (ID INTEGER PRIMARY KEY AUTOINCREMENT, Date TEXT NOT NULL, AppModelID INTEGER NOT NULL, Time INTEGER NOT NULL DEFAULT 0);
+            CREATE TABLE HoursLogModels (ID INTEGER PRIMARY KEY AUTOINCREMENT, DataTime TEXT NOT NULL, AppModelID INTEGER NOT NULL, Time INTEGER NOT NULL DEFAULT 0);
+            CREATE TABLE WebSiteCategoryModels (ID INTEGER PRIMARY KEY AUTOINCREMENT, Name TEXT NOT NULL, IconFile TEXT, Color TEXT, IsUrlMatch INTEGER NOT NULL DEFAULT 0, UrlPatterns TEXT, IsSystem INTEGER NOT NULL DEFAULT 0);
+            CREATE TABLE WebSiteModels (ID INTEGER PRIMARY KEY AUTOINCREMENT, Title TEXT, Domain TEXT NOT NULL, Alias TEXT, CategoryID INTEGER NOT NULL DEFAULT 0, IconFile TEXT, Duration INTEGER NOT NULL DEFAULT 0);
+            CREATE TABLE WebUrlModels (ID INTEGER PRIMARY KEY AUTOINCREMENT, Title TEXT, Url TEXT NOT NULL, IconFile TEXT);
+            CREATE TABLE WebBrowseLogModels (ID INTEGER PRIMARY KEY AUTOINCREMENT, UrlId INTEGER NOT NULL, LogTime TEXT NOT NULL, Duration INTEGER NOT NULL DEFAULT 0, SiteId INTEGER NOT NULL);
+            INSERT INTO CategoryModels (Name, IsSystem) VALUES ('未分类', 1);
+            INSERT INTO AppModels (Name, Description, CategoryID, TotalTime) VALUES ('LegacyTaiApp', 'Legacy App', 1, 1200);
+            INSERT INTO DailyLogModels (Date, AppModelID, Time) VALUES ('2026-01-10', 1, 1200);
+            INSERT INTO HoursLogModels (DataTime, AppModelID, Time) VALUES ('2026-01-10 10:00:00', 1, 1200);
+            INSERT INTO WebSiteModels (Title, Domain, CategoryID, Duration) VALUES ('Example', 'example.com', 1, 600);
+            INSERT INTO WebUrlModels (Title, Url) VALUES ('Example', 'https://example.com/');
+            INSERT INTO WebBrowseLogModels (UrlId, LogTime, Duration, SiteId) VALUES (1, '2026-01-10 10:00:00', 600, 1);
+            "#,
+        )
+        .execute(&legacy_pool)
+        .await
+        .unwrap();
+        legacy_pool.close().await;
+
+        let raw_db_bytes = tokio::fs::read(&legacy_guard.path).await.unwrap();
+        assert!(is_raw_sqlite_db(&raw_db_bytes));
+
+        let inspected = BackupService::inspect_archive_with_password(&raw_db_bytes, None)
+            .await
+            .expect("inspect raw tai db");
+        assert!(inspected.valid);
+        assert!(inspected.compatible);
+        assert!(!inspected.requires_password);
+        assert_eq!(inspected.manifest.app_name, "Tai");
+        assert_eq!(inspected.manifest.app_version, "legacy-db");
+        assert_eq!(inspected.manifest.schema_version, 0);
+        assert_eq!(inspected.manifest.counts.apps, 1);
+        assert_eq!(inspected.manifest.counts.web_browse_logs, 1);
+
+        let dst_paths = temp_backup_paths("tai_import_dst");
+        let dst_pool = setup_test_db(&dst_paths).await;
+        sqlx::query("INSERT INTO AppModels (Name, CategoryID, TotalTime) VALUES ('ExistingApp', 1, 300)")
+            .execute(&dst_pool)
+            .await
+            .unwrap();
+
+        let merge_res = BackupService::import_archive_with_options(
+            &dst_pool,
+            &dst_paths,
+            None,
+            None,
+            &raw_db_bytes,
+            ImportMode::Merge,
+            "UTC",
+            None,
+        )
+        .await
+        .expect("merge legacy tai db");
+        assert!(merge_res.migrated_from_older);
+        assert!(!merge_res.restored_config);
+        let app_names: Vec<String> = sqlx::query_scalar("SELECT Name FROM AppModels ORDER BY Name")
+            .fetch_all(&dst_pool)
+            .await
+            .unwrap();
+        assert!(app_names.contains(&"ExistingApp".to_string()));
+        assert!(app_names.contains(&"LegacyTaiApp".to_string()));
+
+        let replace_res = BackupService::import_archive_with_options(
+            &dst_pool,
+            &dst_paths,
+            None,
+            None,
+            &raw_db_bytes,
+            ImportMode::Replace,
+            "UTC",
+            None,
+        )
+        .await
+        .expect("replace legacy tai db");
+        assert!(replace_res.migrated_from_older);
+        let app_names_after: Vec<String> = sqlx::query_scalar("SELECT Name FROM AppModels ORDER BY Name")
+            .fetch_all(&dst_pool)
+            .await
+            .unwrap();
+        assert_eq!(app_names_after, vec!["LegacyTaiApp".to_string()]);
+
+        dst_pool.close().await;
+        let _ = std::fs::remove_dir_all(dst_paths.data_dir.parent().unwrap());
+    }
+
+    #[tokio::test]
+    async fn taix_branded_backup_archive_is_accepted() {
+        let src_paths = temp_backup_paths("taix_archive_src");
+        let src_pool = setup_test_db(&src_paths).await;
+        sqlx::query("INSERT INTO AppModels (Name, CategoryID, TotalTime) VALUES ('TaixOnlyApp', 1, 900)")
+            .execute(&src_pool)
+            .await
+            .unwrap();
+        let (archive, mut manifest) = BackupService::export_archive(&src_pool, &src_paths, "2.0.0", false)
+            .await
+            .unwrap();
+
+        // 解包改 appName 为 Taix 再重新打包，模拟旧版 .taix-backup
+        let mut entries = read_zip(&archive).unwrap();
+        manifest.app_name = "Taix".to_string();
+        entries.insert("manifest.json".to_string(), serde_json::to_vec(&manifest).unwrap());
+        let zip_entries: Vec<ZipEntryData> = entries
+            .into_iter()
+            .map(|(name, bytes)| ZipEntryData { name, bytes })
+            .collect();
+        let taix_zip = build_zip(&zip_entries).unwrap();
+
+        let inspected = BackupService::inspect_archive_with_password(&taix_zip, None)
+            .await
+            .expect("taix backup should be accepted");
+        assert!(inspected.valid);
+        assert!(inspected.compatible);
+        assert_eq!(inspected.manifest.app_name, "Taix");
+        assert_eq!(inspected.manifest.counts.apps, 1);
+
+        src_pool.close().await;
+        let _ = std::fs::remove_dir_all(src_paths.data_dir.parent().unwrap());
     }
 }

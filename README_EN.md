@@ -89,11 +89,11 @@ After launching ShiJian, its icon lives in the system tray. `shijian-shell` acts
 
 ### Browser Extension (Web Tracking)
 
-The Manifest V3 extension (**ShiJian Web Sentry**, supporting Chrome / Edge / Firefox / Safari) is located in `shijian-browser-extension/`:
+The Manifest V3 extension (**ShiJian Web Sentry v3.0.0**, supporting Chrome / Edge / Brave / Vivaldi / Opera / Arc / Firefox / Safari) is bundled with releases under `<install_dir>\browser-extension\` (legacy Tai / Taix extensions are no longer supported; legacy `data.db` and `.taix-backup` files can still be imported in **Settings → Data → Import Backup**):
 
-1. To build from source, run `npm ci && npm run build` inside `shijian-browser-extension/` (outputs to `dist/chrome`, `dist/firefox`, `dist/safari`).
-2. Open `chrome://extensions` (or `edge://extensions`), enable **Developer mode**, and click **Load unpacked** pointing to `dist/chrome`.
-3. The extension streams active tab durations to `shijian-server` over local WebSocket (default `127.0.0.1:8908`).
+1. For **Chrome / Edge / Chromium**, open `chrome://extensions` (or `edge://extensions`), enable **Developer mode**, and click **Load unpacked** pointing to `<install_dir>\browser-extension\chrome` (or build from source via `npm ci && npm run build` inside `shijian-browser-extension/`). Future app updates overwrite that directory automatically.
+2. For **Firefox**, when release CI is configured with `AMO_JWT_ISSUER` / `AMO_JWT_SECRET`, a signed unlisted `.xpi` is bundled and auto-registered by the installer via `ExtensionSettings` policy.
+3. The extension uses strict v2 WebSocket protocol (`ws://127.0.0.1:<port>/ws/web-sentry`, default port `8908`, configurable in both the desktop app and the extension popup).
 
 ---
 

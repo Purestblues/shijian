@@ -130,6 +130,10 @@ public class SettingPageViewModel : SettingPageModel
         RegenerateMcpTokenCommand = AsyncRelayCommand.CreateFromTask(OnRegenerateMcpTokenAsync).DisposeWith(Disposables);
         CopyMcpPromptCommand = AsyncRelayCommand.CreateFromTask(_ => CopyMcpPromptAsync()).DisposeWith(Disposables);
         CopyMcpExamplePromptCommand = AsyncRelayCommand.CreateFromTask<object>(OnCopyMcpExamplePromptAsync).DisposeWith(Disposables);
+        SaveWebSocketPortCommand = AsyncRelayCommand.CreateFromTask(OnSaveWebSocketPortAsync).DisposeWith(Disposables);
+        CopyBrowserExtPathCommand = AsyncRelayCommand.CreateFromTask(_ => OnCopyBrowserExtPathAsync()).DisposeWith(Disposables);
+        OpenBrowserExtFolderCommand = AsyncRelayCommand.Create<object>(_ => OnOpenBrowserExtFolder()).DisposeWith(Disposables);
+        OpenBrowserExtTabCommand = AsyncRelayCommand.Create<object>(_ => { TabbarSelectedIndex = 2; }).DisposeWith(Disposables);
 
         appConfig.ConfigChanged += OnConfigChanged;
 
@@ -198,6 +202,10 @@ public class SettingPageViewModel : SettingPageModel
     public ICommand RegenerateMcpTokenCommand { get; }
     public ICommand CopyMcpPromptCommand { get; }
     public ICommand CopyMcpExamplePromptCommand { get; }
+    public ICommand SaveWebSocketPortCommand { get; }
+    public ICommand CopyBrowserExtPathCommand { get; }
+    public ICommand OpenBrowserExtFolderCommand { get; }
+    public ICommand OpenBrowserExtTabCommand { get; }
 
     /// <summary>进设置页时恢复分页状态并刷新一次（应用表可能在别的页面里改过）</summary>
     public override async Task OnNavigatedToAsync()
@@ -644,6 +652,13 @@ public class SettingPageViewModel : SettingPageModel
             LoadS3FromConfig();
         }
 
+        if (e.HasAnyChange("General.WebSocketPort"))
+        {
+            WebSocketPortText = (_config.General.WebSocketPort is >= 1024 and <= 65535
+                ? _config.General.WebSocketPort
+                : 8908).ToString(CultureInfo.InvariantCulture);
+        }
+
         if (e.HasAnyChange("Mcp.Enabled", "Mcp.Token"))
         {
             LoadMcpFromConfig();
@@ -682,6 +697,58 @@ public class SettingPageViewModel : SettingPageModel
         RefreshS3SyncModeOptions();
         LoadS3FromConfig();
         LoadMcpFromConfig();
+        RefreshBrowserExtensionInfo();
+        WebSocketPortText = (_config.General.WebSocketPort is >= 1024 and <= 65535
+            ? _config.General.WebSocketPort
+            : 8908).ToString(CultureInfo.InvariantCulture);
+    }
+
+    private void RefreshBrowserExtensionInfo()
+    {
+        BrowserExtensionPath = BrowserExtensionLocator.ResolveChromeExtensionDirectory();
+        BrowserExtensionExists = BrowserExtensionLocator.HasChromeExtensionDirectory();
+        FirefoxExtensionSigned = BrowserExtensionLocator.HasSignedFirefoxExtension();
+    }
+
+    private async Task OnSaveWebSocketPortAsync()
+    {
+        if (!int.TryParse(WebSocketPortText?.Trim(), out var port) || port < 1024 || port > 65535)
+        {
+            WebSocketPortError = ResourceStrings.WebSocketPortInvalid;
+            return;
+        }
+        WebSocketPortError = string.Empty;
+        _config.General.WebSocketPort = port;
+        try
+        {
+            await _appConfig.SaveAsync();
+            _toastService.Success(string.Format(ResourceStrings.WebSocketPortSaved, port));
+        }
+        catch (Exception ex)
+        {
+            Logger.Error($"保存 WebSocket 端口失败：{ex.Message}", ex);
+            _toastService.Error(ResourceStrings.OperationFailedRetry);
+        }
+    }
+
+    private async Task OnCopyBrowserExtPathAsync()
+    {
+        if (string.IsNullOrWhiteSpace(BrowserExtensionPath) || _clipboardService == null) return;
+        await _clipboardService.SetTextAsync(BrowserExtensionPath);
+        _toastService.Success(ResourceStrings.BrowserExtCopiedToast);
+    }
+
+    private void OnOpenBrowserExtFolder()
+    {
+        if (string.IsNullOrWhiteSpace(BrowserExtensionPath)) return;
+        if (Directory.Exists(BrowserExtensionPath))
+        {
+            _processService.OpenUrl(BrowserExtensionPath);
+        }
+        else
+        {
+            _processService.OpenUrl("https://github.com/Purestblues/shijian/tree/main/shijian-browser-extension");
+        }
     }
 
     private static readonly string[] WebDavSyncModes = ["manual", "startup", "hourly", "daily"];
@@ -1170,7 +1237,7 @@ public class SettingPageViewModel : SettingPageModel
         {
             var filePath = await _dialogService.ShowOpenFilePickerAsync(
                 ResourceStrings.BackupFileFilter,
-                ["*.shijian-backup"],
+                ["*.shijian-backup", "*.taix-backup", "*.db"],
                 ResourceStrings.ChooseBackupFile);
             if (string.IsNullOrEmpty(filePath)) return;
 
@@ -1277,6 +1344,16 @@ public class SettingPageViewModel : SettingPageModel
                 inspect.Manifest.IncludesPluginRegistry ? ResourceStrings.BackupInspectExtraPlugins : string.Empty,
                 inspect.Manifest.IncludesCloudBackupData ? ResourceStrings.BackupInspectExtraCloud : string.Empty);
             summary = $"{extrasLine}\n{summary}";
+        }
+
+        if (string.Equals(inspect.Manifest.AppName, "Tai", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(inspect.Manifest.AppName, "Taix", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(inspect.Manifest.AppVersion, "legacy-db", StringComparison.OrdinalIgnoreCase))
+        {
+            var legacyBanner = string.Format(
+                ResourceStrings.BackupLegacySourceBadge,
+                string.IsNullOrWhiteSpace(inspect.Manifest.AppName) ? "Tai / Taix" : inspect.Manifest.AppName);
+            summary = $"{legacyBanner}\n\n{summary}";
         }
 
         var choice = await _dialogService.ShowActionDialogAsync(

@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>时见 Web Sentry</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <div class="app">
+    <header class="header">
+      <div class="brand">
+        <img class="brand-icon" src="icons/icon48.png" alt="ShiJian" />
+        <div class="brand-text">
+          <div class="brand-title">时见</div>
+          <div class="brand-sub" id="versionLabel">v3.0.0</div>
+        </div>
+      </div>
+      <span class="status-pill status-disconnected" id="statusPill">
+        <span class="status-dot"></span>
+        <span id="statusText">检测中…</span>
+      </span>
+    </header>
+
+    <section class="card active-card">
+      <div class="card-label">当前统计网页</div>
+      <div class="page-title" id="pageTitle">当前无活跃网页</div>
+      <div class="page-domain" id="pageDomain">—</div>
+      <div class="meta-row">
+        <div class="meta-item">
+          <span class="meta-key">浏览器身份</span>
+          <span class="meta-val" id="browserBadge">—</span>
+        </div>
+        <div class="meta-item">
+          <span class="meta-key">待补发队列</span>
+          <span class="meta-val tabular" id="queueCount">0</span>
+        </div>
+      </div>
+    </section>
+
+    <div class="error-banner hidden" id="errorBanner"></div>
+
+    <div class="actions">
+      <button class="btn btn-primary" id="pauseBtn" type="button">暂停统计</button>
+      <button class="btn btn-secondary" id="reconnectBtn" type="button">重新连接</button>
+    </div>
+
+    <details class="settings-panel" id="settingsPanel">
+      <summary class="settings-summary">
+        <span>连接与身份设置</span>
+        <span class="summary-port tabular" id="summaryPort">127.0.0.1:8908</span>
+      </summary>
+      <div class="settings-body">
+        <label class="field">
+          <span class="field-label">服务端口（与桌面端一致）</span>
+          <div class="field-inline">
+            <input
+              id="portInput"
+              type="number"
+              min="1024"
+              max="65535"
+              step="1"
+              placeholder="8908"
+              inputmode="numeric"
+            />
+            <button class="btn btn-small btn-secondary" id="savePortBtn" type="button">保存</button>
+          </div>
+          <span class="field-hint" id="portHint">默认 8908 · 协议 /ws/web-sentry</span>
+        </label>
+
+        <label class="field">
+          <span class="field-label">浏览器身份</span>
+          <select id="browserSelect"></select>
+        </label>
+      </div>
+    </details>
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>

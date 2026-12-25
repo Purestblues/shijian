@@ -1,7 +1,8 @@
 import { BrowserAPI } from '../browser/interface';
-import { ActivePage, BrowseData, TabInfo } from '../types';
-import { BROWSER_NAME, createBrowseData } from './build-info';
-import { CONFIG } from './config';
+import { BrowseData, PopupRequest, StatusSnapshot, TabInfo } from '../types';
+import { normalizeBrowserOverride, probeRuntimeBrowser } from './browser-detect';
+import { BUILD_TARGET, createBrowseData } from './build-info';
+import { buildWsUrl, CONFIG, EXTENSION_VERSION, isValidPort } from './config';
 import { Connection } from './connection';
 import { Queue } from './queue';
 import { State } from './state';
@@ -9,7 +10,13 @@ import { State } from './state';
 declare const browser: {
   runtime?: {
     onMessage?: {
-      addListener: (listener: (msg: unknown, sender: { tab?: { id?: number } }) => boolean) => void;
+      addListener: (
+        listener: (
+          msg: unknown,
+          sender: { tab?: { id?: number } },
+          sendResponse?: (response?: unknown) => void,
+        ) => boolean | Promise<unknown> | void,
+      ) => void;
     };
   };
 };
@@ -27,6 +34,14 @@ const IGNORE_TITLES = [
   'about:blank', '空白页', 'blank page',
 ];
 
+function extractDomainSafe(url: string): string {
+  try {
+    return new URL(url).host;
+  } catch {
+    return url;
+  }
+}
+
 export class Tracker {
   private browser: BrowserAPI;
   private connection: Connection;
@@ -42,11 +57,13 @@ export class Tracker {
   private lastSavedTime: number = 0;
   private started: boolean = false;
   private initialized: boolean = false;
+  private detectedBrowser: string;
 
   constructor(browser: BrowserAPI) {
     this.browser = browser;
     this.state = new State(browser);
     this.queue = new Queue();
+    this.detectedBrowser = probeRuntimeBrowser(BUILD_TARGET);
     this.connection = new Connection({
       onConnected: () => this.handleConnected(),
       onDisconnected: () => this.handleDisconnected(),
@@ -56,16 +73,22 @@ export class Tracker {
     });
   }
 
+  private getEffectiveBrowser(): string {
+    return this.state.browserOverride || this.detectedBrowser || BUILD_TARGET;
+  }
+
+  private getWsUrl(): string {
+    return buildWsUrl(this.state.port);
+  }
+
   async start(): Promise<void> {
     if (this.started) return;
     this.started = true;
 
-    await this.state.load();
+    await this.state.load(this.detectedBrowser);
     this.queue.setAll(this.state.notifyFailList);
 
     // SW 重启后非持久化态重置，等首次事件自纠
-    // isWindowFocused 默认 false，必须收到焦点事件才计时
-    // isPageVisible 默认 true，idle 兜底防误算
     this.isPageVisible = true;
     this.isWindowFocused = false;
     this.isUserIdle = false;
@@ -78,7 +101,7 @@ export class Tracker {
       // ignore
     }
 
-    this.connection.connect();
+    this.connection.connect(this.getWsUrl());
 
     this.browser.alarms.create('heartbeat', { periodInMinutes: CONFIG.HEARTBEAT_INTERVAL_MIN });
     this.browser.alarms.create('save', { periodInMinutes: CONFIG.SAVE_INTERVAL_MIN });
@@ -97,13 +120,99 @@ export class Tracker {
     this.setupIdleListener();
     this.setupMessageListener();
 
-    // SW 冷启动时主动探测一次焦点和 idle，否则没事件进来 doPeriodicSave 会持续累加
     await this.probeInitialState();
+    this.refreshIcon();
+  }
+
+  getStatusSnapshot(): StatusSnapshot {
+    const connStatus = this.connection.getStatus();
+    const active = this.state.activePage;
+    return {
+      status: this.state.isPaused ? 'paused' : connStatus,
+      connectionStatus: connStatus,
+      port: this.state.port,
+      wsUrl: this.getWsUrl(),
+      isPaused: this.state.isPaused,
+      detectedBrowser: this.detectedBrowser,
+      effectiveBrowser: this.getEffectiveBrowser(),
+      browserOverride: this.state.browserOverride,
+      activePage: active?.url
+        ? {
+            url: active.url,
+            title: active.title || extractDomainSafe(active.url),
+            domain: extractDomainSafe(active.url),
+          }
+        : null,
+      queueLength: this.queue.length(),
+      lastError: this.connection.getLastError(),
+      version: EXTENSION_VERSION,
+    };
+  }
+
+  async manualReconnect(): Promise<StatusSnapshot> {
+    this.state.reconnectFail = 0;
+    this.state.isSleep = false;
+    await this.state.save();
+    this.connection.connect(this.getWsUrl());
+    this.refreshIcon();
+    return this.getStatusSnapshot();
+  }
+
+  async setPaused(paused: boolean): Promise<StatusSnapshot> {
+    if (this.state.isPaused === paused) {
+      return this.getStatusSnapshot();
+    }
+
+    if (paused) {
+      // 暂停前先把已经积累的时长结算入队/发送
+      this.saveActivePageDuration();
+      this.state.isPaused = true;
+    } else {
+      this.state.isPaused = false;
+      if (this.state.activePage?.url) {
+        this.state.activePage.startTime = Date.now();
+        this.lastSavedTime = 0;
+      }
+      await this.validateActivePage();
+    }
+    await this.state.save();
+    this.refreshIcon();
+    return this.getStatusSnapshot();
+  }
+
+  async updateSettings(patch: { port?: number; browserOverride?: string }): Promise<StatusSnapshot> {
+    let portChanged = false;
+    if (patch.port !== undefined) {
+      if (!isValidPort(patch.port)) {
+        throw new Error('端口必须在 1024 到 65535 之间');
+      }
+      const nextPort = Number(patch.port);
+      if (nextPort !== this.state.port) {
+        this.state.port = nextPort;
+        portChanged = true;
+      }
+    }
+
+    if (patch.browserOverride !== undefined) {
+      this.state.browserOverride = normalizeBrowserOverride(patch.browserOverride);
+    }
+
+    await this.state.save();
+    if (portChanged) {
+      await this.manualReconnect();
+    }
+    return this.getStatusSnapshot();
+  }
+
+  private refreshIcon(): void {
+    if (this.state.isPaused) {
+      this.setIcon('inactive');
+      return;
+    }
+    this.setIcon(this.connection.getStatus() === 'connected' ? 'active' : 'inactive');
   }
 
   private async probeInitialState(): Promise<void> {
-    // queryState 不会触发 onStateChanged，要主动取一次
-    // await 期间若已收到真实事件，idleEventReceived 守卫防 stale 结果覆盖
     if (this.browser.idle?.queryState) {
       try {
         const idleState = await this.browser.idle.queryState(CONFIG.IDLE_DETECTION_SECS);
@@ -115,13 +224,11 @@ export class Tracker {
       }
     }
 
-    // 获取最近焦点窗口的真实 focused 状态
     try {
       const win = await this.browser.windows.getLastFocused();
       if (win) {
         this.currentWindowId = win.id;
         this.isWindowFocused = !!win.focused;
-        // 前台时重置 startTime，后台时保持
         if (this.isWindowFocused && this.state.activePage?.url) {
           this.state.activePage.startTime = Date.now();
           this.lastSavedTime = 0;
@@ -132,7 +239,6 @@ export class Tracker {
       // ignore
     }
 
-    // 初始化完成，允许计时
     this.initialized = true;
   }
 
@@ -157,7 +263,6 @@ export class Tracker {
     if (state === 'active') {
       if (this.isUserIdle) {
         this.isUserIdle = false;
-        // 空闲恢复，离开期间不算时长，startTime 拉回 now 重新计
         if (this.state.activePage?.url) {
           this.state.activePage.startTime = Date.now();
           this.lastSavedTime = 0;
@@ -165,35 +270,67 @@ export class Tracker {
         }
       }
     } else {
-      // idle / locked
       if (!this.isUserIdle) {
-        // 进入空闲前先把累计时长落库
         this.saveActivePageDuration();
         this.isUserIdle = true;
       }
     }
   }
 
-  private setupMessageListener(): void {
-    const addMessageListener = (listener: (message: { type: string; state?: string; url?: string }, sender: { tab?: { id?: number } }) => void) => {
-      if (typeof chrome !== 'undefined' && chrome.runtime?.onMessage) {
-        chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
-          listener(msg as { type: string; state?: string; url?: string }, { tab: sender.tab ? { id: sender.tab.id } : undefined });
-          return false;
-        });
-      } else if (typeof browser !== 'undefined' && browser.runtime?.onMessage) {
-        browser.runtime.onMessage.addListener((msg: unknown, sender: { tab?: { id?: number } }) => {
-          listener(msg as { type: string; state?: string; url?: string }, sender);
-          return false;
-        });
+  private async handlePopupRequest(msg: PopupRequest): Promise<{ ok: boolean; status?: StatusSnapshot; error?: string }> {
+    try {
+      switch (msg.type) {
+        case 'getStatus':
+          return { ok: true, status: this.getStatusSnapshot() };
+        case 'reconnect':
+          return { ok: true, status: await this.manualReconnect() };
+        case 'setPaused':
+          return { ok: true, status: await this.setPaused(!!msg.paused) };
+        case 'updateSettings':
+          return {
+            ok: true,
+            status: await this.updateSettings({
+              port: msg.port,
+              browserOverride: msg.browserOverride,
+            }),
+          };
       }
-    };
+    } catch (e) {
+      return { ok: false, error: e instanceof Error ? e.message : String(e) };
+    }
+  }
 
-    addMessageListener((message, sender) => {
-      if (message.type === 'visibility' && message.state) {
-        this.handleVisibilityChange(sender.tab?.id, message.state as 'visible' | 'hidden', message.url);
-      }
-    });
+  private isPopupRequest(msg: unknown): msg is PopupRequest {
+    if (!msg || typeof msg !== 'object') return false;
+    const type = (msg as { type?: unknown }).type;
+    return type === 'getStatus' || type === 'reconnect' || type === 'setPaused' || type === 'updateSettings';
+  }
+
+  private setupMessageListener(): void {
+    if (typeof chrome !== 'undefined' && chrome.runtime?.onMessage) {
+      chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+        if (this.isPopupRequest(msg)) {
+          this.handlePopupRequest(msg).then((res) => sendResponse(res));
+          return true;
+        }
+        const m = msg as { type?: string; state?: string; url?: string };
+        if (m?.type === 'visibility' && m.state) {
+          this.handleVisibilityChange(sender.tab?.id, m.state as 'visible' | 'hidden', m.url);
+        }
+        return false;
+      });
+    } else if (typeof browser !== 'undefined' && browser.runtime?.onMessage) {
+      browser.runtime.onMessage.addListener((msg: unknown, sender: { tab?: { id?: number } }) => {
+        if (this.isPopupRequest(msg)) {
+          return this.handlePopupRequest(msg);
+        }
+        const m = msg as { type?: string; state?: string; url?: string };
+        if (m?.type === 'visibility' && m.state) {
+          this.handleVisibilityChange(sender.tab?.id, m.state as 'visible' | 'hidden', m.url);
+        }
+        return false;
+      });
+    }
   }
 
   private handleVisibilityChange(tabId: number | undefined, state: 'visible' | 'hidden', url: string | undefined): void {
@@ -234,23 +371,22 @@ export class Tracker {
   }
 
   private saveActivePageDuration(): void {
-    if (!this.state.activePage?.url) return;
+    if (!this.state.activePage?.url || this.state.isPaused) return;
 
     const now = Date.now();
-    // 1s 节流，防 visibility/idle/focus 连环触发
-    // 节流时 return 不前推 startTime，未上报时长留到下次一并算
     if (now - this.lastSavedTime < 1000) return;
 
     const duration = this.computeTrustedDuration(this.state.activePage.startTime, now);
     if (duration > 0) {
       this.lastSavedTime = now;
       const activeTime = Math.floor(this.state.activePage.startTime / 1000);
-      this.notifyTai(createBrowseData(
+      this.notifyServer(createBrowseData(
         this.state.activePage.url,
         this.state.activePage.title,
         this.state.activePage.icon,
         duration,
         activeTime,
+        this.getEffectiveBrowser(),
       ));
     }
 
@@ -268,53 +404,55 @@ export class Tracker {
   private handleConnected(): void {
     this.state.reconnectFail = 0;
     this.state.isSleep = false;
-    this.setIcon('active');
+    this.refreshIcon();
     this.flushQueue();
   }
 
   private flushQueue(): void {
-    if (this.queue.isEmpty()) {
-      console.log('[ShiJian] flushQueue: 队列为空，无需发送');
-      return;
-    }
-
-    console.log('[ShiJian] flushQueue: 开始发送队列，长度:', this.queue.length());
+    if (this.queue.isEmpty()) return;
 
     let attempts = 0;
     const maxAttempts = 50;
-    let sentCount = 0;
 
     while (!this.queue.isEmpty() && this.connection.getStatus() === 'connected' && attempts < maxAttempts) {
       attempts++;
       const item = this.queue.peek();
       if (!item) break;
-      const sent = this.connection.send(JSON.stringify(item));
+      const payload = this.normalizeOutgoingPayload(item);
+      const sent = this.connection.send(JSON.stringify(payload));
       if (sent) {
         this.queue.remove();
-        sentCount++;
       } else {
-        console.warn('[ShiJian] flushQueue 发送中断，剩余队列长度:', this.queue.length());
         break;
       }
     }
 
-    console.log('[ShiJian] flushQueue: 发送完成，已发送:', sentCount, '剩余:', this.queue.length());
     this.state.notifyFailList = this.queue.getAll();
     this.state.save();
   }
 
+  private normalizeOutgoingPayload(data: BrowseData): BrowseData {
+    return {
+      ...data,
+      ProtocolVersion: CONFIG.PROTOCOL_VERSION,
+      Browser: (data.Browser || this.getEffectiveBrowser()).trim().toLowerCase(),
+    };
+  }
+
   private handleDisconnected(): void {
-    this.setIcon('inactive');
+    this.refreshIcon();
   }
 
   private handleSleep(): void {
     this.state.isSleep = true;
     this.saveActivePage();
+    this.refreshIcon();
   }
 
   private handleWake(): void {
     this.state.isSleep = false;
     this.state.save();
+    this.refreshIcon();
     this.validateActivePage();
   }
 
@@ -340,14 +478,14 @@ export class Tracker {
 
   private doHeartbeat(): void {
     const status = this.connection.getStatus();
+    const url = this.getWsUrl();
 
-    // sleep 模式下也尝试重连
     if (status === 'sleep') {
       if (this.state.reconnectFail >= 1000) {
         this.state.reconnectFail = 0;
       }
       if (this.state.reconnectFail % 10 === 0) {
-        this.connection.connect();
+        this.connection.connect(url);
       }
       this.state.reconnectFail++;
       this.state.save();
@@ -356,7 +494,7 @@ export class Tracker {
 
     if (status !== 'connected') {
       this.state.reconnectFail++;
-      this.connection.connect();
+      this.connection.connect(url);
       if (this.state.reconnectFail >= CONFIG.RECONNECT_FAIL_SLEEP && !this.state.isSleep) {
         this.state.isSleep = true;
         console.warn('[ShiJian] 重连失败次数达到阈值，进入 sleep 模式');
@@ -365,13 +503,13 @@ export class Tracker {
       return;
     }
 
-    // 连接成功后重置计数器
     this.state.reconnectFail = 0;
     this.connection.send('ping');
   }
 
   private doPeriodicSave(): void {
-    if (!this.initialized) return; // 初始化未完成，不计时
+    if (!this.initialized) return;
+    if (this.state.isPaused) return;
     if (!this.state.activePage?.url) return;
     if (!this.isPageVisible) return;
     if (!this.isWindowFocused) return;
@@ -380,7 +518,6 @@ export class Tracker {
     const now = Date.now();
     const startTime = this.state.activePage.startTime;
     const duration = this.computeTrustedDuration(startTime, now);
-    // 始终前推 startTime，本段被丢弃也别让下一轮再算同样的巨值
     this.state.activePage.startTime = now;
     this.lastSavedTime = now;
 
@@ -389,12 +526,13 @@ export class Tracker {
       return;
     }
 
-    this.notifyTai(createBrowseData(
+    this.notifyServer(createBrowseData(
       this.state.activePage.url,
       this.state.activePage.title,
       this.state.activePage.icon,
       duration,
       Math.floor(startTime / 1000),
+      this.getEffectiveBrowser(),
     ));
 
     this.state.save();
@@ -406,8 +544,6 @@ export class Tracker {
 
   private async handleWindowFocusChanged(windowId: number): Promise<void> {
     if (windowId === this.browser.windows.WINDOW_ID_NONE) {
-      // 浏览器整体失焦，停止计时并把累计时长落库
-      // currentWindowId 不重置，回切时 onFocusChanged 能识别同一窗口
       if (this.isWindowFocused) {
         this.isWindowFocused = false;
         this.saveActivePageDuration();
@@ -423,10 +559,8 @@ export class Tracker {
       const isResumingFocus = !this.isWindowFocused && !isSwitchingWindow;
 
       if (isSwitchingWindow) {
-        // 切到另一个浏览器窗口，先把旧窗口当前页累计时长落库再切
         this.saveActivePage();
       } else if (isResumingFocus) {
-        // 失焦后聚焦回同一窗口，离开期间不计，startTime 拉回 now
         if (this.state.activePage?.url) {
           this.state.activePage.startTime = Date.now();
           this.lastSavedTime = 0;
@@ -436,7 +570,6 @@ export class Tracker {
 
       this.currentWindowId = windowId;
       this.isWindowFocused = true;
-      // 新窗口 active tab 默认可见，避免上一窗口遗留的 false 卡住计时
       this.isPageVisible = true;
       this.validateActivePage();
     } catch {
@@ -545,7 +678,7 @@ export class Tracker {
 
     const now = Date.now();
     const startTime = this.state.activePage.startTime;
-    const duration = this.computeTrustedDuration(startTime, now);
+    const duration = this.state.isPaused ? 0 : this.computeTrustedDuration(startTime, now);
 
     const { url: Url, title: Title, icon: Icon } = this.state.activePage;
     this.state.activePage = null;
@@ -554,12 +687,18 @@ export class Tracker {
 
     if (duration <= 0) return;
 
-    this.notifyTai(createBrowseData(Url, Title, Icon, duration, Math.floor(startTime / 1000)));
+    this.notifyServer(createBrowseData(
+      Url,
+      Title,
+      Icon,
+      duration,
+      Math.floor(startTime / 1000),
+      this.getEffectiveBrowser(),
+    ));
   }
 
-  private notifyTai(data: BrowseData): void {
-    // 旧版本存下来的队列项没有 Browser 字段，补上再发，避免历史队列把一批记录打回「默认浏览器」
-    const payload: BrowseData = data.Browser ? data : { ...data, Browser: BROWSER_NAME };
+  private notifyServer(data: BrowseData): void {
+    const payload = this.normalizeOutgoingPayload(data);
     console.log('[ShiJian] 发送浏览数据:', payload);
     const sent = this.connection.send(JSON.stringify(payload));
     if (!sent) {

@@ -347,6 +347,8 @@ public class ApiAppConfig : IAppConfig
             changes.Add("General.IsAutoUpdate");
         if (old.General.IsWebEnabled != next.General.IsWebEnabled)
             changes.Add("General.IsWebEnabled");
+        if (old.General.WebSocketPort != next.General.WebSocketPort)
+            changes.Add("General.WebSocketPort");
         if (old.General.IsEnableTray != next.General.IsEnableTray)
             changes.Add("General.IsEnableTray");
         if (old.General.IsSaveWindowSize != next.General.IsSaveWindowSize)

@@ -104,16 +104,19 @@ async fn run(exe_dir: &Path) -> anyhow::Result<()> {
 
     let config_service = Arc::new(ConfigService::new(&data_dir));
 
-    // 读取初始配置，决定 WebSocket 是否启动
-    let initial_web_enabled = match config_service.load().await {
-        Ok(config) => config.general.is_web_enabled,
+    // 读取初始配置，决定 WebSocket 是否启动与监听端口
+    let initial_ws_cfg = match config_service.load().await {
+        Ok(config) => websocket_manager::WebSentryConfig {
+            enabled: config.general.is_web_enabled,
+            port: config.general.web_socket_port,
+        },
         Err(e) => {
-            tracing::warn!("Failed to load initial config, defaulting web_enabled to false: {}", e);
-            false
+            tracing::warn!("Failed to load initial config, defaulting web_sentry disabled on default port: {}", e);
+            websocket_manager::WebSentryConfig::default()
         }
     };
 
-    let (web_enabled_tx, web_enabled_rx) = tokio::sync::watch::channel(initial_web_enabled);
+    let (web_sentry_tx, web_sentry_rx) = tokio::sync::watch::channel(initial_ws_cfg);
 
     let (tx, _rx) = broadcast::channel(constants::BROADCAST_CHANNEL_CAPACITY);
     let sentry_state = Arc::new(SentryState {
@@ -133,7 +136,7 @@ async fn run(exe_dir: &Path) -> anyhow::Result<()> {
     let app = create_app(
         pool.clone(),
         config_service.clone(),
-        web_enabled_tx.clone(),
+        web_sentry_tx.clone(),
         plugin_state.clone(),
         backup_paths.clone(),
         &exe_dir,
@@ -150,7 +153,7 @@ async fn run(exe_dir: &Path) -> anyhow::Result<()> {
     let listener = tokio::net::TcpListener::bind(addr).await?;
     let http_server = axum::serve(listener, app);
 
-    tokio::spawn(websocket_manager::run(web_enabled_rx, sentry_state.clone()));
+    tokio::spawn(websocket_manager::run(web_sentry_rx, sentry_state.clone()));
 
     tokio::spawn(pipe::start(
         sentry_state,

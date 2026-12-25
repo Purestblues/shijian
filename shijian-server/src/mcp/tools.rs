@@ -28,7 +28,7 @@ use crate::utils::{host_timezone, parse_timezone};
 pub struct McpContext {
     pub pool: SqlitePool,
     pub config_service: Arc<ConfigService>,
-    pub web_enabled_tx: watch::Sender<bool>,
+    pub web_sentry_tx: watch::Sender<crate::websocket_manager::WebSentryConfig>,
     pub plugin_state: Arc<PluginState>,
 }
 
@@ -1153,7 +1153,10 @@ async fn tool_update_settings(ctx: &McpContext, args: Value) -> Result<Value, St
     let req: Args = serde_json::from_value(args).map_err(|e| format!("参数解析失败: {e}"))?;
 
     let current = ctx.config_service.get_or_load().await.map_err(map_err)?;
-    let old_web_enabled = current.general.is_web_enabled;
+    let old_ws_cfg = crate::websocket_manager::WebSentryConfig {
+        enabled: current.general.is_web_enabled,
+        port: current.general.web_socket_port,
+    };
     // 保留 WebDav、S3 与 Mcp 不被任何形式篡改
     let preserved_webdav = current.webdav.clone();
     let preserved_s3 = current.s3.clone();
@@ -1192,11 +1195,14 @@ async fn tool_update_settings(ctx: &McpContext, args: Value) -> Result<Value, St
         &req.remove_ignore_urls,
     );
 
-    let new_web_enabled = next.general.is_web_enabled;
+    let new_ws_cfg = crate::websocket_manager::WebSentryConfig {
+        enabled: next.general.is_web_enabled,
+        port: next.general.web_socket_port,
+    };
     ctx.config_service.save(&next).await.map_err(map_err)?;
 
-    if old_web_enabled != new_web_enabled {
-        let _ = ctx.web_enabled_tx.send(new_web_enabled);
+    if old_ws_cfg != new_ws_cfg {
+        let _ = ctx.web_sentry_tx.send(new_ws_cfg);
     }
 
     sanitize_config_for_mcp(&next)

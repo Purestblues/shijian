@@ -5,12 +5,27 @@ use tokio::sync::watch;
 
 use crate::routes::web_sentry::SentryState;
 
-pub async fn run(mut rx: watch::Receiver<bool>, sentry_state: Arc<SentryState>) {
-    let ws_addr: SocketAddr = format!("127.0.0.1:{}", crate::constants::DEFAULT_WEBSOCKET_PORT).parse().unwrap();
-    let mut is_enabled = *rx.borrow();
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct WebSentryConfig {
+    pub enabled: bool,
+    pub port: u16,
+}
+
+impl Default for WebSentryConfig {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            port: crate::constants::DEFAULT_WEBSOCKET_PORT,
+        }
+    }
+}
+
+pub async fn run(mut rx: watch::Receiver<WebSentryConfig>, sentry_state: Arc<SentryState>) {
+    let mut current_cfg = *rx.borrow();
 
     loop {
-        if is_enabled {
+        if current_cfg.enabled {
+            let ws_addr: SocketAddr = format!("127.0.0.1:{}", current_cfg.port).parse().unwrap();
             match TcpListener::bind(ws_addr).await {
                 Ok(listener) => {
                     let app = crate::routes::web_sentry::router(sentry_state.clone());
@@ -20,7 +35,7 @@ pub async fn run(mut rx: watch::Receiver<bool>, sentry_state: Arc<SentryState>) 
                     });
 
                     tracing::info!(
-                        "WebSocket listening on ws://{}/TaiWebSentry",
+                        "WebSocket listening on ws://{}/ws/web-sentry",
                         ws_addr
                     );
                     let server_handle = tokio::spawn(async move {
@@ -29,12 +44,13 @@ pub async fn run(mut rx: watch::Receiver<bool>, sentry_state: Arc<SentryState>) 
                         }
                     });
 
-                    // 等待配置变为 false 或通道关闭
+                    // 等待开关或端口变化，或通道关闭
                     loop {
                         match rx.changed().await {
                             Ok(()) => {
-                                is_enabled = *rx.borrow();
-                                if !is_enabled {
+                                let next_cfg = *rx.borrow();
+                                if next_cfg != current_cfg {
+                                    current_cfg = next_cfg;
                                     break;
                                 }
                             }
@@ -48,7 +64,7 @@ pub async fn run(mut rx: watch::Receiver<bool>, sentry_state: Arc<SentryState>) 
 
                     let _ = shutdown_tx.send(());
                     let _ = server_handle.await;
-                    tracing::info!("WebSocket server stopped");
+                    tracing::info!("WebSocket server stopped (addr={})", ws_addr);
                 }
                 Err(e) => {
                     tracing::warn!(
@@ -57,7 +73,7 @@ pub async fn run(mut rx: watch::Receiver<bool>, sentry_state: Arc<SentryState>) 
                         e
                     );
                     match rx.changed().await {
-                        Ok(()) => is_enabled = *rx.borrow(),
+                        Ok(()) => current_cfg = *rx.borrow(),
                         Err(_) => return,
                     }
                 }
@@ -65,7 +81,7 @@ pub async fn run(mut rx: watch::Receiver<bool>, sentry_state: Arc<SentryState>) 
         } else {
             tracing::info!("WebSocket server disabled by config");
             match rx.changed().await {
-                Ok(()) => is_enabled = *rx.borrow(),
+                Ok(()) => current_cfg = *rx.borrow(),
                 Err(_) => return,
             }
         }

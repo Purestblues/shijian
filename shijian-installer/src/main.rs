@@ -1,5 +1,6 @@
 #![cfg_attr(feature = "gui", windows_subsystem = "windows")]
 
+mod browser_ext;
 mod gui;
 mod i18n;
 mod install;

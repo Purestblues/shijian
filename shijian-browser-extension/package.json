@@ -1,14 +1,15 @@
 {
   "name": "shijian-browser-extension",
-  "version": "2.0.2",
-  "description": "ShiJian 网页浏览时长统计插件 - 多浏览器支持",
+  "version": "3.0.0",
+  "description": "ShiJian 网页浏览时长统计插件 - 多浏览器支持（v3 协议与状态弹窗）",
   "scripts": {
     "build": "npm run build:chrome && npm run build:firefox && npm run build:safari",
     "build:chrome": "node scripts/build.js chrome",
     "build:firefox": "node scripts/build.js firefox",
     "build:safari": "node scripts/build.js safari",
     "watch": "tsc --watch",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "node scripts/run-tests.js"
   },
   "devDependencies": {
     "typescript": "^5.3.0",

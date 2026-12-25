@@ -139,11 +139,50 @@ if ($running) {
     Write-Host "Warning: shijian-shell does not appear to be running" -ForegroundColor Yellow
 }
 
+$chromeExtDir = Join-Path $InstallDir "browser-extension\chrome"
+$firefoxXpi   = Join-Path $InstallDir "browser-extension\firefox\shijian-web-sentry.xpi"
+if (Test-Path $firefoxXpi) {
+    try {
+        $extId = "shijian-web-sentry@shijian.app"
+        $installUrl = ([System.Uri]$firefoxXpi).AbsoluteUri
+        $policyKey = "HKLM:\SOFTWARE\Policies\Mozilla\Firefox"
+        if (-not (Test-Path $policyKey)) {
+            New-Item -Path $policyKey -Force | Out-Null
+        }
+        $existingRaw = (Get-ItemProperty -Path $policyKey -Name "ExtensionSettings" -ErrorAction SilentlyContinue).ExtensionSettings
+        $settings = @{}
+        if ($existingRaw) {
+            try {
+                $parsed = $existingRaw | ConvertFrom-Json
+                foreach ($prop in $parsed.PSObject.Properties) {
+                    $settings[$prop.Name] = $prop.Value
+                }
+            } catch {}
+        }
+        $settings[$extId] = @{
+            installation_mode = "normal_installed"
+            install_url       = $installUrl
+        }
+        $json = $settings | ConvertTo-Json -Compress -Depth 8
+        Set-ItemProperty -Path $policyKey -Name "ExtensionSettings" -Value $json -Type String
+        Write-Host "[+] Registered Firefox extension policy ($extId). Restart Firefox to activate."
+    } catch {
+        Write-Host "[*] Failed to register Firefox extension policy: $_" -ForegroundColor Yellow
+    }
+}
+
 Write-Host "`n========================================" -ForegroundColor Green
 Write-Host "  ShiJian installation complete!"            -ForegroundColor Green
 Write-Host "========================================" -ForegroundColor Green
 Write-Host ""
 Write-Host "Install directory: $InstallDir"
+if (Test-Path $chromeExtDir) {
+    Write-Host ""
+    Write-Host "Chrome / Edge Browser Extension:" -ForegroundColor Cyan
+    Write-Host "  Directory: $chromeExtDir"
+    Write-Host "  1. Open chrome://extensions (or edge://extensions) and enable Developer mode"
+    Write-Host "  2. Click 'Load unpacked' and select the directory above (auto-updated on upgrades)"
+}
 Write-Host ""
 Write-Host "Auto-launch configuration:"
 Write-Host "  - ShiJianShell  -> Task Scheduler (via shijian-shell install)"

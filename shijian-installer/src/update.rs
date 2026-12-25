@@ -91,6 +91,11 @@ pub fn run_update(install_dir: Option<PathBuf>, _silent: bool) -> Result<()> {
     }
 
     cli::show_step(5, 5, "重启服务...");
+    match crate::browser_ext::install_firefox_policy(&install_dir) {
+        Ok(true) => println!("已同步 Firefox 浏览器扩展策略（重启 Firefox 后生效）"),
+        Ok(false) => {}
+        Err(e) => println!("[警告] 注册 Firefox 浏览器扩展失败: {e}"),
+    }
     let shell_exe = install_dir.join("shijian-shell.exe");
     <() as Platform>::register_startup(&shell_exe, TASK_NAME)?;
     let _ = <() as Platform>::start_process(&shell_exe);

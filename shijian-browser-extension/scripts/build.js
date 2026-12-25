@@ -25,29 +25,33 @@ fs.mkdirSync(path.join(distDir, 'icons'), { recursive: true });
 
 const esbuild = require('esbuild');
 
+const sharedBuildOptions = {
+  bundle: true,
+  format: 'iife',
+  platform: 'browser',
+  target: 'es2020',
+  minify: false,
+  // 构建期注入构建目标标识（chrome / firefox / safari）
+  define: { __SHIJIAN_BROWSER__: JSON.stringify(browser) },
+};
+
 try {
   esbuild.buildSync({
+    ...sharedBuildOptions,
     entryPoints: [path.join(srcDir, 'background.ts')],
-    bundle: true,
     outfile: path.join(distDir, 'background.js'),
-    format: 'iife',
-    platform: 'browser',
-    target: 'es2020',
-    minify: false,
-    // 构建期注入浏览器标识：一份产物只对应一个浏览器，服务端据此把站点归属到浏览器实体
-    define: { __SHIJIAN_BROWSER__: JSON.stringify(browser) },
   });
 
   esbuild.buildSync({
+    ...sharedBuildOptions,
     entryPoints: [path.join(srcDir, 'content.ts')],
-    bundle: true,
     outfile: path.join(distDir, 'content.js'),
-    format: 'iife',
-    platform: 'browser',
-    target: 'es2020',
-    minify: false,
-    // 构建期注入浏览器标识：一份产物只对应一个浏览器，服务端据此把站点归属到浏览器实体
-    define: { __SHIJIAN_BROWSER__: JSON.stringify(browser) },
+  });
+
+  esbuild.buildSync({
+    ...sharedBuildOptions,
+    entryPoints: [path.join(srcDir, 'popup.ts')],
+    outfile: path.join(distDir, 'popup.js'),
   });
 } catch (err) {
   console.error('Build failed:', err);
@@ -55,6 +59,8 @@ try {
 }
 
 fs.copyFileSync(manifestSrc, path.join(distDir, 'manifest.json'));
+fs.copyFileSync(path.join(srcDir, 'popup.html'), path.join(distDir, 'popup.html'));
+fs.copyFileSync(path.join(srcDir, 'popup.css'), path.join(distDir, 'popup.css'));
 
 if (fs.existsSync(iconsDir)) {
   const icons = fs.readdirSync(iconsDir);

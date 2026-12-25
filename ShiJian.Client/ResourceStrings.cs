@@ -273,6 +273,10 @@ public static class ResourceStrings
     public static string ViewCategorySummary => GetStringValue("ViewCategorySummary");
     public static string ExportData => GetStringValue("ExportData");
     public static string BackupFileFilter => GetStringValue("BackupFileFilter");
+    public static string BackupLegacySourceBadge => GetStringValue("BackupLegacySourceBadge");
+    public static string WebSocketPortInvalid => GetStringValue("WebSocketPortInvalid");
+    public static string WebSocketPortSaved => GetStringValue("WebSocketPortSaved");
+    public static string BrowserExtCopiedToast => GetStringValue("BrowserExtCopiedToast");
     public static string BackupExportSuccess => GetStringValue("BackupExportSuccess");
     public static string BackupExportFailed => GetStringValue("BackupExportFailed");
     public static string ChooseBackupFile => GetStringValue("ChooseBackupFile");

@@ -27,10 +27,16 @@ use crate::services::app_merge::{self, MergeCandidate};
 use crate::services::config::ConfigService;
 use crate::utils::{parse_timezone, tz_date_to_utc_range, tz_naive_to_utc};
 
-/// 每个浏览器标识的候选进程名片段：扩展按构建目标上报 chrome / firefox / safari，
-/// 而 Chromium 系（Edge / Brave / Arc）装 chrome 版扩展时也会上报 chrome，
-/// 所以这里允许一族进程名映射到同一个标识，取时长最长的那个当实体。
-const BROWSER_FAMILIES: [(&str, &[&str]); 3] = [
+/// 每个浏览器标识的候选进程名片段：
+/// - 新版扩展会精细上报 edge / brave / vivaldi / opera / arc / chromium / chrome / firefox / safari；
+/// - 历史数据和旧版 chrome 产物上报的 `chrome`（及 `NULL` 兜底）仍保留 Chromium 族映射，保证旧记录不断裂。
+const BROWSER_FAMILIES: [(&str, &[&str]); 9] = [
+    ("edge", &["msedge"]),
+    ("brave", &["brave"]),
+    ("vivaldi", &["vivaldi"]),
+    ("opera", &["opera"]),
+    ("arc", &["arc"]),
+    ("chromium", &["chromium"]),
     (
         "chrome",
         &[
@@ -3420,5 +3426,67 @@ mod tests {
         .await
         .expect("ai unified summary");
         assert_eq!(ai_unified_summary.total_seconds, 1200 + chatgpt_entity_secs);
+    }
+
+    #[tokio::test]
+    async fn edge_browser_ref_maps_exclusively_to_msedge() {
+        let pool = make_pool().await;
+        let (chrome_id, site_id) = seed(&pool).await;
+        let cat_id: i64 = sqlx::query_scalar("SELECT ID FROM CategoryModels LIMIT 1")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        let edge_id: i64 = sqlx::query_scalar(
+            r#"INSERT INTO AppModels (Name, Alias, CategoryID, TotalTime, File, IconFile, Description, Publisher)
+               VALUES ('msedge', NULL, ?, 1800, 'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe', NULL, 'Microsoft Edge', NULL)
+               RETURNING ID"#,
+        )
+        .bind(cat_id)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        sqlx::query("INSERT INTO HoursLogModels (DataTime, AppModelID, Time) VALUES ('2026-11-12T04:00:00+00:00', ?, 1800)")
+            .bind(edge_id)
+            .execute(&pool)
+            .await
+            .unwrap();
+        sqlx::query("INSERT INTO AppSessions (AppModelID, StartTime, EndTime, Duration) VALUES (?, '2026-11-12T04:00:00+00:00', '2026-11-12T04:30:00+00:00', 1800)")
+            .bind(edge_id)
+            .execute(&pool)
+            .await
+            .unwrap();
+        // 把站点归属改为 edge
+        sqlx::query("UPDATE WebBrowseLogModels SET BrowserRef = 'edge' WHERE SiteId = ?")
+            .bind(site_id)
+            .execute(&pool)
+            .await
+            .unwrap();
+
+        let config = ConfigService::new(&test_config_dir("edge_exclusive"));
+        let day = NaiveDate::from_ymd_opt(2026, 11, 12).unwrap();
+        let merged = EntityService::list(&pool, &config, day, day, "UTC", true, None)
+            .await
+            .expect("merged list");
+
+        let edge_row = merged
+            .rows
+            .iter()
+            .find(|r| r.key == format!("app:{}", edge_id))
+            .expect("edge row");
+        assert_eq!(edge_row.seconds, 1800, "merged edge row keeps total 1800s including site");
+        assert!(
+            edge_row.members.iter().any(|c| c.key == format!("site:{}", site_id)),
+            "site should attach to msedge, not chrome"
+        );
+        let chrome_row = merged
+            .rows
+            .iter()
+            .find(|r| r.key == format!("app:{}", chrome_id))
+            .expect("chrome row");
+        assert_eq!(chrome_row.seconds, 3600);
+        assert!(
+            chrome_row.members.iter().all(|c| c.key != format!("site:{}", site_id)),
+            "site must not attach to chrome when BrowserRef is edge"
+        );
     }
 }
