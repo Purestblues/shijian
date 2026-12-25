@@ -1412,6 +1412,19 @@ public class GuiFixRegressionTests
         Assert.Equal("开发", label.Text);
     }
 
+    [Fact]
+    public void Win32PlatformOptions_DoesNotUseOpaqueLowLatencySwapChain()
+    {
+        var options = Program.CreateWin32PlatformOptions();
+
+        Assert.NotNull(options.CompositionMode);
+        Assert.NotEmpty(options.CompositionMode);
+        Assert.DoesNotContain(Win32CompositionMode.LowLatencyDxgiSwapChain, options.CompositionMode);
+        Assert.Equal(Win32CompositionMode.WinUIComposition, options.CompositionMode[0]);
+        Assert.Contains(Win32CompositionMode.DirectComposition, options.CompositionMode);
+        Assert.Contains(Win32CompositionMode.RedirectionSurface, options.CompositionMode);
+    }
+
     private class StubProxy<T> : DispatchProxy where T : class
     {
         private Dictionary<string, Func<object?[], object?>> _handlers = [];

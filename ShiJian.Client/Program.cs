@@ -13,20 +13,24 @@ internal sealed class Program
             .StartWithClassicDesktopLifetime(args);
     }
 
+    internal static Win32PlatformOptions CreateWin32PlatformOptions() => new()
+    {
+        // 必须优先使用支持每像素透明的合成模式（WinUIComposition / DirectComposition）。
+        // LowLatencyDxgiSwapChain 不支持透明通道，会导致独立 Popup HWND（下拉菜单、右键菜单、ToolTip 等）
+        // 的阴影留白与圆角外区域渲染成纯黑框。
+        CompositionMode =
+        [
+            Win32CompositionMode.WinUIComposition,
+            Win32CompositionMode.DirectComposition,
+            Win32CompositionMode.RedirectionSurface
+        ]
+    };
+
     public static AppBuilder BuildAvaloniaApp()
     {
         var builder = AppBuilder.Configure<App>()
             .UsePlatformDetect()
-            .With(new Win32PlatformOptions
-            {
-                CompositionMode =
-                [
-                    Win32CompositionMode.LowLatencyDxgiSwapChain,
-                    Win32CompositionMode.WinUIComposition,
-                    Win32CompositionMode.DirectComposition,
-                    Win32CompositionMode.RedirectionSurface
-                ]
-            })
+            .With(CreateWin32PlatformOptions())
             .ConfigureFonts(fontManager =>
             {
                 fontManager.AddFontCollection(new ShiJianFontCollection());
