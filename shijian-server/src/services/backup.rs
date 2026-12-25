@@ -947,9 +947,9 @@ fn unwrap_archive_entries(
             outer_manifest.format_version, LEGACY_FORMAT_VERSION, BACKUP_FORMAT_VERSION
         )));
     }
-    if outer_manifest.app_name != "ShiJian" {
+    if outer_manifest.app_name != "ShiJian" && outer_manifest.app_name != "Taix" {
         return Err(AppError::Business(format!(
-            "非时见备份文件（appName = {}）",
+            "非时见或 Taix 备份文件（appName = {}）",
             outer_manifest.app_name
         )));
     }

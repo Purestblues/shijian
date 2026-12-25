@@ -12,8 +12,6 @@ use std::path::{Path, PathBuf};
 use anyhow::Result;
 
 pub const FIREFOX_EXT_ID: &str = "shijian-web-sentry@shijian.app";
-pub const CHROME_EXT_REL: &str = "browser-extension\\chrome";
-pub const FIREFOX_XPI_REL: &str = "browser-extension\\firefox\\shijian-web-sentry.xpi";
 
 #[cfg(target_os = "windows")]
 const FIREFOX_POLICY_KEY: &str = r"HKLM\SOFTWARE\Policies\Mozilla\Firefox";
