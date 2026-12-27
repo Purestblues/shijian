@@ -69,13 +69,13 @@ The desktop UI is built with **.NET 10 Native AOT + Avalonia 12** and runs on de
 | **Detail Dashboard** | **Clock Ring** (24h sessions for Day, hourly/daily/monthly buckets for Week/Month/Year); period distribution bars; usage habits (first/last active, peak hour, time-of-day bias); `HeatGrid` heatmaps; responsive layout that preserves dial diameter on narrower windows |
 | **Categories** | Unified app & website categories; Category / Entities dual view; Compact / Card view switch; sorting by duration, name, or count; built-in one-click Smart Categorize |
 | **Global Search** | `Ctrl+K` command palette supporting wildcards (`*`, `?`) and regex across apps, websites, and categories with full keyboard navigation |
-| **Settings & Plugins** | 5 dedicated tabs (General / Appearance / Tracking & Rules / Data / About); 3 Nord themes + 12 muted preset accents + custom color picker; regex ignore/merge rules; embedded WebUI for configuring plugins such as the built-in Usage Reminder (visual rules or Lua scripts) |
+| **Settings & Plugins** | 6 dedicated tabs (General / Appearance / Tracking & Rules / Data / About / AI & MCP); visual 11-option theme picker (System + 10 curated Light/Dark themes); built-in Inter + Noto Sans SC (incl. Medium weight); regex ignore/merge rules; embedded WebUI for plugins such as Usage Reminder |
 
 ---
 
 ## Download & Installation
 
-Download the latest release (`v2.0`) from [GitHub Releases](https://github.com/Purestblues/shijian/releases):
+Download the latest release from [GitHub Releases](https://github.com/Purestblues/shijian/releases/latest):
 
 | Platform | Artifact | Notes |
 | --- | --- | --- |
@@ -127,7 +127,7 @@ shijian-shell (Rust)                      ← System tray + watchdog
 | [`shijian-webui`](shijian-webui) | Svelte 5 / Vite 6 | Embedded WebUI for plugin configuration |
 | [`shijian-plugins`](shijian-plugins) / [`shijian-plugin-sdk`](shijian-plugin-sdk) | Rust | Plugin SDK & built-in Usage Reminder plugin (visual rules + Lua) |
 | [`shijian-installer`](shijian-installer) | Rust / tao + wry | Windows GUI installer & macOS DMG packaging |
-| [`ShiJian.Tests`](ShiJian.Tests) | xunit v3 + Avalonia.Headless | 202 automated unit & headless UI tests |
+| [`ShiJian.Tests`](ShiJian.Tests) | xunit v3 + Avalonia.Headless | 306 automated unit & headless UI tests |
 
 ### Resident Memory Footprint
 
@@ -148,7 +148,7 @@ Measured on Windows 11 (8 logical cores, 2026-11-18, `WorkingSet64`) while idle 
 ### Common Commands
 
 ```powershell
-# 1. Run test suite (202 tests)
+# 1. Run test suite (306 tests)
 dotnet test ShiJian.Tests/ShiJian.Tests.csproj -c Release
 
 # 2. Launch local debug client
