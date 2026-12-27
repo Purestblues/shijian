@@ -778,4 +778,23 @@ Choose restore mode (an automatic local rollback point is saved before import):<
     <system:String x:Key="CategoryMembersCountFormat">{0} items</system:String>
     <system:String x:Key="CategoryClearSelection">Show Full Period</system:String>
     <system:String x:Key="CategoryLineHint">Click a point to inspect members in that slot; click again to reset</system:String>
+
+    <!-- Multi-theme & visual theme picker -->
+    <system:String x:Key="ThemeStyleTitle">Theme Style</system:String>
+    <system:String x:Key="ThemeStyleDesc">Choose an interface theme; click any card to apply immediately</system:String>
+    <system:String x:Key="ThemeAccentLockedBanner">This theme uses a curated accent color; switch to Follow System, Light, or Dark to customize Theme Color below.</system:String>
+    <system:String x:Key="ThemePolarityAuto">Auto</system:String>
+    <system:String x:Key="ThemePolarityLight">Light</system:String>
+    <system:String x:Key="ThemePolarityDark">Dark</system:String>
+    <system:String x:Key="ThemeNameSystem">Follow System</system:String>
+    <system:String x:Key="ThemeNameLight">Light</system:String>
+    <system:String x:Key="ThemeNameDark">Dark</system:String>
+    <system:String x:Key="ThemeNameAzure">Azure</system:String>
+    <system:String x:Key="ThemeNamePaper">Paper</system:String>
+    <system:String x:Key="ThemeNameSage">Sage</system:String>
+    <system:String x:Key="ThemeNameRose">Rose</system:String>
+    <system:String x:Key="ThemeNameLavender">Lavender</system:String>
+    <system:String x:Key="ThemeNameObsidian">Obsidian</system:String>
+    <system:String x:Key="ThemeNameEspresso">Espresso</system:String>
+    <system:String x:Key="ThemeNameForest">Forest</system:String>
 </ResourceDictionary>

@@ -715,7 +715,7 @@ public partial class IndexPageViewModel : IndexPageModel
     private void RebuildTreemap()
     {
         var categoryMap = (_columnCategories ?? []).ToDictionary(c => c.ID);
-        var isDark = Application.Current?.ActualThemeVariant == ThemeVariant.Dark;
+        var isDark = ShiJian.Client.Servicers.ThemeServicer.IsDarkVariant(Application.Current?.ActualThemeVariant);
         TreemapItems = BuildTreemapItems(_entityRows, categoryMap, UseCategoryTreemap, isDark);
     }
 

@@ -86,6 +86,8 @@ public partial class SettingPageModel : ModelBase
     private string _browserExtensionPath = string.Empty;
     private bool _browserExtensionExists;
     private bool _firefoxExtensionSigned;
+    private ObservableCollection<ThemeCardOption> _themeCards = [];
+    private bool _isThemeAccentLocked;
 
     public object? Data
     {
@@ -979,6 +981,27 @@ public partial class SettingPageModel : ModelBase
         {
             if (_firefoxExtensionSigned == value) return;
             _firefoxExtensionSigned = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public ObservableCollection<ThemeCardOption> ThemeCards
+    {
+        get => _themeCards;
+        set
+        {
+            _themeCards = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public bool IsThemeAccentLocked
+    {
+        get => _isThemeAccentLocked;
+        set
+        {
+            if (_isThemeAccentLocked == value) return;
+            _isThemeAccentLocked = value;
             OnPropertyChanged();
         }
     }

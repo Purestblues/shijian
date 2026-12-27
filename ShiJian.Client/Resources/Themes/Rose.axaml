@@ -1,0 +1,309 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- 暮霞柔粉 (Rose —— 低饱和暖雾粉主题，锁定复古豆沙) -->
+
+    <!-- 品牌与语义颜色 -->
+    <Color x:Key="ThemeColor">#C25A78</Color>
+    <SolidColorBrush x:Key="ThemeBrush" Color="{StaticResource ThemeColor}" />
+    <SolidColorBrush x:Key="ThemeHoverBrush" Color="#AB4B67" />
+    <SolidColorBrush x:Key="ThemePressedBrush" Color="#943E57" />
+    <SolidColorBrush x:Key="ThemeAccentBrush" Color="{StaticResource ThemeColor}" />
+    <SolidColorBrush x:Key="ThemeTintBrush" Color="#1FC25A78" />
+
+    <Color x:Key="SuccessColor">#4D8C62</Color>
+    <SolidColorBrush x:Key="SuccessBrush" Color="{StaticResource SuccessColor}" />
+    <SolidColorBrush x:Key="SuccessTintBrush" Color="#1F4D8C62" />
+
+    <Color x:Key="WarningColor">#B8803B</Color>
+    <SolidColorBrush x:Key="WarningBrush" Color="{StaticResource WarningColor}" />
+    <SolidColorBrush x:Key="WarningTintBrush" Color="#1FB8803B" />
+
+    <Color x:Key="DangerColor">#C04B5A</Color>
+    <SolidColorBrush x:Key="DangerBrush" Color="{StaticResource DangerColor}" />
+    <SolidColorBrush x:Key="DangerHoverBrush" Color="#AA3F4D" />
+    <SolidColorBrush x:Key="DangerPressedBrush" Color="#943542" />
+    <SolidColorBrush x:Key="DangerTransparentBrush" Color="#00C04B5A" />
+    <SolidColorBrush x:Key="ErrorBrush" Color="{StaticResource DangerColor}" />
+    <SolidColorBrush x:Key="DangerTintBrush" Color="#1FC04B5A" />
+
+    <SolidColorBrush x:Key="OnBrandBrush" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="OnAccentBrush" Color="#FFFFFF" />
+
+    <Color x:Key="Accent2Color">#8B6BB0</Color>
+    <SolidColorBrush x:Key="Accent2Brush" Color="{StaticResource Accent2Color}" />
+    <SolidColorBrush x:Key="ChartCompareBrush" Color="{StaticResource Accent2Color}" Opacity="0.22" />
+    <SolidColorBrush x:Key="SelectRingBrush" Color="#24C25A78" />
+
+    <SolidColorBrush x:Key="WebBadgeBgBrush" Color="#1FC25A78" />
+    <SolidColorBrush x:Key="WebBadgeFgBrush" Color="#963B56" />
+    <SolidColorBrush x:Key="ThemeBadgeBgBrush" Color="{DynamicResource ThemeColor}" Opacity="0.14" />
+    <SolidColorBrush x:Key="ThemeBadgeFgBrush" Color="{DynamicResource ThemeColor}" />
+
+    <!-- 五级表面系统 Surface0 -> Surface4 -->
+    <Color x:Key="Surface0">#F6EFF2</Color>
+    <Color x:Key="Surface0Color">#F6EFF2</Color>
+    <SolidColorBrush x:Key="Surface0Brush" Color="{StaticResource Surface0}" />
+
+    <Color x:Key="Surface1">#EFE4E9</Color>
+    <Color x:Key="Surface1Color">#EFE4E9</Color>
+    <SolidColorBrush x:Key="Surface1Brush" Color="{StaticResource Surface1}" />
+
+    <Color x:Key="Surface2">#FFFBFD</Color>
+    <Color x:Key="Surface2Color">#FFFBFD</Color>
+    <SolidColorBrush x:Key="Surface2Brush" Color="{StaticResource Surface2}" />
+
+    <Color x:Key="Surface3">#F7EFF3</Color>
+    <Color x:Key="Surface3Color">#F7EFF3</Color>
+    <SolidColorBrush x:Key="Surface3Brush" Color="{StaticResource Surface3}" />
+    <Color x:Key="Surface3HoverColor">#ECE0E6</Color>
+    <SolidColorBrush x:Key="Surface3HoverBrush" Color="{StaticResource Surface3HoverColor}" />
+
+    <Color x:Key="Surface4">#FFFFFF</Color>
+    <Color x:Key="Surface4Color">#FFFFFF</Color>
+    <SolidColorBrush x:Key="Surface4Brush" Color="{StaticResource Surface4}" />
+
+    <!-- 边框与分割线 -->
+    <Color x:Key="BorderSubtle">#E5D4DC</Color>
+    <Color x:Key="BorderDefault">#D3BCC7</Color>
+    <Color x:Key="BorderStrong">#CCAEC0</Color>
+
+    <SolidColorBrush x:Key="DividerSubtleBrush" Color="{StaticResource SeparatorColor}" />
+    <SolidColorBrush x:Key="DividerDefaultBrush" Color="{StaticResource BorderSubtle}" />
+    <SolidColorBrush x:Key="DividerStrongBrush" Color="{StaticResource BorderStrong}" />
+    <SolidColorBrush x:Key="ChartRefLineBrush" Color="{StaticResource BorderStrong}" />
+    <SolidColorBrush x:Key="CardBorderBrush" Color="{StaticResource BorderSubtle}" />
+    <SolidColorBrush x:Key="CardBorderHoverBrush" Color="{StaticResource BorderStrong}" />
+    <SolidColorBrush x:Key="ButtonBorderBrush" Color="{StaticResource BorderStrong}" />
+    <SolidColorBrush x:Key="WindowBorderBrush" Color="{StaticResource BorderDefault}" />
+    <SolidColorBrush x:Key="WindowContentBorder" Color="{StaticResource BorderSubtle}" />
+    <SolidColorBrush x:Key="CardBorder" Color="{StaticResource BorderSubtle}" />
+    <SolidColorBrush x:Key="DividerBrush" Color="{StaticResource SeparatorColor}" />
+    <Color x:Key="SeparatorColor">#ECE0E6</Color>
+    <SolidColorBrush x:Key="SeparatorBrush" Color="{StaticResource SeparatorColor}" />
+
+    <!-- 墨色排印令牌 -->
+    <Color x:Key="TextPrimary">#34232B</Color>
+    <Color x:Key="TextSecondary">#6C5460</Color>
+    <Color x:Key="TextTertiary">#937A87</Color>
+    <Color x:Key="TextDisabled">#B59EA9</Color>
+
+    <Color x:Key="DefaultTextColor">#34232B</Color>
+    <SolidColorBrush x:Key="DefaultTextBrush" Color="{StaticResource TextPrimary}" />
+    <SolidColorBrush x:Key="StandardTextBrush" Color="{StaticResource TextPrimary}" />
+    <SolidColorBrush x:Key="SubTextBrush" Color="{StaticResource TextSecondary}" />
+    <Color x:Key="WhiteBgTextColor">#6C5460</Color>
+    <SolidColorBrush x:Key="WhiteBgTextBrush" Color="{StaticResource WhiteBgTextColor}" />
+    <Color x:Key="DisabledTextColor">#B59EA9</Color>
+    <SolidColorBrush x:Key="DisabledTextBrush" Color="{StaticResource TextDisabled}" />
+    <Color x:Key="TitleBarBtnColor">#34232B</Color>
+    <SolidColorBrush x:Key="TitleBarBtnBrush" Color="{StaticResource TitleBarBtnColor}" />
+
+    <!-- 状态与交互层 -->
+    <Color x:Key="HoverBackgroundColor">#0C34232B</Color>
+    <SolidColorBrush x:Key="HoverBackgroundBrush" Color="{StaticResource HoverBackgroundColor}" />
+    <SolidColorBrush x:Key="HoverBackgroundTransparentBrush" Color="#0034232B" />
+    <SolidColorBrush x:Key="RowHoverBrush" Color="{StaticResource HoverBackgroundColor}" />
+    <SolidColorBrush x:Key="PressedBackgroundBrush" Color="#1634232B" />
+    <SolidColorBrush x:Key="SelectionPillBrush" Color="#F3D8E0" />
+    <SolidColorBrush x:Key="RowSelectedBrush" Color="#F3D8E0" />
+    <SolidColorBrush x:Key="ScrimBrush" Color="#5C221019" />
+
+    <!-- 无光晕透明背景 -->
+    <SolidColorBrush x:Key="ContentGlowTopBrush" Color="#00000000" />
+    <SolidColorBrush x:Key="ContentGlowBottomBrush" Color="#00000000" />
+
+    <x:Double x:Key="TitleBarIconStroke">1.2</x:Double>
+
+    <!-- 窗口与核心容器底色 -->
+    <SolidColorBrush x:Key="Background" Color="{StaticResource Surface0}" />
+    <SolidColorBrush x:Key="WindowBackground" Color="{StaticResource Surface0}" />
+    <SolidColorBrush x:Key="WindowBackgroundSolid" Color="{StaticResource Surface0}" />
+    <SolidColorBrush x:Key="WindowBackgroundModern" Color="{StaticResource Surface0}" />
+    <SolidColorBrush x:Key="WindowBackgroundClassic" Color="{StaticResource Surface0}" />
+    <SolidColorBrush x:Key="WindowBackgroundOriginal" Color="{StaticResource Surface0}" />
+    <SolidColorBrush x:Key="WindowContentBackground" Color="{StaticResource Surface0}" />
+    <SolidColorBrush x:Key="StandardBackgroundBrush" Color="{StaticResource Surface3}" />
+    <SolidColorBrush x:Key="StandardBackgroundBrush2" Color="{StaticResource Surface2}" />
+    <SolidColorBrush x:Key="CardBgBrush" Color="{StaticResource Surface2}" />
+
+    <!-- 弹出层与菜单 -->
+    <Color x:Key="PopupBackgroundColor">#FFFFFF</Color>
+    <SolidColorBrush x:Key="PopupBackgroundBrush" Color="{StaticResource Surface4}" />
+    <Color x:Key="PopupBorderColor">#CCAEC0</Color>
+    <SolidColorBrush x:Key="PopupBorderBrush" Color="{StaticResource PopupBorderColor}" />
+    <Color x:Key="ContextBorderColor">#CCAEC0</Color>
+    <SolidColorBrush x:Key="ContextBorderBrush" Color="{StaticResource ContextBorderColor}" />
+    <SolidColorBrush x:Key="ContextMenuItemHoverBrush" Color="#0C34232B" />
+    <SolidColorBrush x:Key="ContextMenuItemHoverBorderBrush" Color="Transparent" />
+    <SolidColorBrush x:Key="ContextMenuItemPressedBrush" Color="#1634232B" />
+    <SolidColorBrush x:Key="ContextMenuItemPressedBorderBrush" Color="Transparent" />
+    <SolidColorBrush x:Key="ContextMenuSubmenuBgBrush" Color="{StaticResource Surface4}" />
+    <SolidColorBrush x:Key="ContextMenuSubmenuBorderBrush" Color="{StaticResource PopupBorderColor}" />
+
+    <!-- 搜索面板 -->
+    <Color x:Key="SearchSurfaceColor">#FFFFFF</Color>
+    <Color x:Key="SearchInputColor">#F7EFF3</Color>
+    <Color x:Key="SearchFooterColor">#F6EFF2</Color>
+    <Color x:Key="SearchBorderLightColor">#ECE0E6</Color>
+    <Color x:Key="SearchBorderMediumColor">#CCAEC0</Color>
+    <SolidColorBrush x:Key="SearchSurfaceBrush" Color="{StaticResource SearchSurfaceColor}" />
+    <SolidColorBrush x:Key="SearchInputBrush" Color="{StaticResource SearchInputColor}" />
+    <SolidColorBrush x:Key="SearchFooterBrush" Color="{StaticResource SearchFooterColor}" />
+    <SolidColorBrush x:Key="SearchBorderLightBrush" Color="{StaticResource SearchBorderLightColor}" />
+
+    <!-- 侧边栏兼容映射 -->
+    <Color x:Key="NavSelectedColor">#F3D8E0</Color>
+    <SolidColorBrush x:Key="NavSelectedBrush" Color="{StaticResource NavSelectedColor}" />
+    <Color x:Key="NavUnselectedTextColor">#6C5460</Color>
+    <SolidColorBrush x:Key="NavUnselectedTextBrush" Color="{StaticResource NavUnselectedTextColor}" />
+    <SolidColorBrush x:Key="NavGlassBackgroundBrush" Color="{StaticResource Surface1}" />
+    <SolidColorBrush x:Key="NavGlassBorderBrush" Color="{StaticResource BorderSubtle}" />
+    <SolidColorBrush x:Key="NavBorderBrush" Color="{StaticResource BorderSubtle}" />
+    <SolidColorBrush x:Key="NavSelectedGlassBrush" Color="#F3D8E0" />
+    <SolidColorBrush x:Key="NavSelectedGlassBorderBrush" Color="Transparent" />
+    <SolidColorBrush x:Key="NavHoverGlassBrush" Color="#0C34232B" />
+
+    <!-- 设置面板 -->
+    <Color x:Key="SettingPanelBgColor">#FFFBFD</Color>
+    <SolidColorBrush x:Key="SettingPanelBgBrush" Color="{StaticResource Surface2}" />
+    <SolidColorBrush x:Key="SettingPanelBorderBrush" Color="{StaticResource BorderSubtle}" />
+    <SolidColorBrush x:Key="SettingPanelHoverBrush" Color="#0C34232B" />
+    <SolidColorBrush x:Key="SettingPanelAccentBorderBrush" Color="{DynamicResource ThemeColor}" Opacity="0.45" />
+    <SolidColorBrush x:Key="SettingGroupTitleBrush" Color="{StaticResource TextSecondary}" />
+    <Color x:Key="SettingPanelSpliteLineColor">#ECE0E6</Color>
+    <SolidColorBrush x:Key="SettingPanelSpliteLineBrush" Color="{StaticResource SettingPanelSpliteLineColor}" />
+
+    <!-- 日期选择器 -->
+    <SolidColorBrush x:Key="DatePickerGlassBackgroundBrush" Color="{StaticResource Surface2}" />
+    <SolidColorBrush x:Key="DatePickerGlassBorderBrush" Color="{StaticResource BorderSubtle}" />
+    <SolidColorBrush x:Key="DatePickerHoverGlassBrush" Color="#0C34232B" />
+    <Color x:Key="DatePickerItemBgColor">#F7EFF3</Color>
+    <SolidColorBrush x:Key="DatePickerItemBgBrush" Color="{StaticResource DatePickerItemBgColor}" />
+
+    <!-- 列表项 -->
+    <Color x:Key="ListItemIconBgColor">#F7EFF3</Color>
+    <SolidColorBrush x:Key="ListItemIconBgBrush" Color="{StaticResource ListItemIconBgColor}" />
+    <Color x:Key="BaseListItemBgColor">#F7EFF3</Color>
+    <SolidColorBrush x:Key="BaseListItemBgBrush" Color="{StaticResource BaseListItemBgColor}" />
+    <Color x:Key="BaseListItemHoverBgColor">#EFE4E9</Color>
+    <SolidColorBrush x:Key="ListItemHoverBrush" Color="#0C34232B" />
+    <SolidColorBrush x:Key="ListItemPressedBrush" Color="#1634232B" />
+    <SolidColorBrush x:Key="ListItemSelectedBrush" Color="#F3D8E0" />
+    <SolidColorBrush x:Key="ListItemSelectedHoverBrush" Color="#EAC7D2" />
+    <SolidColorBrush x:Key="ListItemAccentBrush" Color="{DynamicResource ThemeColor}" Opacity="0.90" />
+    <SolidColorBrush x:Key="ListItemCardHoverBgBrush" Color="#F7EFF3" />
+    <SolidColorBrush x:Key="ListItemCardHoverBorderBrush" Color="#CCAEC0" />
+
+    <!-- 图表与卡片 -->
+    <Color x:Key="ChartMonthGridItemBgColor">#F2E9ED</Color>
+    <SolidColorBrush x:Key="ChartMonthGridItemBgBrush" Color="{StaticResource ChartMonthGridItemBgColor}" />
+    <Color x:Key="ChartColBorderColor">#E5D4DC</Color>
+    <SolidColorBrush x:Key="ChartColBorderBrush" Color="{StaticResource ChartColBorderColor}" />
+    <Color x:Key="ChartTypeListProgressBarColor">#EFE4E9</Color>
+    <SolidColorBrush x:Key="ChartTypeListProgressBarBrush" Color="{StaticResource ChartTypeListProgressBarColor}" />
+    <Color x:Key="CategoryAppNumBgColor">#F7EFF3</Color>
+    <SolidColorBrush x:Key="CategoryAppNumBgBrush" Color="{StaticResource CategoryAppNumBgColor}" />
+
+    <SolidColorBrush x:Key="CategoryCardGlassBgBrush" Color="{StaticResource Surface2}" />
+    <SolidColorBrush x:Key="CategoryCardGlassBorderBrush" Color="{StaticResource BorderSubtle}" />
+    <SolidColorBrush x:Key="CategoryCardHoverGlassBrush" Color="{StaticResource Surface3}" />
+    <SolidColorBrush x:Key="CategoryCardHoverBorderBrush" Color="{StaticResource BorderStrong}" />
+
+    <SolidColorBrush x:Key="ChartCardGlassBgBrush" Color="{StaticResource Surface2}" />
+    <SolidColorBrush x:Key="ChartCardGlassBorderBrush" Color="{StaticResource BorderSubtle}" />
+    <SolidColorBrush x:Key="ChartCardHoverGlassBgBrush" Color="{StaticResource Surface3}" />
+    <SolidColorBrush x:Key="ChartCardHoverBorderBrush" Color="{StaticResource BorderStrong}" />
+    <SolidColorBrush x:Key="ChartCardPillBgBrush" Color="#1FC25A78" />
+    <SolidColorBrush x:Key="ChartCardPillTextBrush" Color="#C25A78" />
+
+    <!-- 输入框与折叠容器 -->
+    <Color x:Key="InputBoxBgColor">#FFFBFD</Color>
+    <SolidColorBrush x:Key="InputBoxBgBrush" Color="{StaticResource InputBoxBgColor}" />
+    <Color x:Key="InputBoxHoverColor">#FFFBFD</Color>
+    <SolidColorBrush x:Key="InputBoxHoverBrush" Color="{StaticResource InputBoxHoverColor}" />
+    <Color x:Key="InputBoxFocusedBgColor">#FFFBFD</Color>
+    <SolidColorBrush x:Key="InputBoxFocusedBgBrush" Color="{StaticResource InputBoxFocusedBgColor}" />
+
+    <Color x:Key="ExpanderBgColor">#FFFBFD</Color>
+    <SolidColorBrush x:Key="ExpanderBgBrush" Color="{StaticResource ExpanderBgColor}" />
+    <Color x:Key="ExpanderContentBgColor">#F7EFF3</Color>
+    <SolidColorBrush x:Key="ExpanderContentBgBrush" Color="{StaticResource ExpanderContentBgColor}" />
+
+    <!-- 骨架屏与滚动条 -->
+    <Color x:Key="PlaceholderRectBgColor">#EFE4E9</Color>
+    <SolidColorBrush x:Key="PlaceholderRectBgBrush" Color="{StaticResource PlaceholderRectBgColor}" />
+    <Color x:Key="PlaceholderRectBgFlashColor">#F7EFF3</Color>
+    <SolidColorBrush x:Key="PlaceholderRectBgFlashBrush" Color="{StaticResource PlaceholderRectBgFlashColor}" />
+    <Color x:Key="ScrollBarColor">#B096A2</Color>
+    <SolidColorBrush x:Key="ScrollBarBrush" Color="{StaticResource ScrollBarColor}" />
+    <SolidColorBrush x:Key="GrayDark" Color="#EFE4E9" Opacity="0.7" />
+
+    <!-- 分段切换与多选项 -->
+    <SolidColorBrush x:Key="TabSwitchBgBrush" Color="{StaticResource Surface3}" />
+    <SolidColorBrush x:Key="TabSwitchBorderBrush" Color="{StaticResource BorderSubtle}" />
+    <Color x:Key="TabOptionTextColor">#6C5460</Color>
+    <SolidColorBrush x:Key="TabOptionTextBrush" Color="{StaticResource TabOptionTextColor}" />
+    <Color x:Key="TabOptionTextCheckedColor">#C25A78</Color>
+    <SolidColorBrush x:Key="TabOptionSelectedBrush" Color="{StaticResource Surface2}" />
+    <SolidColorBrush x:Key="TabSliderBorderBrush" Color="{StaticResource BorderSubtle}" />
+    <SolidColorBrush x:Key="TabOptionSelectedBorderBrush" Color="{StaticResource BorderSubtle}" />
+
+    <SolidColorBrush x:Key="OptionUncheckedBorderBrush" Color="{StaticResource BorderStrong}" />
+    <SolidColorBrush x:Key="OptionCheckedBorderBrush" Color="#C25A78" />
+    <SolidColorBrush x:Key="OptionCheckedBackgroundBrush" Color="#F3D8E0" />
+    <SolidColorBrush x:Key="OptionHoverBrush" Color="#0C34232B" />
+
+    <!-- Timeline 令牌 -->
+    <SolidColorBrush x:Key="TimelineBgBrush" Color="#FFFBFD" />
+    <SolidColorBrush x:Key="TimelineBorderBrush" Color="#E5D4DC" />
+    <SolidColorBrush x:Key="TimelineHeaderBgBrush" Color="#E6EFE4E9" />
+    <SolidColorBrush x:Key="TimelineInactiveBrush" Color="#E5D4DC" />
+    <SolidColorBrush x:Key="TimelineTickMajorBrush" Color="#CCAEC0" />
+    <SolidColorBrush x:Key="TimelineTickHalfBrush" Color="#E5D4DC" />
+    <SolidColorBrush x:Key="TimelineTickQuarterBrush" Color="#EFE4E9" />
+    <SolidColorBrush x:Key="TimelineTickTextBrush" Color="#6C5460" />
+    <SolidColorBrush x:Key="TimelineTimeLabelBrush" Color="#D96C5460" />
+    <SolidColorBrush x:Key="TimelineNowBrush" Color="#C25A78" />
+    <SolidColorBrush x:Key="TimelineSelectBgBrush" Color="#29C25A78" />
+    <SolidColorBrush x:Key="TimelineSelectBorderBrush" Color="#CCC25A78" />
+    <SolidColorBrush x:Key="TimelineTipBgBrush" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="TimelineTipBorderBrush" Color="#CCAEC0" />
+    <SolidColorBrush x:Key="TimelineTipTextBrush" Color="#34232B" />
+    <SolidColorBrush x:Key="TimelineTipSubBrush" Color="#6C5460" />
+    <SolidColorBrush x:Key="TimelineTrackBgBrush" Color="#F7EFF3" />
+    <SolidColorBrush x:Key="TimelineTooltipShadowBrush" Color="#1F000000" />
+    <Color x:Key="TimelineIdleColor">#B59EA9</Color>
+    <Color x:Key="TimelineDefaultColor">#937A87</Color>
+    <SolidColorBrush x:Key="TimelineNowDotOuterBrush" Color="#CCAEC0" />
+
+    <SolidColorBrush x:Key="TimelinePeriodNightBgBrush" Color="#E5DCE6" />
+    <SolidColorBrush x:Key="TimelinePeriodMorningBgBrush" Color="#E0EAE2" />
+    <SolidColorBrush x:Key="TimelinePeriodNoonBgBrush" Color="#F0E6EA" />
+    <SolidColorBrush x:Key="TimelinePeriodAfternoonBgBrush" Color="#F2E5DC" />
+    <SolidColorBrush x:Key="TimelinePeriodEveningBgBrush" Color="#E8DCE9" />
+
+    <SolidColorBrush x:Key="TimelineSelectionMaskBrush" Color="#24221019" />
+    <SolidColorBrush x:Key="TimelineSelectionBorderBrush" Color="#C25A78" />
+    <SolidColorBrush x:Key="TimelineSelectionGlowBrush" Color="#1AC25A78" />
+    <SolidColorBrush x:Key="TimelineSelectionHandleBrush" Color="#C25A78" />
+    <SolidColorBrush x:Key="TimelineSelectionHandleBorderBrush" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="TimelineSelectionLabelBgBrush" Color="#FFFBFD" />
+    <SolidColorBrush x:Key="TimelineSelectionLabelTextBrush" Color="#34232B" />
+
+    <!-- 多轨时间轴 -->
+    <SolidColorBrush x:Key="MultiTrackRowBgBrush" Color="#FFFBFD" />
+    <SolidColorBrush x:Key="MultiTrackRowBorderBrush" Color="#E5D4DC" />
+    <SolidColorBrush x:Key="MultiTrackRowHoverBgBrush" Color="#F7EFF3" />
+    <SolidColorBrush x:Key="MultiTrackIconBgBrush" Color="#F7EFF3" />
+    <SolidColorBrush x:Key="MultiTrackTrackBgBrush" Color="#F6EFF2" />
+    <SolidColorBrush x:Key="MultiTrackTrackBorderBrush" Color="#E5D4DC" />
+
+    <!-- ColorModeToggle -->
+    <SolidColorBrush x:Key="ColorModeToggleBgBrush" Color="#EFE4E9" />
+    <SolidColorBrush x:Key="ColorModeToggleBorderBrush" Color="#E5D4DC" />
+    <SolidColorBrush x:Key="ColorModeToggleCheckedBgBrush" Color="#FFFBFD" />
+    <SolidColorBrush x:Key="ColorModeToggleCheckedBorderBrush" Color="#CCAEC0" />
+    <SolidColorBrush x:Key="ColorModeToggleCheckedTextBrush" Color="#34232B" />
+    <SolidColorBrush x:Key="ColorModeToggleUncheckedTextBrush" Color="#6C5460" />
+    <SolidColorBrush x:Key="ColorModeToggleHoverTextBrush" Color="#34232B" />
+</ResourceDictionary>

@@ -792,4 +792,23 @@
     <system:String x:Key="CategoryMembersCountFormat">共 {0} 项</system:String>
     <system:String x:Key="CategoryClearSelection">查看全周期</system:String>
     <system:String x:Key="CategoryLineHint">点击节点查看该时段成员，再次点击返回全部</system:String>
+
+    <!-- 多主题与可视化主题选择 -->
+    <system:String x:Key="ThemeStyleTitle">主题风格</system:String>
+    <system:String x:Key="ThemeStyleDesc">选择界面配色主题，点击卡片即时切换</system:String>
+    <system:String x:Key="ThemeAccentLockedBanner">当前主题已锁定专属强调色；如需自由更换下方「主题颜色」，请切回「跟随系统」「浅色」或「深色」。</system:String>
+    <system:String x:Key="ThemePolarityAuto">自动</system:String>
+    <system:String x:Key="ThemePolarityLight">浅色</system:String>
+    <system:String x:Key="ThemePolarityDark">深色</system:String>
+    <system:String x:Key="ThemeNameSystem">跟随系统</system:String>
+    <system:String x:Key="ThemeNameLight">浅色</system:String>
+    <system:String x:Key="ThemeNameDark">深色</system:String>
+    <system:String x:Key="ThemeNameAzure">蔚蓝</system:String>
+    <system:String x:Key="ThemeNamePaper">燕麦暖纸</system:String>
+    <system:String x:Key="ThemeNameSage">松林薄雾</system:String>
+    <system:String x:Key="ThemeNameRose">暮霞柔粉</system:String>
+    <system:String x:Key="ThemeNameLavender">薰衣草雾</system:String>
+    <system:String x:Key="ThemeNameObsidian">曜石纯黑</system:String>
+    <system:String x:Key="ThemeNameEspresso">琥珀深咖</system:String>
+    <system:String x:Key="ThemeNameForest">松林深夜</system:String>
 </ResourceDictionary>

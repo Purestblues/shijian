@@ -445,7 +445,7 @@ public partial class DataPageViewModel : DataPageModel
     /// <summary>图例只列前几名，剩下的合并成「其他」</summary>
     private const int ClockLegendTopCount = 5;
 
-    private static bool IsDarkTheme() => Application.Current?.ActualThemeVariant == ThemeVariant.Dark;
+    private static bool IsDarkTheme() => ShiJian.Client.Servicers.ThemeServicer.IsDarkVariant(Application.Current?.ActualThemeVariant);
 
     /// <summary>服务端的会话 / 小时桶时间戳是 UTC，画到表盘上必须先换成本地时间</summary>
     private static DateTime ToLocal(DateTime utc) =>

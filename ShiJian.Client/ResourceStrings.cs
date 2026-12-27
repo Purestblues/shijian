@@ -443,6 +443,20 @@ public static class ResourceStrings
     public static string BackupInspectExtraPlugins => GetStringValue("BackupInspectExtraPlugins");
     public static string BackupInspectExtraCloud => GetStringValue("BackupInspectExtraCloud");
     public static string BackupImportCloudRestoredHint => GetStringValue("BackupImportCloudRestoredHint");
+    public static string ThemePolarityAuto => GetStringValue("ThemePolarityAuto");
+    public static string ThemePolarityLight => GetStringValue("ThemePolarityLight");
+    public static string ThemePolarityDark => GetStringValue("ThemePolarityDark");
+    public static string ThemeNameSystem => GetStringValue("ThemeNameSystem");
+    public static string ThemeNameLight => GetStringValue("ThemeNameLight");
+    public static string ThemeNameDark => GetStringValue("ThemeNameDark");
+    public static string ThemeNameAzure => GetStringValue("ThemeNameAzure");
+    public static string ThemeNamePaper => GetStringValue("ThemeNamePaper");
+    public static string ThemeNameSage => GetStringValue("ThemeNameSage");
+    public static string ThemeNameRose => GetStringValue("ThemeNameRose");
+    public static string ThemeNameLavender => GetStringValue("ThemeNameLavender");
+    public static string ThemeNameObsidian => GetStringValue("ThemeNameObsidian");
+    public static string ThemeNameEspresso => GetStringValue("ThemeNameEspresso");
+    public static string ThemeNameForest => GetStringValue("ThemeNameForest");
 
     private static string GetStringValue(string key)
     {

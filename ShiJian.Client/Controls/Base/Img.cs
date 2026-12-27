@@ -295,7 +295,7 @@ public class Img : TemplatedControl
         }
 
         var tone = Imager.GetIconTone(URL);
-        var isDark = Application.Current?.ActualThemeVariant == ThemeVariant.Dark;
+        var isDark = ShiJian.Client.Servicers.ThemeServicer.IsDarkVariant(Application.Current?.ActualThemeVariant);
         if (!isDark && tone == IconTone.LightForeground)
         {
             IconPlateBackground = DarkContrastPlateBrush;

@@ -77,7 +77,7 @@ public class ThemeTokensTests
 
         try
         {
-            foreach (var variant in new[] { ThemeVariant.Dark, ThemeVariant.Light, ThemeServicer.Azure })
+            foreach (var variant in ThemeServicer.AllConcreteVariants)
             {
                 app.RequestedThemeVariant = variant;
 
@@ -123,6 +123,42 @@ public class ThemeTokensTests
         finally
         {
             app.RequestedThemeVariant = originalVariant;
+        }
+    }
+
+    [Fact]
+    public void ThemeServicer_IsDarkVariant_And_IsAccentLocked_MatchAllDefinedThemes()
+    {
+        Assert.Equal(10, ThemeServicer.AllConcreteVariants.Length);
+
+        Assert.True(ThemeServicer.IsDarkVariant(ThemeVariant.Dark));
+        Assert.True(ThemeServicer.IsDarkVariant(ThemeServicer.Obsidian));
+        Assert.True(ThemeServicer.IsDarkVariant(ThemeServicer.Espresso));
+        Assert.True(ThemeServicer.IsDarkVariant(ThemeServicer.Forest));
+
+        Assert.False(ThemeServicer.IsDarkVariant(ThemeVariant.Light));
+        Assert.False(ThemeServicer.IsDarkVariant(ThemeServicer.Azure));
+        Assert.False(ThemeServicer.IsDarkVariant(ThemeServicer.Paper));
+        Assert.False(ThemeServicer.IsDarkVariant(ThemeServicer.Sage));
+        Assert.False(ThemeServicer.IsDarkVariant(ThemeServicer.Rose));
+        Assert.False(ThemeServicer.IsDarkVariant(ThemeServicer.Lavender));
+
+        Assert.False(ThemeServicer.IsAccentLocked(ShiJian.Client.Shared.Models.Config.AppTheme.System));
+        Assert.False(ThemeServicer.IsAccentLocked(ShiJian.Client.Shared.Models.Config.AppTheme.Light));
+        Assert.False(ThemeServicer.IsAccentLocked(ShiJian.Client.Shared.Models.Config.AppTheme.Dark));
+        foreach (var locked in new[]
+        {
+            ShiJian.Client.Shared.Models.Config.AppTheme.Azure,
+            ShiJian.Client.Shared.Models.Config.AppTheme.Paper,
+            ShiJian.Client.Shared.Models.Config.AppTheme.Sage,
+            ShiJian.Client.Shared.Models.Config.AppTheme.Rose,
+            ShiJian.Client.Shared.Models.Config.AppTheme.Lavender,
+            ShiJian.Client.Shared.Models.Config.AppTheme.Obsidian,
+            ShiJian.Client.Shared.Models.Config.AppTheme.Espresso,
+            ShiJian.Client.Shared.Models.Config.AppTheme.Forest
+        })
+        {
+            Assert.True(ThemeServicer.IsAccentLocked(locked), $"Expected {locked} to have locked accent.");
         }
     }
 }

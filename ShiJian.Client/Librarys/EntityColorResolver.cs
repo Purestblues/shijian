@@ -205,5 +205,5 @@ public static class EntityColorResolver
     }
 
     public static bool IsDarkTheme() =>
-        Application.Current?.ActualThemeVariant == ThemeVariant.Dark;
+        ShiJian.Client.Servicers.ThemeServicer.IsDarkVariant(Application.Current?.ActualThemeVariant);
 }

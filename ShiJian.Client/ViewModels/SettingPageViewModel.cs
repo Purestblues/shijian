@@ -134,6 +134,7 @@ public class SettingPageViewModel : SettingPageModel
         CopyBrowserExtPathCommand = AsyncRelayCommand.CreateFromTask(_ => OnCopyBrowserExtPathAsync()).DisposeWith(Disposables);
         OpenBrowserExtFolderCommand = AsyncRelayCommand.Create<object>(_ => OnOpenBrowserExtFolder()).DisposeWith(Disposables);
         OpenBrowserExtTabCommand = AsyncRelayCommand.Create<object>(_ => { TabbarSelectedIndex = 2; }).DisposeWith(Disposables);
+        SelectThemeCommand = AsyncRelayCommand.Create<object>(OnSelectTheme).DisposeWith(Disposables);
 
         appConfig.ConfigChanged += OnConfigChanged;
 
@@ -206,6 +207,7 @@ public class SettingPageViewModel : SettingPageModel
     public ICommand CopyBrowserExtPathCommand { get; }
     public ICommand OpenBrowserExtFolderCommand { get; }
     public ICommand OpenBrowserExtTabCommand { get; }
+    public ICommand SelectThemeCommand { get; }
 
     /// <summary>进设置页时恢复分页状态并刷新一次（应用表可能在别的页面里改过）</summary>
     public override async Task OnNavigatedToAsync()
@@ -629,9 +631,16 @@ public class SettingPageViewModel : SettingPageModel
             RefreshWebDavSyncModeOptions();
             RefreshS3SyncModeOptions();
             RefreshMcpDerivedViews();
+            RefreshThemeCardLabels();
             RemoteModalTitle = string.Equals(_activeRemoteSource, "s3", StringComparison.OrdinalIgnoreCase)
                 ? ResourceStrings.S3RemoteModalTitle
                 : ResourceStrings.WebDavRemoteModalTitle;
+        }
+
+        if (e.HasChange("General.Theme"))
+        {
+            _config.General.Theme = e.NewConfig.General.Theme;
+            SyncThemeCardsSelection();
         }
 
         // 别处编辑了 Shortcut 也同步刷新本地输入框
@@ -697,10 +706,106 @@ public class SettingPageViewModel : SettingPageModel
         RefreshS3SyncModeOptions();
         LoadS3FromConfig();
         LoadMcpFromConfig();
+        InitializeThemeCards();
         RefreshBrowserExtensionInfo();
         WebSocketPortText = (_config.General.WebSocketPort is >= 1024 and <= 65535
             ? _config.General.WebSocketPort
             : 8908).ToString(CultureInfo.InvariantCulture);
+    }
+
+    private void InitializeThemeCards()
+    {
+        static Avalonia.Media.IBrush Brush(string hex) =>
+            new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse(hex));
+
+        ThemeCardOption Make(
+            AppTheme theme,
+            string sidebar,
+            string canvas,
+            string card,
+            string border,
+            string accent,
+            string text,
+            string subText,
+            bool isSplit = false) => new()
+        {
+            Theme = theme,
+            IsSystemSplit = isSplit,
+            PreviewSidebarBrush = Brush(sidebar),
+            PreviewCanvasBrush = Brush(canvas),
+            PreviewCardBrush = Brush(card),
+            PreviewBorderBrush = Brush(border),
+            PreviewAccentBrush = Brush(accent),
+            PreviewTextBrush = Brush(text),
+            PreviewSubTextBrush = Brush(subText)
+        };
+
+        ThemeCards =
+        [
+            Make(AppTheme.System, "#E6EBF2", "#EEF1F6", "#FFFFFF", "#DCE2EC", "#4C76E0", "#242B38", "#7B869B", isSplit: true),
+            Make(AppTheme.Light, "#E6EBF2", "#EEF1F6", "#FFFFFF", "#DCE2EC", "#4C76E0", "#242B38", "#7B869B"),
+            Make(AppTheme.Dark, "#111319", "#161920", "#1E222B", "#2A303E", "#7BA3F5", "#EDF0F5", "#727E94"),
+            Make(AppTheme.Azure, "#DFECF5", "#EAF2F8", "#FFFFFF", "#CCE0EE", "#337BC2", "#1E3040", "#7992A6"),
+            Make(AppTheme.Paper, "#ECE5D8", "#F4EFE6", "#FCF9F4", "#E2D8C8", "#B66A3C", "#2E261E", "#8E8072"),
+            Make(AppTheme.Sage, "#E2EBE5", "#ECF2EE", "#FAFDFB", "#D2E0D7", "#3B8568", "#1F2F28", "#788E84"),
+            Make(AppTheme.Rose, "#EFE4E9", "#F6EFF2", "#FFFBFD", "#E5D4DC", "#C25A78", "#34232B", "#937A87"),
+            Make(AppTheme.Lavender, "#E7E3F3", "#F1EFF8", "#FCFBFD", "#DAD5EB", "#6E63C8", "#262338", "#817C9B"),
+            Make(AppTheme.Obsidian, "#090A0D", "#0D0E12", "#16181F", "#232631", "#6E8EF7", "#F2F4F8", "#6B7385"),
+            Make(AppTheme.Espresso, "#13100D", "#191512", "#241E1A", "#352C26", "#D99B52", "#F2EAE2", "#85766A"),
+            Make(AppTheme.Forest, "#0D1311", "#121A17", "#1B2622", "#283832", "#5FB892", "#E8F1EC", "#6C857A")
+        ];
+
+        RefreshThemeCardLabels();
+        SyncThemeCardsSelection();
+    }
+
+    private void RefreshThemeCardLabels()
+    {
+        foreach (var card in ThemeCards)
+        {
+            card.DisplayName = card.Theme switch
+            {
+                AppTheme.System => ResourceStrings.ThemeNameSystem,
+                AppTheme.Light => ResourceStrings.ThemeNameLight,
+                AppTheme.Dark => ResourceStrings.ThemeNameDark,
+                AppTheme.Azure => ResourceStrings.ThemeNameAzure,
+                AppTheme.Paper => ResourceStrings.ThemeNamePaper,
+                AppTheme.Sage => ResourceStrings.ThemeNameSage,
+                AppTheme.Rose => ResourceStrings.ThemeNameRose,
+                AppTheme.Lavender => ResourceStrings.ThemeNameLavender,
+                AppTheme.Obsidian => ResourceStrings.ThemeNameObsidian,
+                AppTheme.Espresso => ResourceStrings.ThemeNameEspresso,
+                AppTheme.Forest => ResourceStrings.ThemeNameForest,
+                _ => card.Theme.ToString()
+            };
+
+            card.PolarityLabel = card.Theme switch
+            {
+                AppTheme.System => ResourceStrings.ThemePolarityAuto,
+                AppTheme.Dark or AppTheme.Obsidian or AppTheme.Espresso or AppTheme.Forest => ResourceStrings.ThemePolarityDark,
+                _ => ResourceStrings.ThemePolarityLight
+            };
+        }
+    }
+
+    private void SyncThemeCardsSelection()
+    {
+        var current = Enum.IsDefined(typeof(AppTheme), _config.General.Theme)
+            ? (AppTheme)_config.General.Theme
+            : AppTheme.System;
+
+        foreach (var card in ThemeCards)
+            card.IsSelected = card.Theme == current;
+
+        IsThemeAccentLocked = ShiJian.Client.Servicers.ThemeServicer.IsAccentLocked(current);
+    }
+
+    private void OnSelectTheme(object? obj)
+    {
+        if (obj is not ThemeCardOption option) return;
+        _config.General.Theme = (int)option.Theme;
+        SyncThemeCardsSelection();
+        _ = _appConfig.SaveAsync();
     }
 
     private void RefreshBrowserExtensionInfo()

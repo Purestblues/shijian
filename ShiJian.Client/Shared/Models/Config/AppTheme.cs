@@ -9,4 +9,18 @@ public enum AppTheme
     Dark = 2,
 
     Azure = 3,
+
+    Paper = 4,
+
+    Sage = 5,
+
+    Rose = 6,
+
+    Lavender = 7,
+
+    Obsidian = 8,
+
+    Espresso = 9,
+
+    Forest = 10,
 }

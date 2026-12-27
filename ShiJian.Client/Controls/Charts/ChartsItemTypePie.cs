@@ -48,7 +48,7 @@ public class ChartsItemTypePie : Control
     protected override void OnLoaded(RoutedEventArgs e)
     {
         base.OnLoaded(e);
-        _isDarkTheme = Application.Current?.ActualThemeVariant == ThemeVariant.Dark;
+        _isDarkTheme = ShiJian.Client.Servicers.ThemeServicer.IsDarkVariant(Application.Current?.ActualThemeVariant);
 
         if (Application.Current != null)
         {
@@ -67,7 +67,7 @@ public class ChartsItemTypePie : Control
 
     private void OnThemeChanged(object? sender, EventArgs e)
     {
-        _isDarkTheme = Application.Current?.ActualThemeVariant == ThemeVariant.Dark;
+        _isDarkTheme = ShiJian.Client.Servicers.ThemeServicer.IsDarkVariant(Application.Current?.ActualThemeVariant);
         InvalidateVisual();
     }
 

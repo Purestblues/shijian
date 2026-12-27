@@ -877,6 +877,28 @@ public class SettingPageTests
         Assert.Equal(1, successToastCount);
     }
 
+    [Fact]
+    public void SettingPageViewModel_Initializes11ThemeCards_AndTracksLockedAccentSelection()
+    {
+        using var vm = CreateViewModel();
+
+        Assert.Equal(11, vm.ThemeCards.Count);
+        Assert.False(vm.IsThemeAccentLocked);
+
+        var obsidianCard = Assert.Single(vm.ThemeCards, c => c.Theme == AppTheme.Obsidian);
+        vm.SelectThemeCommand.Execute(obsidianCard);
+        Assert.True(obsidianCard.IsSelected);
+        Assert.True(vm.IsThemeAccentLocked);
+        Assert.Equal((int)AppTheme.Obsidian, Assert.IsType<GeneralModel>(vm.GeneralSettings).Theme);
+
+        var lightCard = Assert.Single(vm.ThemeCards, c => c.Theme == AppTheme.Light);
+        vm.SelectThemeCommand.Execute(lightCard);
+        Assert.True(lightCard.IsSelected);
+        Assert.False(obsidianCard.IsSelected);
+        Assert.False(vm.IsThemeAccentLocked);
+        Assert.Equal((int)AppTheme.Light, Assert.IsType<GeneralModel>(vm.GeneralSettings).Theme);
+    }
+
     private class StubProxy<T> : DispatchProxy where T : class
     {
         private Dictionary<string, Func<object?[], object?>> _handlers = [];

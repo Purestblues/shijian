@@ -121,7 +121,7 @@ public class ExpanderHeaderTests
             "Accent2Color", "Accent2Brush", "ChartCompareBrush",
             "SelectRingBrush", "WebBadgeBgBrush", "WebBadgeFgBrush", "ScrimBrush"
         ];
-        ThemeVariant[] variants = [ThemeVariant.Dark, ThemeVariant.Light, ThemeServicer.Azure];
+        ThemeVariant[] variants = ThemeServicer.AllConcreteVariants;
 
         foreach (var variant in variants)
         {

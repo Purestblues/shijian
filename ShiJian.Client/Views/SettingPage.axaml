@@ -38,7 +38,232 @@
                 </StackPanel>
 
                 <!-- Tab 1：外观 -->
-                <StackPanel x:Name="TabPanelAppearance" IsVisible="False">
+                <StackPanel x:Name="TabPanelAppearance" IsVisible="False" Spacing="16">
+                    <StackPanel.Styles>
+                        <Style Selector="Button.themeCard">
+                            <Setter Property="Width" Value="184" />
+                            <Setter Property="Margin" Value="5" />
+                            <Setter Property="Padding" Value="8" />
+                            <Setter Property="CornerRadius" Value="{StaticResource RadiusMedium}" />
+                            <Setter Property="Background" Value="{DynamicResource Surface3Brush}" />
+                            <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}" />
+                            <Setter Property="BorderThickness" Value="1" />
+                            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                            <Setter Property="VerticalContentAlignment" Value="Stretch" />
+                            <Setter Property="Cursor" Value="Hand" />
+                        </Style>
+                        <Style Selector="Button.themeCard /template/ ContentPresenter">
+                            <Setter Property="Background" Value="{DynamicResource Surface3Brush}" />
+                            <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}" />
+                            <Setter Property="BorderThickness" Value="1" />
+                            <Setter Property="CornerRadius" Value="{StaticResource RadiusMedium}" />
+                            <Setter Property="Transitions">
+                                <Transitions>
+                                    <BrushTransition Property="Background" Duration="0:0:0.15" Easing="0.40,0,0.20,1" />
+                                    <BrushTransition Property="BorderBrush" Duration="0:0:0.15" Easing="0.40,0,0.20,1" />
+                                </Transitions>
+                            </Setter>
+                        </Style>
+                        <Style Selector="Button.themeCard:pointerover /template/ ContentPresenter">
+                            <Setter Property="BorderBrush" Value="{DynamicResource CardBorderHoverBrush}" />
+                        </Style>
+                        <Style Selector="Button.themeCard.selected /template/ ContentPresenter">
+                            <Setter Property="Background" Value="{DynamicResource ThemeTintBrush}" />
+                            <Setter Property="BorderBrush" Value="{DynamicResource ThemeBrush}" />
+                            <Setter Property="BorderThickness" Value="1.5" />
+                        </Style>
+                    </StackPanel.Styles>
+
+                    <!-- 主题风格可视化卡片网格 -->
+                    <StackPanel Spacing="8">
+                        <TextBlock Text="{DynamicResource ThemeStyleTitle}"
+                                   FontSize="12" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource SettingGroupTitleBrush}"
+                                   Margin="4,0,0,0" />
+                        <Border Classes="card" Padding="18,16">
+                            <StackPanel Spacing="12">
+                                <TextBlock Text="{DynamicResource ThemeStyleDesc}"
+                                           FontSize="12"
+                                           Foreground="{DynamicResource SubTextBrush}" />
+
+                                <ItemsControl ItemsSource="{Binding ThemeCards}" Margin="-5,0,-5,-5">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <WrapPanel Orientation="Horizontal" />
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="models:ThemeCardOption">
+                                            <Button Classes="themeCard"
+                                                    Classes.selected="{Binding IsSelected}"
+                                                    AutomationProperties.Name="{Binding DisplayName}"
+                                                    Command="{Binding $parent[UserControl].((model:SettingPageViewModel)DataContext).SelectThemeCommand}"
+                                                    CommandParameter="{Binding}">
+                                                <StackPanel Spacing="8">
+                                                    <!-- 迷你界面预览 -->
+                                                    <Grid Height="68">
+                                                        <!-- 单主题色块预览 -->
+                                                        <Border IsVisible="{Binding !IsSystemSplit}"
+                                                                CornerRadius="{StaticResource RadiusSmall}"
+                                                                BorderBrush="{Binding PreviewBorderBrush}"
+                                                                BorderThickness="1"
+                                                                Background="{Binding PreviewCanvasBrush}"
+                                                                ClipToBounds="True">
+                                                            <Grid ColumnDefinitions="36,*">
+                                                                <Border Grid.Column="0"
+                                                                        Background="{Binding PreviewSidebarBrush}"
+                                                                        BorderBrush="{Binding PreviewBorderBrush}"
+                                                                        BorderThickness="0,0,1,0"
+                                                                        Padding="5,7">
+                                                                    <StackPanel Spacing="4">
+                                                                        <Border Height="6" CornerRadius="3"
+                                                                                Background="{Binding PreviewAccentBrush}" />
+                                                                        <Border Height="4" Width="20" HorizontalAlignment="Left" CornerRadius="2"
+                                                                                Background="{Binding PreviewSubTextBrush}" Opacity="0.45" />
+                                                                        <Border Height="4" Width="16" HorizontalAlignment="Left" CornerRadius="2"
+                                                                                Background="{Binding PreviewSubTextBrush}" Opacity="0.30" />
+                                                                    </StackPanel>
+                                                                </Border>
+                                                                <StackPanel Grid.Column="1" Margin="6,7" Spacing="5">
+                                                                    <Border Background="{Binding PreviewCardBrush}"
+                                                                            BorderBrush="{Binding PreviewBorderBrush}"
+                                                                            BorderThickness="1"
+                                                                            CornerRadius="4"
+                                                                            Padding="5,5">
+                                                                        <StackPanel Spacing="3">
+                                                                            <Border Height="4" Width="36" HorizontalAlignment="Left" CornerRadius="2"
+                                                                                    Background="{Binding PreviewTextBrush}" Opacity="0.72" />
+                                                                            <Border Height="4" Width="62" HorizontalAlignment="Left" CornerRadius="2"
+                                                                                    Background="{Binding PreviewAccentBrush}" Opacity="0.88" />
+                                                                        </StackPanel>
+                                                                    </Border>
+                                                                    <Border Background="{Binding PreviewCardBrush}"
+                                                                            BorderBrush="{Binding PreviewBorderBrush}"
+                                                                            BorderThickness="1"
+                                                                            CornerRadius="4"
+                                                                            Padding="5,5">
+                                                                        <Grid ColumnDefinitions="*,14" ColumnSpacing="4">
+                                                                            <Border Height="4" VerticalAlignment="Center" CornerRadius="2"
+                                                                                    Background="{Binding PreviewSubTextBrush}" Opacity="0.38" />
+                                                                            <Border Grid.Column="1" Height="6" CornerRadius="3"
+                                                                                    Background="{Binding PreviewAccentBrush}" Opacity="0.55" />
+                                                                        </Grid>
+                                                                    </Border>
+                                                                </StackPanel>
+                                                            </Grid>
+                                                        </Border>
+
+                                                        <!-- 跟随系统：浅/深双拼预览 -->
+                                                        <Border IsVisible="{Binding IsSystemSplit}"
+                                                                CornerRadius="{StaticResource RadiusSmall}"
+                                                                BorderBrush="{DynamicResource CardBorderBrush}"
+                                                                BorderThickness="1"
+                                                                ClipToBounds="True">
+                                                            <Grid ColumnDefinitions="*,*">
+                                                                <Border Grid.Column="0" Background="#EEF1F6" Padding="6,8">
+                                                                    <StackPanel Spacing="5">
+                                                                        <Border Height="14" CornerRadius="3" Background="#FFFFFF"
+                                                                                BorderBrush="#DCE2EC" BorderThickness="1" Padding="4">
+                                                                            <Border Height="4" CornerRadius="2" Background="#4C76E0" />
+                                                                        </Border>
+                                                                        <Border Height="18" CornerRadius="3" Background="#FFFFFF"
+                                                                                BorderBrush="#DCE2EC" BorderThickness="1" Padding="4">
+                                                                            <Border Height="4" Width="28" HorizontalAlignment="Left" CornerRadius="2"
+                                                                                    Background="#242B38" Opacity="0.55" />
+                                                                        </Border>
+                                                                    </StackPanel>
+                                                                </Border>
+                                                                <Border Grid.Column="1" Background="#161920" Padding="6,8">
+                                                                    <StackPanel Spacing="5">
+                                                                        <Border Height="14" CornerRadius="3" Background="#1E222B"
+                                                                                BorderBrush="#2A303E" BorderThickness="1" Padding="4">
+                                                                            <Border Height="4" CornerRadius="2" Background="#7BA3F5" />
+                                                                        </Border>
+                                                                        <Border Height="18" CornerRadius="3" Background="#1E222B"
+                                                                                BorderBrush="#2A303E" BorderThickness="1" Padding="4">
+                                                                            <Border Height="4" Width="28" HorizontalAlignment="Left" CornerRadius="2"
+                                                                                    Background="#EDF0F5" Opacity="0.65" />
+                                                                        </Border>
+                                                                    </StackPanel>
+                                                                </Border>
+                                                            </Grid>
+                                                        </Border>
+
+                                                        <!-- 选中勾标 -->
+                                                        <Border IsVisible="{Binding IsSelected}"
+                                                                Width="18" Height="18"
+                                                                CornerRadius="9"
+                                                                HorizontalAlignment="Right"
+                                                                VerticalAlignment="Top"
+                                                                Margin="0,5,5,0"
+                                                                Background="{DynamicResource ThemeBrush}">
+                                                            <Path Data="M 1.5 4.8 L 4.0 7.4 L 8.6 2.0"
+                                                                  Width="10" Height="9"
+                                                                  Stretch="None"
+                                                                  Stroke="{DynamicResource OnBrandBrush}"
+                                                                  StrokeThickness="1.7"
+                                                                  StrokeLineCap="Round"
+                                                                  StrokeJoin="Round"
+                                                                  HorizontalAlignment="Center"
+                                                                  VerticalAlignment="Center" />
+                                                        </Border>
+                                                    </Grid>
+
+                                                    <!-- 底部名称与极性角标 -->
+                                                    <Grid ColumnDefinitions="Auto,*,Auto" Margin="2,0">
+                                                        <Ellipse Grid.Column="0"
+                                                                 Width="8" Height="8"
+                                                                 Margin="0,0,6,0"
+                                                                 IsVisible="{Binding !IsSystemSplit}"
+                                                                 Fill="{Binding PreviewAccentBrush}"
+                                                                 VerticalAlignment="Center" />
+                                                        <TextBlock Grid.Column="1"
+                                                                   Text="{Binding DisplayName}"
+                                                                   FontSize="12.5" FontWeight="SemiBold"
+                                                                   TextTrimming="CharacterEllipsis"
+                                                                   Foreground="{DynamicResource DefaultTextBrush}"
+                                                                   VerticalAlignment="Center" />
+                                                        <Border Grid.Column="2"
+                                                                CornerRadius="{StaticResource RadiusXs}"
+                                                                Background="{DynamicResource Surface2Brush}"
+                                                                BorderBrush="{DynamicResource DividerSubtleBrush}"
+                                                                BorderThickness="1"
+                                                                Padding="5,1"
+                                                                Margin="4,0,0,0"
+                                                                VerticalAlignment="Center">
+                                                            <TextBlock Text="{Binding PolarityLabel}"
+                                                                       FontSize="10.5"
+                                                                       Foreground="{DynamicResource SubTextBrush}" />
+                                                        </Border>
+                                                    </Grid>
+                                                </StackPanel>
+                                            </Button>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+
+                                <!-- 专属强调色锁定提示 -->
+                                <Border IsVisible="{Binding IsThemeAccentLocked}"
+                                        CornerRadius="{StaticResource RadiusSmall}"
+                                        Background="{DynamicResource Surface3Brush}"
+                                        BorderBrush="{DynamicResource DividerSubtleBrush}"
+                                        BorderThickness="1"
+                                        Padding="12,9">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <base:Icon IconType="Info" FontSize="12.5"
+                                                   Foreground="{DynamicResource ThemeBrush}"
+                                                   VerticalAlignment="Center" />
+                                        <TextBlock Text="{DynamicResource ThemeAccentLockedBanner}"
+                                                   FontSize="12"
+                                                   Foreground="{DynamicResource SubTextBrush}"
+                                                   TextWrapping="Wrap"
+                                                   VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+
                     <SettingPanel:SettingPanel Data="{Binding GeneralSettings,Mode=TwoWay}"
                                                IncludeGroups="外观|Appearance" />
                 </StackPanel>

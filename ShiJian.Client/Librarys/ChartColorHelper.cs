@@ -103,7 +103,7 @@ public static class ChartColorHelper
             }
         }
 
-        return app.ActualThemeVariant == ThemeVariant.Dark ? DarkBackground : LightBackground;
+        return ShiJian.Client.Servicers.ThemeServicer.IsDarkVariant(app.ActualThemeVariant) ? DarkBackground : LightBackground;
     }
 
     /// <summary>

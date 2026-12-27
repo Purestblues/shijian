@@ -401,7 +401,7 @@ public class HeatGrid : Control
 
         var level = Math.Clamp(value / MaxValue, 0, 1);
         var isDark = Application.Current is { } app
-            ? app.ActualThemeVariant == ThemeVariant.Dark
+            ? ShiJian.Client.Servicers.ThemeServicer.IsDarkVariant(app.ActualThemeVariant)
             : ChartColorHelper.RelativeLuminance(ChartColorHelper.BackgroundColor) < 0.5;
         return new SolidColorBrush(ChartColorHelper.GetHeatColor(accent, level, isDark));
     }

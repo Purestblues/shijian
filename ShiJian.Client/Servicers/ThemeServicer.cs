@@ -14,18 +14,56 @@ public class ThemeServicer : IThemeServicer
 {
 
     public static readonly ThemeVariant Azure = new("Azure", ThemeVariant.Light);
+    public static readonly ThemeVariant Paper = new("Paper", ThemeVariant.Light);
+    public static readonly ThemeVariant Sage = new("Sage", ThemeVariant.Light);
+    public static readonly ThemeVariant Rose = new("Rose", ThemeVariant.Light);
+    public static readonly ThemeVariant Lavender = new("Lavender", ThemeVariant.Light);
+    public static readonly ThemeVariant Obsidian = new("Obsidian", ThemeVariant.Dark);
+    public static readonly ThemeVariant Espresso = new("Espresso", ThemeVariant.Dark);
+    public static readonly ThemeVariant Forest = new("Forest", ThemeVariant.Dark);
+
+    public static readonly ThemeVariant[] AllConcreteVariants =
+    [
+        ThemeVariant.Dark,
+        ThemeVariant.Light,
+        Azure,
+        Paper,
+        Sage,
+        Rose,
+        Lavender,
+        Obsidian,
+        Espresso,
+        Forest
+    ];
+
+    public static bool IsDarkVariant(ThemeVariant? variant) =>
+        variant == ThemeVariant.Dark || variant?.InheritVariant == ThemeVariant.Dark;
+
+    public static bool IsAccentLocked(AppTheme theme) =>
+        (int)theme >= 0 && (int)theme < Definitions.Length && Definitions[(int)theme].LockedAccent != null;
 
     private sealed record ThemeDefinition(
         ThemeVariant Variant,
         string? LockedAccent,
-        Color? SolidBackground);
+        Color? SolidBackground,
+        Color? PillColor,
+        Color? PillHoverColor,
+        Color? WebBadgeFgColor,
+        Color? CardPillTextColor);
 
     private static readonly ThemeDefinition[] Definitions =
     {
-        new(ThemeVariant.Default, null, null),
-        new(ThemeVariant.Light, null, null),
-        new(ThemeVariant.Dark, null, null),
-        new(Azure, "#337BC2", Color.Parse("#EAF2F8")),
+        new(ThemeVariant.Default, null, null, null, null, null, null),
+        new(ThemeVariant.Light, null, null, null, null, null, null),
+        new(ThemeVariant.Dark, null, null, null, null, null, null),
+        new(Azure, "#337BC2", Color.Parse("#EAF2F8"), Color.Parse("#CCE2F6"), Color.Parse("#BCD8F2"), Color.Parse("#1F5B97"), null),
+        new(Paper, "#B66A3C", Color.Parse("#F4EFE6"), Color.Parse("#F1DFD0"), Color.Parse("#E7CEBA"), Color.Parse("#8A4B24"), null),
+        new(Sage, "#3B8568", Color.Parse("#ECF2EE"), Color.Parse("#D2E9DF"), Color.Parse("#C0E0D2"), Color.Parse("#256049"), null),
+        new(Rose, "#C25A78", Color.Parse("#F6EFF2"), Color.Parse("#F3D8E0"), Color.Parse("#EAC7D2"), Color.Parse("#963B56"), null),
+        new(Lavender, "#6E63C8", Color.Parse("#F1EFF8"), Color.Parse("#E0DCF7"), Color.Parse("#D1CBF2"), Color.Parse("#4B409E"), null),
+        new(Obsidian, "#6E8EF7", Color.Parse("#0D0E12"), Color.Parse("#1D2742"), Color.Parse("#263354"), Color.Parse("#A5BBFC"), Color.Parse("#F2F4F8")),
+        new(Espresso, "#D99B52", Color.Parse("#191512"), Color.Parse("#3C2D1E"), Color.Parse("#4B3926"), Color.Parse("#F0C68D"), Color.Parse("#F2EAE2")),
+        new(Forest, "#5FB892", Color.Parse("#121A17"), Color.Parse("#1C362C"), Color.Parse("#254539"), Color.Parse("#94DBBC"), Color.Parse("#E8F1EC")),
     };
 
     private static readonly Color LightSolid = Color.Parse("#EEF1F6");
@@ -90,9 +128,9 @@ public class ThemeServicer : IThemeServicer
         // 切换变体，ThemeDictionaries 自动选对应字典
         app.RequestedThemeVariant = definition.Variant;
         var actualVariant = app.ActualThemeVariant;
-        var isDark = actualVariant == ThemeVariant.Dark;
+        var isDark = IsDarkVariant(actualVariant);
 
-        // 主题色：Azure 锁定北极冰海蓝，深色使用默认矢车菊蓝时自动映射至柔和冰晶蓝
+        // 主题色：预设风格主题锁定专属强调色，深色默认矢车菊蓝自动映射至柔和冰晶蓝
         var accent = definition.LockedAccent ?? config.General.ThemeColor;
         if (string.IsNullOrWhiteSpace(accent))
         {
@@ -114,7 +152,7 @@ public class ThemeServicer : IThemeServicer
         }
 
         StateData.ThemeColor = accent!;
-        ApplyAccentResources(app.Resources, definition.Variant, accentColor, isDark);
+        ApplyAccentResources(app.Resources, definition, accentColor, isDark);
 
         // 窗口背景：平铺实色底画布 Surface0（移除渐变化妆光晕）
         var bg = definition.SolidBackground ?? (isDark ? DarkSolid : LightSolid);
@@ -129,23 +167,22 @@ public class ThemeServicer : IThemeServicer
 
     private static void ApplyAccentResources(
         Avalonia.Controls.IResourceDictionary resources,
-        ThemeVariant variant,
+        ThemeDefinition definition,
         Color accentColor,
         bool isDark)
     {
-        var isAzure = variant == Azure;
         var accentBrush = new SolidColorBrush(accentColor);
         var tintAlpha = isDark ? (byte)0x26 : (byte)0x1F;
         var tintBrush = new SolidColorBrush(
             Color.FromArgb(tintAlpha, accentColor.R, accentColor.G, accentColor.B));
-        var pillColor = ResolvePillColor(accentColor, isDark, isAzure);
+        var pillColor = definition.PillColor ?? ResolvePillColor(accentColor, isDark, isAzure: false);
         var pillBrush = new SolidColorBrush(pillColor);
         var listHoverBrush = new SolidColorBrush(
-            ResolveListHoverColor(accentColor, isDark, isAzure));
+            definition.PillHoverColor ?? ResolveListHoverColor(accentColor, isDark, isAzure: false));
         var badgeAlpha = isDark ? (byte)0x33 : (byte)0x24;
         var badgeBgBrush = new SolidColorBrush(
             Color.FromArgb(badgeAlpha, accentColor.R, accentColor.G, accentColor.B));
-        var webFgColor = ResolveWebBadgeForeground(accentColor, isDark, isAzure);
+        var webFgColor = definition.WebBadgeFgColor ?? ResolveWebBadgeForeground(accentColor, isDark, isAzure: false);
 
         resources["ThemeColor"] = accentColor;
         resources["ThemeBrush"] = accentBrush;
@@ -161,9 +198,11 @@ public class ThemeServicer : IThemeServicer
         resources["ThemeBadgeBgBrush"] = badgeBgBrush;
         resources["ThemeBadgeFgBrush"] = accentBrush;
         resources["ChartCardPillBgBrush"] = badgeBgBrush;
-        resources["ChartCardPillTextBrush"] = isDark
-            ? new SolidColorBrush(Color.Parse("#ECEFF4"))
-            : accentBrush;
+        resources["ChartCardPillTextBrush"] = definition.CardPillTextColor.HasValue
+            ? new SolidColorBrush(definition.CardPillTextColor.Value)
+            : isDark
+                ? new SolidColorBrush(Color.Parse("#ECEFF4"))
+                : accentBrush;
 
         resources["SelectionPillBrush"] = pillBrush;
         resources["RowSelectedBrush"] = pillBrush;
@@ -177,7 +216,7 @@ public class ThemeServicer : IThemeServicer
         resources["TabOptionTextCheckedColor"] = accentColor;
 
         resources["SettingPanelAccentBorderBrush"] = new SolidColorBrush(
-            Color.FromArgb(isDark || isAzure ? (byte)0x73 : (byte)0x59, accentColor.R, accentColor.G, accentColor.B));
+            Color.FromArgb(isDark || definition.LockedAccent != null ? (byte)0x73 : (byte)0x59, accentColor.R, accentColor.G, accentColor.B));
         resources["ListItemAccentBrush"] = new SolidColorBrush(
             Color.FromArgb(isDark ? (byte)0xD9 : (byte)0xE6, accentColor.R, accentColor.G, accentColor.B));
 

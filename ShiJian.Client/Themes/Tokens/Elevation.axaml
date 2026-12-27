@@ -25,5 +25,54 @@
             <BoxShadows x:Key="Elevation2">0 6 16 -2 #16000000, 0 2 6 -1 #0C000000</BoxShadows>
             <BoxShadows x:Key="Elevation3">0 16 36 -4 #26000000, 0 4 12 -2 #14000000</BoxShadows>
         </ResourceDictionary>
+
+        <ResourceDictionary x:Key="{x:Static servicers:ThemeServicer.Paper}">
+            <BoxShadows x:Key="ElevationCard">0 1 2 0 #0C2E261E</BoxShadows>
+            <BoxShadows x:Key="Elevation1">0 2 6 0 #0F000000, 0 1 2 0 #08000000</BoxShadows>
+            <BoxShadows x:Key="Elevation2">0 6 16 -2 #18000000, 0 2 6 -1 #0C000000</BoxShadows>
+            <BoxShadows x:Key="Elevation3">0 16 36 -4 #26000000, 0 4 12 -2 #14000000</BoxShadows>
+        </ResourceDictionary>
+
+        <ResourceDictionary x:Key="{x:Static servicers:ThemeServicer.Sage}">
+            <BoxShadows x:Key="ElevationCard">0 1 2 0 #0A1F2F28</BoxShadows>
+            <BoxShadows x:Key="Elevation1">0 2 6 0 #0D000000, 0 1 2 0 #08000000</BoxShadows>
+            <BoxShadows x:Key="Elevation2">0 6 16 -2 #16000000, 0 2 6 -1 #0C000000</BoxShadows>
+            <BoxShadows x:Key="Elevation3">0 16 36 -4 #26000000, 0 4 12 -2 #14000000</BoxShadows>
+        </ResourceDictionary>
+
+        <ResourceDictionary x:Key="{x:Static servicers:ThemeServicer.Rose}">
+            <BoxShadows x:Key="ElevationCard">0 1 2 0 #0A34232B</BoxShadows>
+            <BoxShadows x:Key="Elevation1">0 2 6 0 #0D000000, 0 1 2 0 #08000000</BoxShadows>
+            <BoxShadows x:Key="Elevation2">0 6 16 -2 #16000000, 0 2 6 -1 #0C000000</BoxShadows>
+            <BoxShadows x:Key="Elevation3">0 16 36 -4 #26000000, 0 4 12 -2 #14000000</BoxShadows>
+        </ResourceDictionary>
+
+        <ResourceDictionary x:Key="{x:Static servicers:ThemeServicer.Lavender}">
+            <BoxShadows x:Key="ElevationCard">0 1 2 0 #0A262338</BoxShadows>
+            <BoxShadows x:Key="Elevation1">0 2 6 0 #0D000000, 0 1 2 0 #08000000</BoxShadows>
+            <BoxShadows x:Key="Elevation2">0 6 16 -2 #16000000, 0 2 6 -1 #0C000000</BoxShadows>
+            <BoxShadows x:Key="Elevation3">0 16 36 -4 #26000000, 0 4 12 -2 #14000000</BoxShadows>
+        </ResourceDictionary>
+
+        <ResourceDictionary x:Key="{x:Static servicers:ThemeServicer.Obsidian}">
+            <BoxShadows x:Key="ElevationCard">0 1 2 0 #48000000</BoxShadows>
+            <BoxShadows x:Key="Elevation1">0 2 6 0 #24000000, 0 1 2 0 #14000000</BoxShadows>
+            <BoxShadows x:Key="Elevation2">0 6 16 -2 #38000000, 0 2 6 -1 #1F000000</BoxShadows>
+            <BoxShadows x:Key="Elevation3">0 16 36 -4 #5C000000, 0 4 12 -2 #33000000</BoxShadows>
+        </ResourceDictionary>
+
+        <ResourceDictionary x:Key="{x:Static servicers:ThemeServicer.Espresso}">
+            <BoxShadows x:Key="ElevationCard">0 1 2 0 #3D000000</BoxShadows>
+            <BoxShadows x:Key="Elevation1">0 2 6 0 #1E000000, 0 1 2 0 #12000000</BoxShadows>
+            <BoxShadows x:Key="Elevation2">0 6 16 -2 #30000000, 0 2 6 -1 #1A000000</BoxShadows>
+            <BoxShadows x:Key="Elevation3">0 16 36 -4 #52000000, 0 4 12 -2 #2B000000</BoxShadows>
+        </ResourceDictionary>
+
+        <ResourceDictionary x:Key="{x:Static servicers:ThemeServicer.Forest}">
+            <BoxShadows x:Key="ElevationCard">0 1 2 0 #3D000000</BoxShadows>
+            <BoxShadows x:Key="Elevation1">0 2 6 0 #1E000000, 0 1 2 0 #12000000</BoxShadows>
+            <BoxShadows x:Key="Elevation2">0 6 16 -2 #30000000, 0 2 6 -1 #1A000000</BoxShadows>
+            <BoxShadows x:Key="Elevation3">0 16 36 -4 #52000000, 0 4 12 -2 #2B000000</BoxShadows>
+        </ResourceDictionary>
     </ResourceDictionary.ThemeDictionaries>
 </ResourceDictionary>

@@ -300,12 +300,7 @@ public class Batch2InteractionTests
     public void Themes_ContainSamePolarityHoverTokensAcrossDarkLightAndAzure()
     {
         var app = Application.Current!;
-        var variants = new[]
-        {
-            ThemeVariant.Dark,
-            ThemeVariant.Light,
-            ThemeServicer.Azure
-        };
+        var variants = ThemeServicer.AllConcreteVariants;
 
         var requiredKeys = new[]
         {

@@ -7,10 +7,7 @@ namespace ShiJian.Client.Shared.Models.Config;
 /// </summary>
 public class GeneralModel
 {
-    [Config(Options = "跟随系统|浅色|深色|蔚蓝", Name = "主题模式", Description = "设置界面的显示主题", Group = "外观",
-        CultureCode = CultureCode.ZhCn)]
-    [Config(Options = "Follow System|Light|Dark|Azure", Name = "Theme Mode",
-        Description = "Set the interface theme", Group = "Appearance", CultureCode = CultureCode.EnUs)]
+    /// <summary>界面主题枚举（对应 <see cref="AppTheme"/>），由设置页外观里的可视化主题卡片网格渲染与切换。</summary>
     public int Theme { get; set; } = 0;
 
 
