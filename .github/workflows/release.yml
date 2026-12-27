@@ -260,6 +260,7 @@ jobs:
             echo "content<<EOF" >> $GITHUB_OUTPUT
             sed -e "s/{version}/${{ env.APP_VERSION }}/g" \
                 release_notes.txt >> $GITHUB_OUTPUT
+            echo "" >> $GITHUB_OUTPUT
             echo "EOF" >> $GITHUB_OUTPUT
           else
             echo "content=Release ${{ env.APP_VERSION }}" >> $GITHUB_OUTPUT
