@@ -71,6 +71,8 @@ public class HeatGrid : Control
     private const double MinLabelSpacing = 26;
     private const double MinRowCellHeight = 14;
     private const double IdealRowCellHeight = 16;
+    private const double RowLabelFontSize = 11;
+    private const double LabelRightGap = 8;
 
     private static readonly IBrush FallbackAccent = new SolidColorBrush(Color.Parse("#5E81AC"));
 
@@ -209,6 +211,31 @@ public class HeatGrid : Control
         return Math.Max(1, (int)Math.Ceiling((labelHeight + 1) / rowPitch));
     }
 
+    internal static double ResolveRowLabelWidth(
+        IReadOnlyList<HeatRow> rows,
+        double configuredWidth,
+        double totalWidth,
+        IBrush? brush)
+    {
+        if (configuredWidth <= 0 || totalWidth <= 0) return 0;
+
+        var maxAllowed = Math.Clamp(configuredWidth, 0, totalWidth / 3);
+        var maxTextWidth = 0d;
+        for (var i = 0; i < rows.Count; i++)
+        {
+            var label = rows[i]?.Label;
+            if (string.IsNullOrEmpty(label)) continue;
+            var w = MakeText(label, RowLabelFontSize, brush).Width;
+            if (w > maxTextWidth) maxTextWidth = w;
+        }
+
+        if (maxTextWidth <= 0) return 0;
+
+        // 留 1px 安全余量，避免亚像素舍入导致最宽标签误触发省略号
+        var needed = Math.Ceiling(maxTextWidth) + LabelRightGap + 1;
+        return Math.Min(maxAllowed, needed);
+    }
+
     public override void Render(DrawingContext context)
     {
         base.Render(context);
@@ -233,7 +260,8 @@ public class HeatGrid : Control
             return;
         }
 
-        var rowLabelWidth = Math.Clamp(RowLabelWidth, 0, width / 3);
+        var labelBrush = MutedTextBrush ?? TextBrush;
+        var rowLabelWidth = ResolveRowLabelWidth(rows, RowLabelWidth, width, labelBrush);
         var plotWidth = Math.Max(0, width - rowLabelWidth);
         var plotHeight = Math.Max(0, height - ColumnLabelHeight);
         if (plotWidth <= 0 || plotHeight <= 0) return;
@@ -257,19 +285,23 @@ public class HeatGrid : Control
         var rowLabelStep = 1;
         if (rowLabelWidth > 0 && rows.Count > 0)
         {
-            var sampleLabel = MakeText(rows[0].Label, 10, MutedTextBrush ?? TextBrush);
+            var sampleLabel = MakeText(rows[0].Label, RowLabelFontSize, labelBrush);
             rowLabelStep = ComputeRowLabelStep(cellHeight + Gap, sampleLabel.Height);
         }
 
+        var availableTextWidth = Math.Max(1, rowLabelWidth - LabelRightGap);
         for (var row = 0; row < rows.Count; row++)
         {
             var y = offsetY + row * (cellHeight + Gap);
 
             if (rowLabelWidth > 0 && row % rowLabelStep == 0)
             {
-                var text = MakeText(rows[row].Label, 10, MutedTextBrush ?? TextBrush);
-                context.DrawText(text, new Point(rowLabelWidth - text.Width - 6,
-                    y + (cellHeight - text.Height) / 2));
+                var text = MakeText(rows[row].Label, RowLabelFontSize, labelBrush);
+                text.MaxTextWidth = availableTextWidth;
+                text.MaxLineCount = 1;
+                text.TextAlignment = TextAlignment.Right;
+                text.Trimming = TextTrimming.CharacterEllipsis;
+                context.DrawText(text, new Point(0, y + (cellHeight - text.Height) / 2));
             }
 
             for (var column = 0; column < rows[row].Cells.Count; column++)
@@ -397,7 +429,7 @@ public class HeatGrid : Control
         var columnCount = Math.Max(rows.Max(r => r.Cells.Count), ColumnLabels?.Length ?? 0);
         if (columnCount <= 0) return (-1, -1);
 
-        var rowLabelWidth = Math.Clamp(RowLabelWidth, 0, Bounds.Width / 3);
+        var rowLabelWidth = ResolveRowLabelWidth(rows, RowLabelWidth, Bounds.Width, MutedTextBrush ?? TextBrush);
         var plotWidth = Math.Max(0, Bounds.Width - rowLabelWidth);
         var plotHeight = Math.Max(0, Bounds.Height - ColumnLabelHeight);
 

@@ -163,14 +163,18 @@ public class FourTabArchitectureTests
         var dayStart = new DateTime(2026, 12, 18, 0, 0, 0);
         var namedSpans = new List<(DateTime Start, DateTime End, string Name)>
         {
-            (new DateTime(2026, 12, 18, 9, 0, 0), new DateTime(2026, 12, 18, 9, 30, 0), "Weixin"),
-            (new DateTime(2026, 12, 18, 15, 0, 0), new DateTime(2026, 12, 18, 15, 45, 0), "Word")
+            (new DateTime(2026, 12, 18, 9, 0, 0), new DateTime(2026, 12, 18, 9, 30, 0), "Google Chrome"),
+            (new DateTime(2026, 12, 18, 11, 0, 0), new DateTime(2026, 12, 18, 11, 20, 0), "Antigravity"),
+            (new DateTime(2026, 12, 18, 15, 0, 0), new DateTime(2026, 12, 18, 15, 45, 0), "Snipaste")
         };
         var spans = namedSpans.Select(s => (s.Start, s.End)).ToList();
 
         var dayHeat = HeatmapBuilder.Build(0, namedSpans, spans, [], dayStart, dayStart.AddDays(1).AddSeconds(-1));
         Assert.True(dayHeat.HasData);
         Assert.Equal(24, dayHeat.ColumnLabels.Length);
+        Assert.Contains(dayHeat.Rows, r => r.Label == "Google Chrome");
+        Assert.Contains(dayHeat.Rows, r => r.Label == "Antigravity");
+        Assert.Contains(dayHeat.Rows, r => r.Label == "Snipaste");
 
         var weekStart = new DateTime(2026, 12, 14, 0, 0, 0);
         var weekHeat = HeatmapBuilder.Build(1, namedSpans, spans, [], weekStart, weekStart.AddDays(7).AddSeconds(-1));

@@ -117,7 +117,6 @@ public static class HeatmapBuilder
 
         foreach (var (name, values) in rows)
         {
-            var label = ShortenName(name);
             var cells = new List<HeatCell>(24);
             for (var hour = 0; hour < 24; hour++)
             {
@@ -134,7 +133,7 @@ public static class HeatmapBuilder
                 peakName = name;
             }
 
-            result.Add(new HeatRow { Label = label, Cells = cells });
+            result.Add(new HeatRow { Label = name, Cells = cells });
         }
 
         return new HeatmapData
@@ -235,12 +234,6 @@ public static class HeatmapBuilder
             PeakText = $"{peakLabel} · {InsightBuilder.FormatDuration(peakValue)}",
             MaxValue = max
         };
-    }
-
-    private static string ShortenName(string name, int max = 7)
-    {
-        if (string.IsNullOrEmpty(name) || name.Length <= max) return name;
-        return string.Concat(name.AsSpan(0, max), "…");
     }
 
     public static string WeekdayName(int index) => index switch

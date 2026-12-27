@@ -603,7 +603,7 @@
                                  Rows="{Binding Heatmap.Rows}"
                                  ColumnLabels="{Binding Heatmap.ColumnLabels}"
                                  MaxValue="{Binding Heatmap.MaxValue}"
-                                 RowLabelWidth="104"
+                                 RowLabelWidth="156"
                                  SquareCells="{Binding Heatmap.IsCalendar}"
                                  EmptyText="{DynamicResource NoData}"
                                  AccentBrush="{DynamicResource ThemeBrush}"

@@ -544,7 +544,7 @@
                                              Rows="{Binding CurrentInsight.Heatmap.Rows}"
                                              ColumnLabels="{Binding CurrentInsight.Heatmap.ColumnLabels}"
                                              MaxValue="{Binding CurrentInsight.Heatmap.MaxValue}"
-                                             RowLabelWidth="76"
+                                             RowLabelWidth="120"
                                              SquareCells="{Binding CurrentInsight.Heatmap.IsCalendar}"
                                              EmptyText="{DynamicResource NoData}"
                                              AccentBrush="{DynamicResource ThemeBrush}"

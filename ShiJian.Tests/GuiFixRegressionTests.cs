@@ -297,6 +297,63 @@ public class GuiFixRegressionTests
         }
     }
 
+    [AvaloniaFact]
+    public void HeatGrid_ResolveRowLabelWidth_AutoFitsNormalNamesShrinksShortAndCapsLong()
+    {
+        var shortRows = new[]
+        {
+            new HeatRow { Label = "1月", Cells = [new HeatCell { Value = 60 }] },
+            new HeatRow { Label = "12月", Cells = [new HeatCell { Value = 120 }] }
+        };
+        var normalRows = new[]
+        {
+            new HeatRow { Label = "Google Chrome", Cells = [new HeatCell { Value = 60 }] },
+            new HeatRow { Label = "Antigravity", Cells = [new HeatCell { Value = 120 }] },
+            new HeatRow { Label = "Snipaste", Cells = [new HeatCell { Value = 90 }] }
+        };
+        var longRows = new[]
+        {
+            new HeatRow
+            {
+                Label = "VeryLongApplicationProcessNameThatDefinitelyExceedsBudget",
+                Cells = [new HeatCell { Value = 60 }]
+            }
+        };
+
+        var shortWidth = HeatGrid.ResolveRowLabelWidth(shortRows, configuredWidth: 156, totalWidth: 900, Avalonia.Media.Brushes.Gray);
+        var normalWidth = HeatGrid.ResolveRowLabelWidth(normalRows, configuredWidth: 156, totalWidth: 900, Avalonia.Media.Brushes.Gray);
+        var cappedWidth = HeatGrid.ResolveRowLabelWidth(longRows, configuredWidth: 156, totalWidth: 900, Avalonia.Media.Brushes.Gray);
+        var narrowCapped = HeatGrid.ResolveRowLabelWidth(longRows, configuredWidth: 156, totalWidth: 300, Avalonia.Media.Brushes.Gray);
+
+        Assert.True(shortWidth > 0 && shortWidth < 60, $"Expected compact width for short labels, got {shortWidth}");
+        Assert.True(normalWidth > shortWidth && normalWidth < 156, $"Expected auto-fit width for normal app names, got {normalWidth}");
+        Assert.Equal(156, cappedWidth);
+        Assert.Equal(100, narrowCapped);
+
+        var grid = new HeatGrid
+        {
+            Width = 900,
+            Height = 160,
+            Rows = normalRows,
+            ColumnLabels = ["0"],
+            MaxValue = 120,
+            RowLabelWidth = 156,
+            TextBrush = Avalonia.Media.Brushes.Black,
+            MutedTextBrush = Avalonia.Media.Brushes.Gray
+        };
+        var window = new Window { Width = 920, Height = 200, Content = grid };
+        try
+        {
+            window.Show();
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(grid.Bounds.Width >= 800);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
     [Fact]
     public void CategorySearch_FiltersByTrimmedSubstringAliasAndDeduplicatesBlankEntries()
     {
