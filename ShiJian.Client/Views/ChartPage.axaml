@@ -32,8 +32,12 @@
         <Style Selector="Border.statCard.clickable:pointerover">
             <Setter Property="BorderBrush" Value="{DynamicResource ThemeBrush}" />
         </Style>
+        <Style Selector="select|TabSwitch#RankingFilterSwitch">
+            <Setter Property="Height" Value="26" />
+            <Setter Property="Padding" Value="2" />
+        </Style>
         <Style Selector="select|TabSwitch#RankingFilterSwitch select|TabOption">
-            <Setter Property="Padding" Value="9,3" />
+            <Setter Property="Padding" Value="8,2" />
             <Setter Property="FontSize" Value="11" />
         </Style>
         <Style Selector="Button.subtleRow">
@@ -57,24 +61,24 @@
             <Setter Property="Background" Value="{DynamicResource PressedBackgroundBrush}" />
         </Style>
         <Style Selector="Button.moverRow">
-            <Setter Property="Background" Value="{DynamicResource Surface3Brush}" />
-            <Setter Property="BorderBrush" Value="Transparent" />
-            <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="Padding" Value="9,7" />
-            <Setter Property="CornerRadius" Value="{StaticResource RadiusSmall}" />
+            <Setter Property="Background" Value="{DynamicResource HoverBackgroundTransparentBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource DividerSubtleBrush}" />
+            <Setter Property="BorderThickness" Value="0,0,0,1" />
+            <Setter Property="Padding" Value="6,9" />
+            <Setter Property="CornerRadius" Value="0" />
             <Setter Property="HorizontalAlignment" Value="Stretch" />
             <Setter Property="HorizontalContentAlignment" Value="Stretch" />
             <Setter Property="Cursor" Value="Hand" />
         </Style>
         <Style Selector="Button.moverRow /template/ ContentPresenter">
-            <Setter Property="Background" Value="{DynamicResource Surface3Brush}" />
-            <Setter Property="BorderBrush" Value="Transparent" />
-            <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="CornerRadius" Value="{StaticResource RadiusSmall}" />
+            <Setter Property="Background" Value="{DynamicResource HoverBackgroundTransparentBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource DividerSubtleBrush}" />
+            <Setter Property="BorderThickness" Value="0,0,0,1" />
+            <Setter Property="CornerRadius" Value="0" />
         </Style>
         <Style Selector="Button.moverRow:pointerover /template/ ContentPresenter">
-            <Setter Property="Background" Value="{DynamicResource Surface3HoverBrush}" />
-            <Setter Property="BorderBrush" Value="{DynamicResource CardBorderHoverBrush}" />
+            <Setter Property="Background" Value="{DynamicResource HoverBackgroundBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource DividerSubtleBrush}" />
         </Style>
     </UserControl.Styles>
 
@@ -135,25 +139,32 @@
         <!-- ═══ Row 1：4 张紧凑 KPI 卡片 ═══ -->
         <Grid ColumnDefinitions="*,10,*,10,*,10,*">
 
-            <!-- 1. 总使用时长（点击进全部排行） -->
+            <!-- 1. 总使用时长（顶部 28×2.5px 细短标，点击进全部排行） -->
             <Border Grid.Column="0" Classes="statCard clickable"
+                    Padding="0"
                     Tag="all"
                     PointerPressed="OnClickableStatCardPointerPressed"
                     PointerReleased="OnClickableStatCardPointerReleased">
-                <StackPanel Spacing="4">
-                    <Grid ColumnDefinitions="*,Auto">
-                        <StackPanel Orientation="Horizontal" Spacing="5">
-                            <base:Icon IconType="Stopwatch" FontSize="12"
-                                       Foreground="{DynamicResource SubTextBrush}" VerticalAlignment="Center" />
-                            <TextBlock Classes="cardCaption" Text="{DynamicResource CategoryTotalUsage}"
-                                       TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                        </StackPanel>
-                        <base:Icon Grid.Column="1" IconType="ChevronRight" FontSize="10"
-                                   Foreground="{DynamicResource SubTextBrush}" Opacity="0.65"
-                                   VerticalAlignment="Center" />
-                    </Grid>
-                    <TextBlock Classes="statValue" Text="{Binding TotalDurationText}"
-                               TextTrimming="CharacterEllipsis" Margin="0,2,0,0" />
+                <Grid>
+                    <Border HorizontalAlignment="Left" VerticalAlignment="Top"
+                            Margin="16,0,0,0" Width="28" Height="2.5"
+                            CornerRadius="0,0,3,3"
+                            Background="{DynamicResource ThemeBrush}" />
+                    <StackPanel Spacing="5" Margin="16,15,16,14">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <StackPanel Orientation="Horizontal" Spacing="5">
+                                <base:Icon IconType="Stopwatch" FontSize="12"
+                                           Foreground="{DynamicResource SubTextBrush}" VerticalAlignment="Center" />
+                                <TextBlock Classes="cardCaption" Text="{DynamicResource CategoryTotalUsage}"
+                                           TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                            </StackPanel>
+                            <base:Icon Grid.Column="1" IconType="ChevronRight" FontSize="10"
+                                       Foreground="{DynamicResource SubTextBrush}" Opacity="0.65"
+                                       VerticalAlignment="Center" />
+                        </Grid>
+                        <TextBlock Classes="statValue"
+                                   base:DurationText.Value="{Binding TotalDurationText}"
+                                   TextTrimming="CharacterEllipsis" Margin="0,2,0,0" />
                     <StackPanel Orientation="Horizontal" Spacing="5">
                         <base:View Condition="=1" Value="{Binding DiffTotalTimeType}">
                             <StackPanel Orientation="Horizontal" Spacing="3">
@@ -180,7 +191,8 @@
                         <TextBlock Classes="cardCaption num" Text="{Binding TotalDeltaDiffText}"
                                    TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                     </StackPanel>
-                </StackPanel>
+                    </StackPanel>
+                </Grid>
             </Border>
 
             <!-- 2. 峰值时段 / 日均时长 -->
@@ -378,7 +390,7 @@
 
                     <Grid Grid.Row="1" ColumnDefinitions="Auto,*">
                         <Border Grid.Column="0"
-                                Width="222" Height="228"
+                                Width="232" Height="228"
                                 Margin="0,0,10,0"
                                 VerticalAlignment="Center"
                                 IsVisible="{Binding HasRadarData}">
@@ -402,7 +414,7 @@
                                                     ToolTip.Tip="{Binding TooltipText}"
                                                     Command="{Binding $parent[UserControl].((vm:ChartPageViewModel)DataContext).CategoryClickCommand}"
                                                     CommandParameter="{Binding}">
-                                                <Grid ColumnDefinitions="Auto,52,*,Auto,Auto,Auto">
+                                                <Grid ColumnDefinitions="Auto,72,*,Auto,Auto,Auto">
                                                     <base:CategoryIndicator IconFile="{Binding Icon}"
                                                                             ColorHex="{Binding Color}"
                                                                             IconSize="14" DotSize="8"
@@ -525,7 +537,7 @@
                                                                 IsVisible="{Binding HasCategory}"
                                                                 Background="{Binding CategoryBgColor, Converter={StaticResource HexToColor}}"
                                                                 VerticalAlignment="Center">
-                                                            <TextBlock FontSize="10"
+                                                            <TextBlock FontSize="11"
                                                                        Text="{Binding CategoryName}"
                                                                        Foreground="{Binding CategoryColor, Converter={StaticResource HexToColor}}" />
                                                         </Border>
@@ -544,18 +556,18 @@
                                                                Text="{Binding DurationText}"
                                                                Foreground="{DynamicResource DefaultTextBrush}" />
                                                     <StackPanel Orientation="Horizontal" Spacing="5" HorizontalAlignment="Right">
-                                                        <TextBlock FontSize="10.5" FontFeatures="tnum"
+                                                        <TextBlock FontSize="11" FontFeatures="tnum"
                                                                    Text="{Binding ShareText}"
                                                                    Foreground="{DynamicResource SubTextBrush}" />
-                                                        <TextBlock FontSize="10.5" FontWeight="SemiBold" FontFeatures="tnum"
+                                                        <TextBlock FontSize="11" FontWeight="SemiBold" FontFeatures="tnum"
                                                                    Text="{Binding DeltaText}"
                                                                    Foreground="{DynamicResource SuccessBrush}"
                                                                    IsVisible="{Binding IsUp}" />
-                                                        <TextBlock FontSize="10.5" FontFeatures="tnum"
+                                                        <TextBlock FontSize="11" FontFeatures="tnum"
                                                                    Text="{Binding DeltaText}"
                                                                    Foreground="{DynamicResource SubTextBrush}"
                                                                    IsVisible="{Binding IsDown}" />
-                                                        <TextBlock FontSize="10.5" FontFeatures="tnum"
+                                                        <TextBlock FontSize="11" FontFeatures="tnum"
                                                                    Text="{Binding DeltaText}"
                                                                    Foreground="{DynamicResource SubTextBrush}"
                                                                    IsVisible="{Binding IsFlat}" />
@@ -591,7 +603,7 @@
                                  Rows="{Binding Heatmap.Rows}"
                                  ColumnLabels="{Binding Heatmap.ColumnLabels}"
                                  MaxValue="{Binding Heatmap.MaxValue}"
-                                 RowLabelWidth="84"
+                                 RowLabelWidth="104"
                                  SquareCells="{Binding Heatmap.IsCalendar}"
                                  EmptyText="{DynamicResource NoData}"
                                  AccentBrush="{DynamicResource ThemeBrush}"
@@ -623,24 +635,27 @@
                             <ItemsControl ItemsSource="{Binding RisingMovers}" IsVisible="{Binding HasRisingMovers}">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate x:DataType="models:ChartMoverItem">
-                                        <Button Classes="moverRow" Margin="0,0,0,5"
+                                        <Button Classes="moverRow"
                                                 Command="{Binding $parent[UserControl].((vm:ChartPageViewModel)DataContext).OpenEntityDetailCommand}"
                                                 CommandParameter="{Binding}">
                                             <Grid ColumnDefinitions="Auto,*,Auto">
-                                                <base:Img Width="16" Height="16" DecodeWidth="16" Margin="0,0,7,0"
+                                                <base:Img Width="18" Height="18" DecodeWidth="18" Margin="0,0,9,0"
                                                           URL="{Binding Icon}"
                                                           FallbackText="{Binding FallbackText}"
                                                           VerticalAlignment="Center" />
-                                                <TextBlock Grid.Column="1" FontSize="12"
+                                                <TextBlock Grid.Column="1" FontSize="12.5" FontWeight="Medium"
                                                            Text="{Binding Name}"
                                                            TextTrimming="CharacterEllipsis"
                                                            Foreground="{DynamicResource DefaultTextBrush}"
                                                            VerticalAlignment="Center" />
-                                                <TextBlock Grid.Column="2" FontSize="11.5" FontWeight="SemiBold"
-                                                           FontFeatures="tnum" Margin="6,0,0,0"
-                                                           Foreground="{DynamicResource SuccessBrush}"
-                                                           Text="{Binding DeltaText}"
-                                                           VerticalAlignment="Center" />
+                                                <Border Grid.Column="2" CornerRadius="{StaticResource RadiusXs}"
+                                                        Background="{DynamicResource SuccessTintBrush}"
+                                                        Padding="6,2" Margin="8,0,0,0" VerticalAlignment="Center">
+                                                    <TextBlock FontSize="11" FontWeight="SemiBold"
+                                                               FontFeatures="tnum"
+                                                               Foreground="{DynamicResource SuccessBrush}"
+                                                               Text="{Binding DeltaText}" />
+                                                </Border>
                                             </Grid>
                                         </Button>
                                     </DataTemplate>
@@ -665,24 +680,27 @@
                             <ItemsControl ItemsSource="{Binding FallingMovers}" IsVisible="{Binding HasFallingMovers}">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate x:DataType="models:ChartMoverItem">
-                                        <Button Classes="moverRow" Margin="0,0,0,5"
+                                        <Button Classes="moverRow"
                                                 Command="{Binding $parent[UserControl].((vm:ChartPageViewModel)DataContext).OpenEntityDetailCommand}"
                                                 CommandParameter="{Binding}">
                                             <Grid ColumnDefinitions="Auto,*,Auto">
-                                                <base:Img Width="16" Height="16" DecodeWidth="16" Margin="0,0,7,0"
+                                                <base:Img Width="18" Height="18" DecodeWidth="18" Margin="0,0,9,0"
                                                           URL="{Binding Icon}"
                                                           FallbackText="{Binding FallbackText}"
                                                           VerticalAlignment="Center" />
-                                                <TextBlock Grid.Column="1" FontSize="12"
+                                                <TextBlock Grid.Column="1" FontSize="12.5" FontWeight="Medium"
                                                            Text="{Binding Name}"
                                                            TextTrimming="CharacterEllipsis"
                                                            Foreground="{DynamicResource DefaultTextBrush}"
                                                            VerticalAlignment="Center" />
-                                                <TextBlock Grid.Column="2" FontSize="11.5" FontWeight="SemiBold"
-                                                           FontFeatures="tnum" Margin="6,0,0,0"
-                                                           Foreground="{DynamicResource DangerBrush}"
-                                                           Text="{Binding DeltaText}"
-                                                           VerticalAlignment="Center" />
+                                                <Border Grid.Column="2" CornerRadius="{StaticResource RadiusXs}"
+                                                        Background="{DynamicResource DangerTintBrush}"
+                                                        Padding="6,2" Margin="8,0,0,0" VerticalAlignment="Center">
+                                                    <TextBlock FontSize="11" FontWeight="SemiBold"
+                                                               FontFeatures="tnum"
+                                                               Foreground="{DynamicResource DangerBrush}"
+                                                               Text="{Binding DeltaText}" />
+                                                </Border>
                                             </Grid>
                                         </Button>
                                     </DataTemplate>
@@ -751,40 +769,41 @@
                         </Grid>
                     </StackPanel>
 
-                    <!-- 活跃节律分段卡片 -->
-                    <ItemsControl ItemsSource="{Binding RhythmBands}" Margin="-4,2,-4,0">
-                        <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate>
-                                <UniformGrid Rows="1" Columns="{Binding RhythmColumns}" />
-                            </ItemsPanelTemplate>
-                        </ItemsControl.ItemsPanel>
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate x:DataType="models:ChartRhythmBandItem">
-                                <Border Background="{DynamicResource Surface3Brush}"
-                                        CornerRadius="{StaticResource RadiusSmall}"
-                                        Padding="10,8" Margin="4,0">
-                                    <StackPanel Spacing="4">
-                                        <TextBlock FontSize="11" Foreground="{DynamicResource SubTextBrush}"
+                    <!-- 活跃节律（去套娃：顶部 1px 发丝分割线 + 净白分栏） -->
+                    <Border BorderBrush="{DynamicResource DividerSubtleBrush}"
+                            BorderThickness="0,1,0,0"
+                            Padding="0,14,0,0"
+                            Margin="0,6,0,0">
+                        <ItemsControl ItemsSource="{Binding RhythmBands}" Margin="-8,0">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <UniformGrid Rows="1" Columns="{Binding RhythmColumns}" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="models:ChartRhythmBandItem">
+                                    <StackPanel Spacing="5" Margin="8,0">
+                                        <TextBlock FontSize="12" Foreground="{DynamicResource SubTextBrush}"
                                                    Text="{Binding Label}" TextTrimming="CharacterEllipsis" />
-                                        <TextBlock FontSize="13" FontWeight="SemiBold" FontFeatures="tnum"
+                                        <TextBlock FontSize="18" FontWeight="SemiBold" FontFeatures="tnum"
                                                    Foreground="{DynamicResource DefaultTextBrush}"
-                                                   Text="{Binding ValueText}" />
+                                                   base:DurationText.Value="{Binding ValueText}" />
                                         <Grid Height="4">
-                                            <Border CornerRadius="2" Background="{DynamicResource CardBorderBrush}" />
+                                            <Border CornerRadius="2" Background="{DynamicResource Surface3Brush}" />
                                             <base:RatioBar Height="4" CornerRadius="2" MinWidth="3"
                                                            Ratio="{Binding Ratio}"
                                                            BarBrush="{DynamicResource ThemeBrush}" />
                                         </Grid>
-                                        <TextBlock FontSize="10.5" FontFeatures="tnum"
+                                        <TextBlock FontSize="11" FontFeatures="tnum"
                                                    Foreground="{DynamicResource SubTextBrush}"
                                                    Text="{Binding SubText}"
                                                    TextTrimming="CharacterEllipsis"
                                                    IsVisible="{Binding HasSubText}" />
                                     </StackPanel>
-                                </Border>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </Border>
                 </StackPanel>
             </Border>
         </Grid>

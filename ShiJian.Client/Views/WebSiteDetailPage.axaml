@@ -24,16 +24,12 @@
                        Classes="pageTitle" VerticalAlignment="Center" />
         </Grid>
 
-        <!--基本信息-->
-        <Border
-            Background="{DynamicResource CardBgBrush}"
-            BorderBrush="{DynamicResource CardBorderBrush}"
-            BorderThickness="1"
-            CornerRadius="{StaticResource RadiusMedium}"
-            Padding="24,20"
-            ContextMenu="{Binding WebSiteContextMenu}">
-
+        <!--基本信息（Tier 1 焦点主卡：左侧 3px 实体色竖标）-->
+        <Border Classes="cardHero" Padding="0" ContextMenu="{Binding WebSiteContextMenu}">
             <Grid ColumnDefinitions="Auto,*">
+                <Border Grid.Column="0" Width="3" Margin="0,16,0,16" CornerRadius="0,3,3,0"
+                        Background="{Binding EntityAccentColor, Converter={StaticResource HexToColor}}" />
+                <Grid Grid.Column="1" Margin="22,20,24,20" ColumnDefinitions="Auto,*">
 
                 <Border Grid.Column="0" Width="56" Height="56"
                         CornerRadius="8" Margin="0,0,18,0"
@@ -100,7 +96,7 @@
                                        ToolTip.Tip="{DynamicResource WebSiteClassification}"
                                        SelectedItem="{Binding Category,Mode=TwoWay}"
                                        Options="{Binding Categories}"
-                                       Padding="10,0" Height="30" />
+                                       Padding="10,0" Height="32" />
 
                         <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" Margin="0,0,0,4">
                             <TextBlock Text="{DynamicResource EntityThemeColor}"
@@ -108,7 +104,7 @@
                                        Foreground="{DynamicResource SubTextBrush}"
                                        VerticalAlignment="Center" />
                             <base:ColorSelect x:Name="EntityColorSelect"
-                                              Height="30" Width="30"
+                                              Height="32" Width="32"
                                               Color="{Binding SelectedEntityColor, Mode=OneWay}"
                                               OnSelected="OnEntityColorSelected"
                                               ToolTip.Tip="{DynamicResource EntityColorTip}"
@@ -128,29 +124,34 @@
                     </WrapPanel>
                 </StackPanel>
             </Grid>
+            </Grid>
         </Border>
 
-        <!-- ═══ 生涯总览 4 卡 ═══ -->
+        <!-- ═══ 生涯总览 4 卡（首卡取消整圈亮边框，改用顶部 28×2.5px 细短标） ═══ -->
         <Grid ColumnDefinitions="*,10,*,10,*,10,*" Margin="0,12,0,0">
-            <Border Grid.Column="0" Background="{DynamicResource CardBgBrush}"
-                    BorderBrush="{Binding EntityAccentColor, Converter={StaticResource HexToColor}}" BorderThickness="1.2"
-                    CornerRadius="{StaticResource RadiusMedium}" Padding="14,12">
-                <StackPanel Spacing="3">
-                    <TextBlock Text="{DynamicResource LifetimeTotalDuration}" FontSize="11.5"
-                               Foreground="{DynamicResource SubTextBrush}" />
-                    <TextBlock Text="{Binding LifetimeTotalText}" FontSize="20" FontWeight="Bold"
-                               FontFeatures="tnum" Foreground="{Binding EntityAccentColor, Converter={StaticResource HexToColor}}" />
-                    <TextBlock Text="{Binding WebSite.Domain}" FontSize="11"
-                               TextTrimming="CharacterEllipsis"
-                               Foreground="{DynamicResource SubTextBrush}" />
-                </StackPanel>
+            <Border Grid.Column="0" Classes="statCard" Padding="0">
+                <Grid>
+                    <Border HorizontalAlignment="Left" VerticalAlignment="Top"
+                            Margin="16,0,0,0" Width="28" Height="2.5"
+                            CornerRadius="0,0,3,3"
+                            Background="{Binding EntityAccentColor, Converter={StaticResource HexToColor}}" />
+                    <StackPanel Spacing="4" Margin="16,15,16,14">
+                        <TextBlock Text="{DynamicResource LifetimeTotalDuration}" FontSize="12"
+                                   Foreground="{DynamicResource SubTextBrush}" />
+                        <TextBlock base:DurationText.Value="{Binding LifetimeTotalText}" FontSize="22" FontWeight="SemiBold" LetterSpacing="-0.4"
+                                   FontFeatures="tnum" Foreground="{DynamicResource DefaultTextBrush}" />
+                        <TextBlock Text="{Binding WebSite.Domain}" FontSize="11"
+                                   TextTrimming="CharacterEllipsis"
+                                   Foreground="{DynamicResource SubTextBrush}" />
+                    </StackPanel>
+                </Grid>
             </Border>
 
-            <Border Grid.Column="2" Classes="statCard" Padding="14,12">
-                <StackPanel Spacing="3">
-                    <TextBlock Text="{DynamicResource LifetimeActiveDays}" FontSize="11.5"
+            <Border Grid.Column="2" Classes="statCard" Padding="16,15">
+                <StackPanel Spacing="4">
+                    <TextBlock Text="{DynamicResource LifetimeActiveDays}" FontSize="12"
                                Foreground="{DynamicResource SubTextBrush}" />
-                    <TextBlock FontSize="20" FontWeight="Bold" FontFeatures="tnum"
+                    <TextBlock FontSize="22" FontWeight="SemiBold" LetterSpacing="-0.4" FontFeatures="tnum"
                                Foreground="{DynamicResource DefaultTextBrush}">
                         <Run Text="{Binding LifetimeActiveDaysText}" />
                         <Run Text=" " />
@@ -162,20 +163,20 @@
                 </StackPanel>
             </Border>
 
-            <Border Grid.Column="4" Classes="statCard" Padding="14,12">
-                <StackPanel Spacing="3">
-                    <TextBlock Text="{DynamicResource LifetimeLongestDay}" FontSize="11.5"
+            <Border Grid.Column="4" Classes="statCard" Padding="16,15">
+                <StackPanel Spacing="4">
+                    <TextBlock Text="{DynamicResource LifetimeLongestDay}" FontSize="12"
                                Foreground="{DynamicResource SubTextBrush}" />
-                    <TextBlock Text="{Binding LifetimeLongestDayText}" FontSize="20" FontWeight="Bold"
+                    <TextBlock base:DurationText.Value="{Binding LifetimeLongestDayText}" FontSize="22" FontWeight="SemiBold" LetterSpacing="-0.4"
                                FontFeatures="tnum" Foreground="{DynamicResource DefaultTextBrush}" />
                     <TextBlock Text="{Binding LifetimeLongestDayDateText}" FontSize="11" FontFeatures="tnum"
                                Foreground="{DynamicResource SubTextBrush}" />
                 </StackPanel>
             </Border>
 
-            <Border Grid.Column="6" Classes="statCard" Padding="14,12">
-                <StackPanel Spacing="3">
-                    <TextBlock Text="{DynamicResource LifetimeFirstRecorded}" FontSize="11.5"
+            <Border Grid.Column="6" Classes="statCard" Padding="16,15">
+                <StackPanel Spacing="4">
+                    <TextBlock Text="{DynamicResource LifetimeFirstRecorded}" FontSize="12"
                                Foreground="{DynamicResource SubTextBrush}" />
                     <TextBlock Text="{Binding LifetimeFirstDateText}" FontSize="19" FontWeight="SemiBold" LetterSpacing="-0.3"
                                FontFeatures="tnum" Padding="0,2,0,0"

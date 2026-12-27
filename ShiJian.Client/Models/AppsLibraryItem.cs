@@ -42,6 +42,20 @@ public class AppsLibraryItem : ModelBase
 
     public string MergedText => IsMerged ? string.Format(ResourceStrings.MergedItems, MemberCount) : string.Empty;
 
+    public string MetaSummary
+    {
+        get
+        {
+            if (IsMerged)
+            {
+                return string.IsNullOrWhiteSpace(Subtitle)
+                    ? $"{KindLabel} · {MergedText}"
+                    : $"{KindLabel} · {MergedText} · {Subtitle}";
+            }
+            return string.IsNullOrWhiteSpace(Subtitle) ? KindLabel : $"{KindLabel} · {Subtitle}";
+        }
+    }
+
     public double TotalSeconds { get; init; }
 
     public double TodaySeconds { get; init; }

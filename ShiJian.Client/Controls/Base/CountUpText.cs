@@ -109,8 +109,13 @@ public class CountUpText : TextBlock
     {
         _shown = value;
 
-        Text = Kind == ValueKind.Duration
-            ? Time.ToString((int)Math.Round(value))
-            : Math.Round(value).ToString();
+        if (Kind == ValueKind.Duration)
+        {
+            DurationText.ApplyFormatted(this, Time.ToString((int)Math.Round(value)), isCompact: false);
+            return;
+        }
+
+        Inlines?.Clear();
+        Text = Math.Round(value).ToString();
     }
 }

@@ -5,7 +5,7 @@
 
     <ControlTheme x:Key="{x:Type controls:InputBox}" TargetType="controls:InputBox">
         <Setter Property="CornerRadius" Value="{StaticResource RadiusSmall}" />
-        <Setter Property="Height" Value="34" />
+        <Setter Property="Height" Value="32" />
         <Setter Property="IconMargin" Value="5,0,0,0" />
         <Setter Property="IconColor" Value="{DynamicResource SubTextBrush}" />
         <Setter Property="TitleColor" Value="{DynamicResource SubTextBrush}" />
@@ -163,7 +163,7 @@
         <Style Selector="^:focus /template/ Border#BoxBorder">
             <Setter Property="BorderBrush" Value="{DynamicResource ThemeBrush}" />
             <Setter Property="Background" Value="{DynamicResource InputBoxFocusedBgBrush}" />
-            <Setter Property="BoxShadow" Value="0 0 0 2 #26527CE6" />
+            <Setter Property="BoxShadow" Value="0 0 0 2.5 #244C76E0" />
         </Style>
 
         <Style Selector="^[Icon=None] /template/ base|Icon#Icon">

@@ -283,9 +283,9 @@
                         HorizontalAlignment="Left">
                     <Grid>
                         <Border x:Name="Main" Margin="0,0,0,0"
-                                Background="{DynamicResource Surface3Brush}"
-                                HorizontalAlignment="Left" Padding="4,3"
-                                MinHeight="34"
+                                Background="{DynamicResource Surface2Brush}"
+                                HorizontalAlignment="Left" Padding="3,2"
+                                MinHeight="32"
                                 CornerRadius="{StaticResource RadiusSmall}"
                                 BorderBrush="{DynamicResource ButtonBorderBrush}"
                                 BorderThickness="1">
@@ -324,7 +324,7 @@
                                         <base:Icon x:Name="Icon" IconType="Calendar" FontSize="13"
                                                    Foreground="{DynamicResource SubTextBrush}" />
                                         <TextBlock Foreground="{DynamicResource DefaultTextBrush}"
-                                                   FontSize="13" FontWeight="Medium" FontFeatures="tnum"
+                                                   FontSize="12.5" FontWeight="Medium" FontFeatures="tnum"
                                                    Text="{TemplateBinding DateStr}" VerticalAlignment="Center" Margin="6,0,0,0" />
                                     </StackPanel>
                                 </Button>

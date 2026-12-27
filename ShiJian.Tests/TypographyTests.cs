@@ -61,10 +61,13 @@ public class TypographyTests
         Assert.Contains("Inter", i700!.FamilyName);
 
         Assert.True(fm.TryGetGlyphTypeface(new Typeface(noto, FontStyle.Normal, FontWeight.Normal), out var n400));
+        Assert.True(fm.TryGetGlyphTypeface(new Typeface(noto, FontStyle.Normal, FontWeight.Medium), out var n500));
         Assert.True(fm.TryGetGlyphTypeface(new Typeface(noto, FontStyle.Normal, FontWeight.SemiBold), out var n600));
         Assert.Equal("Noto Sans SC", n400!.FamilyName);
+        Assert.Equal("Noto Sans SC", n500!.FamilyName);
         Assert.Equal("Noto Sans SC", n600!.FamilyName);
         Assert.Equal(FontWeight.Normal, n400.Weight);
+        Assert.Equal(FontWeight.Medium, n500.Weight);
         Assert.Equal(FontWeight.SemiBold, n600.Weight);
     }
 
@@ -91,5 +94,26 @@ public class TypographyTests
             AppTypography.FontChanged -= Handler;
             AppTypography.ApplyPreset(original);
         }
+    }
+
+    [AvaloniaFact]
+    public void DurationText_SplitsDurationIntoDigitsAndMutedUnits_AndFallsBackSafely()
+    {
+        var tb = new Avalonia.Controls.TextBlock { FontSize = 22 };
+        Assert.True(ShiJian.Client.Controls.Base.DurationText.ApplyFormatted(tb, "10h55m", isCompact: false));
+        Assert.NotNull(tb.Inlines);
+        Assert.True(tb.Inlines!.Count >= 4);
+
+        Assert.False(ShiJian.Client.Controls.Base.DurationText.ApplyFormatted(tb, "—", isCompact: true));
+        Assert.Equal("—", tb.Text);
+
+        // 回归：从回退文本 "—" 切换回真实时长时，必须清空 Text，避免渲染出 "—8h8m"
+        Assert.True(ShiJian.Client.Controls.Base.DurationText.ApplyFormatted(tb, "8h8m", isCompact: false));
+        Assert.True(string.IsNullOrEmpty(tb.Text));
+        Assert.NotNull(tb.Inlines);
+        Assert.True(tb.Inlines!.Count >= 4);
+
+        Assert.False(ShiJian.Client.Controls.Base.DurationText.ApplyFormatted(tb, "活跃 7 天", isCompact: false));
+        Assert.Equal("活跃 7 天", tb.Text);
     }
 }

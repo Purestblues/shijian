@@ -22,6 +22,24 @@
         <Setter Property="BorderBrush" Value="{DynamicResource CardBorderHoverBrush}" />
     </Style>
 
+    <!-- Tier 1 焦点主卡 (.cardHero) —— 概览总览条 / 详情页身份主卡 -->
+    <Style Selector="Border.cardHero">
+        <Setter Property="Background" Value="{DynamicResource Surface2Brush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="{StaticResource RadiusMedium}" />
+        <Setter Property="BoxShadow" Value="{DynamicResource ElevationCard}" />
+        <Setter Property="ClipToBounds" Value="True" />
+        <Setter Property="Transitions">
+            <Transitions>
+                <BrushTransition Property="BorderBrush" Duration="0:0:0.15" Easing="0.40,0,0.20,1" />
+            </Transitions>
+        </Setter>
+    </Style>
+    <Style Selector="Border.cardHero:pointerover">
+        <Setter Property="BorderBrush" Value="{DynamicResource CardBorderHoverBrush}" />
+    </Style>
+
     <!-- 指标统计卡 (.statCard) —— 全站概览/统计/分类汇总统一骨架 -->
     <Style Selector="Border.statCard">
         <Setter Property="Background" Value="{DynamicResource Surface2Brush}" />
@@ -30,6 +48,7 @@
         <Setter Property="CornerRadius" Value="{StaticResource RadiusMedium}" />
         <Setter Property="BoxShadow" Value="{DynamicResource ElevationCard}" />
         <Setter Property="Padding" Value="16,14" />
+        <Setter Property="ClipToBounds" Value="True" />
         <Setter Property="Transitions">
             <Transitions>
                 <BrushTransition Property="BorderBrush" Duration="0:0:0.15" Easing="0.40,0,0.20,1" />
@@ -94,8 +113,9 @@
     </Style>
 
     <Style Selector="TextBlock.cardTitle">
-        <Setter Property="FontSize" Value="{StaticResource FontSizeMd}" />
+        <Setter Property="FontSize" Value="{StaticResource FontSizeSubhead}" />
         <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="LetterSpacing" Value="-0.15" />
         <Setter Property="Foreground" Value="{DynamicResource DefaultTextBrush}" />
     </Style>
 
@@ -135,7 +155,7 @@
     </Style>
 
     <Style Selector="TextBlock.statValue">
-        <Setter Property="FontSize" Value="{StaticResource FontSizeXxl}" />
+        <Setter Property="FontSize" Value="{StaticResource FontSizeMetric}" />
         <Setter Property="FontWeight" Value="SemiBold" />
         <Setter Property="LetterSpacing" Value="-0.4" />
         <Setter Property="FontFeatures" Value="tnum" />

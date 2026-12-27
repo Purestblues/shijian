@@ -5,11 +5,11 @@
 
 
     <ControlTheme x:Key="{x:Type controls:SettingPanelItem}" TargetType="controls:SettingPanelItem">
-        <Setter Property="CornerRadius" Value="{StaticResource RadiusMedium}" />
+        <Setter Property="CornerRadius" Value="0" />
 
         <Styles>
             <Style Selector="controls|SettingPanelItem /template/ Border#Border">
-                <Setter Property="Background" Value="{DynamicResource Surface3Brush}" />
+                <Setter Property="Background" Value="{DynamicResource HoverBackgroundTransparentBrush}" />
                 <Setter Property="Transitions">
                     <Transitions>
                         <BrushTransition Property="Background" Duration="0:0:0.15" Easing="0.40,0,0.20,1" />
@@ -17,22 +17,22 @@
                 </Setter>
             </Style>
             <Style Selector="controls|SettingPanelItem:pointerover /template/ Border#Border">
-                <Setter Property="Background" Value="{DynamicResource Surface3HoverBrush}" />
+                <Setter Property="Background" Value="{DynamicResource HoverBackgroundBrush}" />
             </Style>
         </Styles>
 
         <Setter Property="Template">
             <ControlTemplate>
-                <Border Padding="14,12"
-                        BorderBrush="{DynamicResource DividerSubtleBrush}"
-                        BorderThickness="1"
+                <Border Padding="20,14"
+                        BorderBrush="Transparent"
+                        BorderThickness="0"
                         x:Name="Border" Classes="setting-panel-item"
                         CornerRadius="{TemplateBinding CornerRadius}">
 
                     <Grid>
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="8*" />
-                            <ColumnDefinition Width="2*" />
+                            <ColumnDefinition Width="7.5*" />
+                            <ColumnDefinition Width="2.5*" />
                         </Grid.ColumnDefinitions>
 
                         <Grid>
@@ -40,7 +40,7 @@
                                         HorizontalAlignment="Left">
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock Text="{TemplateBinding Name}"
-                                               FontSize="14"
+                                               FontSize="13.5"
                                                FontWeight="Medium"
                                                Foreground="{DynamicResource StandardTextBrush}"
                                                VerticalAlignment="Center" />
@@ -52,7 +52,7 @@
                                                 Padding="8,2"
                                                 Margin="6,0,0,0">
                                             <TextBlock Text="Beta"
-                                                       FontSize="10"
+                                                       FontSize="11"
                                                        FontWeight="SemiBold"
                                                        Foreground="{DynamicResource OnBrandBrush}"
                                                        VerticalAlignment="Center" />

@@ -156,4 +156,25 @@ public class ChartColorHelperTests
         Assert.True(lightLums[0] > lightLums[^1]);
         Assert.True(darkLums[^1] > darkLums[0]);
     }
+
+    [Fact]
+    public void TemperForNord_DesaturatesHarshRedAndMaintainsContrast()
+    {
+        var harshRed = Color.Parse("#FF2E12");
+        var temperedLight = Color.Parse(ChartColorHelper.ResolveNordFor("#FF2E12", false, Color.Parse("#EEF1F6")));
+        var temperedDark = Color.Parse(ChartColorHelper.ResolveNordFor("#FF2E12", false, Color.Parse("#161920")));
+
+        static double Sat(Color c)
+        {
+            double max = System.Math.Max(c.R, System.Math.Max(c.G, c.B)) / 255d;
+            double min = System.Math.Min(c.R, System.Math.Min(c.G, c.B)) / 255d;
+            double l = (max + min) / 2d;
+            double d = max - min;
+            return d <= 1e-6 ? 0 : (l > 0.5 ? d / (2d - max - min) : d / (max + min));
+        }
+
+        Assert.True(Sat(temperedLight) < Sat(harshRed) - 0.25);
+        Assert.True(ChartColorHelper.ContrastRatio(temperedLight, Color.Parse("#EEF1F6")) >= ChartColorHelper.TargetContrast);
+        Assert.True(ChartColorHelper.ContrastRatio(temperedDark, Color.Parse("#161920")) >= ChartColorHelper.TargetContrast);
+    }
 }

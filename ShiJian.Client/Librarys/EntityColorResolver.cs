@@ -30,32 +30,32 @@ public static class EntityColorResolver
     private const string FallbackLightAccent = "#5E81AC";
     private const string FallbackDarkAccent = "#88C0D0";
 
-    private static readonly Color LightBackgroundFallback = Color.Parse("#ECEFF4");
-    private static readonly Color DarkBackgroundFallback = Color.Parse("#181A20");
+    private static readonly Color LightBackgroundFallback = Color.Parse("#EEF1F6");
+    private static readonly Color DarkBackgroundFallback = Color.Parse("#161920");
 
     /// <summary>Nord / Everforest 协调色板（用于无图标或单色黑白图标时的确定性兜底）</summary>
     private static readonly string[] EntityFallbackPalette =
     [
-        "#527CE6",
-        "#5E81AC",
-        "#4D968E",
-        "#689D6A",
-        "#8DA101",
-        "#C8834B",
-        "#D08770",
-        "#BF616A",
-        "#B85D82",
+        "#4C76E0",
+        "#5B87B5",
+        "#4E948C",
+        "#5E996B",
+        "#7D914E",
+        "#C49449",
+        "#D07D58",
+        "#C46862",
+        "#B86B8B",
         "#9D7298",
-        "#7E6BC4",
-        "#4A8FE7",
-        "#3B9B96",
-        "#529A74",
-        "#78A55A",
+        "#826DC2",
+        "#4F7FA8",
+        "#3D8C84",
+        "#4E8F5B",
+        "#729963",
         "#B89B4D",
-        "#D99B52",
-        "#C97A63",
-        "#C46D7A",
-        "#6F7BB5"
+        "#CC8A4E",
+        "#B8725A",
+        "#C2666E",
+        "#596A85"
     ];
 
     private static IEntityColorStore? _overrideStore;
@@ -191,11 +191,10 @@ public static class EntityColorResolver
 
     private static string ResolveCalibrated(string rawHex, bool isDark)
     {
-        if (Application.Current != null)
-            return ChartColorHelper.Resolve(rawHex, isSystem: false);
-
-        var bg = isDark ? DarkBackgroundFallback : LightBackgroundFallback;
-        return ChartColorHelper.ResolveFor(rawHex, isSystem: false, bg);
+        var bg = Application.Current != null
+            ? ChartColorHelper.BackgroundColor
+            : (isDark ? DarkBackgroundFallback : LightBackgroundFallback);
+        return ChartColorHelper.ResolveNordFor(rawHex, isSystem: false, bg);
     }
 
     private static string NormalizeRawHex(string raw)

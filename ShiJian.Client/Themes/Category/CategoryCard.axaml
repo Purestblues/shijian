@@ -5,21 +5,18 @@
                     xmlns:models="using:ShiJian.Client.Models.Category">
 
     <!--
-      分类卡片（应用分类 / 网站分类共用，N7）。
-      DataContext 是 Models.Category.CategoryCardModel：Data / Count / Duration / Ratio 等。
-      两种形态：
-        · 紧凑（默认）：200×92 扁卡，图标 28，名称与时长同行
-        · 卡片（IsCard=True）：168×148，图标 40，时长放大、名称独占一行
-      形态由页面在 ListBox 上挂 .card 类名切换（见下方 Style），不换 DataTemplate，
-      所以列表容器不会重建，滚动位置与选中态都不丢。
+      分类卡片（应用分类 / 网站分类共用，方案 A 精修：移除左侧 3px 粗色条，统一柔和着色图标底块与安静空底轨）。
+      两种形态尺寸锁死以保持现有布局与单测契约：
+        · 紧凑（默认）：MinWidth=156, Height=92
+        · 卡片（IsCard=True）：MinWidth=156, Height=148
     -->
     <ControlTheme x:Key="{x:Type controls:CategoryCard}" TargetType="controls:CategoryCard">
         <Setter Property="Background" Value="{DynamicResource CardBgBrush}" />
         <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}" />
         <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="CornerRadius" Value="8" />
-        <Setter Property="Margin" Value="4" />
-        <Setter Property="Padding" Value="12,10" />
+        <Setter Property="CornerRadius" Value="{StaticResource RadiusMedium}" />
+        <Setter Property="Margin" Value="5" />
+        <Setter Property="Padding" Value="12,12" />
         <Setter Property="HorizontalAlignment" Value="Stretch" />
         <Setter Property="MinWidth" Value="156" />
         <Setter Property="Height" Value="92" />
@@ -40,7 +37,7 @@
                 <Setter Property="RenderTransform" Value="translateY(-1px) scale(1)" />
             </Style>
             <Style Selector="controls|CategoryCard:pressed /template/ Border#CardRoot">
-                <Setter Property="RenderTransform" Value="translateY(0px) scale(0.988)" />
+                <Setter Property="RenderTransform" Value="translateY(0px) scale(0.99)" />
             </Style>
         </Styles>
 
@@ -52,19 +49,83 @@
                         BorderBrush="{TemplateBinding BorderBrush}"
                         BorderThickness="{TemplateBinding BorderThickness}"
                         CornerRadius="{TemplateBinding CornerRadius}"
+                        BoxShadow="{DynamicResource ElevationCard}"
                         Padding="{TemplateBinding Padding}">
-                    <Grid ColumnDefinitions="Auto,*">
-                        <Border Grid.Column="0"
-                                Width="3"
-                                CornerRadius="1.5"
-                                Margin="0,1,10,1"
-                                Background="{Binding DisplayColor, Converter={StaticResource HextoColorConverter}}" />
-                        <Grid Grid.Column="1" RowDefinitions="Auto,*,Auto">
-                            <Grid ColumnDefinitions="Auto,*,Auto">
-                                <Grid Width="28" Height="28" VerticalAlignment="Top">
+                    <Grid RowDefinitions="Auto,*,Auto">
+                        <Grid ColumnDefinitions="Auto,*,Auto">
+                            <Grid Width="32" Height="32" VerticalAlignment="Center">
+                                <Border CornerRadius="{StaticResource RadiusSmall}"
+                                        Background="{Binding AccentTintColor, Converter={StaticResource HextoColorConverter}}">
+                                    <base:Img Radius="6" Width="20" Height="20" DecodeWidth="22"
+                                              URL="{Binding IconFile}"
+                                              Foreground="{Binding DisplayColor, Converter={StaticResource HextoColorConverter}}"
+                                              HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                </Border>
+                                <base:View Value="{Binding IsMatchFlag}">
+                                    <Ellipse Width="7" Height="7" Fill="{DynamicResource ThemeBrush}"
+                                             HorizontalAlignment="Right" VerticalAlignment="Top"
+                                             Margin="0,-2,-2,0"
+                                             ToolTip.Tip="{Binding MatchTip}" />
+                                </base:View>
+                            </Grid>
+
+                            <StackPanel Grid.Column="1" Margin="8,0,6,0" VerticalAlignment="Center">
+                                <TextBlock Text="{Binding Name}" FontSize="13" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource StandardTextBrush}"
+                                           TextTrimming="CharacterEllipsis" />
+                                <TextBlock Text="{Binding CountText}" FontSize="11" Margin="0,2,0,0"
+                                           FontFeatures="tnum"
+                                           Foreground="{DynamicResource SubTextBrush}" />
+                            </StackPanel>
+
+                            <TextBlock Grid.Column="2"
+                                       base:DurationText.Value="{Binding DurationText}"
+                                       base:DurationText.IsCompact="True"
+                                       FontSize="13.5" FontWeight="SemiBold"
+                                       FontFeatures="tnum"
+                                       Foreground="{DynamicResource StandardTextBrush}"
+                                       VerticalAlignment="Center" />
+                        </Grid>
+
+                        <Grid Grid.Row="2" ColumnDefinitions="*,Auto" VerticalAlignment="Bottom">
+                            <Border Height="4" CornerRadius="2"
+                                    Background="{DynamicResource Surface3Brush}"
+                                    VerticalAlignment="Center">
+                                <base:RatioBar Height="4" CornerRadius="2" MinWidth="0"
+                                               IsVisible="{Binding HasDuration}"
+                                               Ratio="{Binding Ratio}"
+                                               BarBrush="{Binding DisplayColor,Converter={StaticResource HextoColorConverter}}" />
+                            </Border>
+                            <TextBlock Grid.Column="1" Text="{Binding RatioText}" FontSize="11" Margin="8,0,0,0"
+                                       FontFeatures="tnum"
+                                       IsVisible="{Binding HasDuration}"
+                                       Foreground="{DynamicResource SubTextBrush}" VerticalAlignment="Center" />
+                        </Grid>
+                    </Grid>
+                </Border>
+            </ControlTemplate>
+        </Setter>
+
+        <Style Selector="^[IsCard=True]">
+            <Setter Property="MinWidth" Value="156" />
+            <Setter Property="Height" Value="148" />
+            <Setter Property="Padding" Value="16,14" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border x:Name="CardRoot"
+                            x:DataType="models:CategoryCardModel"
+                            Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="{TemplateBinding CornerRadius}"
+                            BoxShadow="{DynamicResource ElevationCard}"
+                            Padding="{TemplateBinding Padding}">
+                        <Grid RowDefinitions="Auto,Auto,*,Auto">
+                            <Grid ColumnDefinitions="*,Auto">
+                                <Grid Width="38" Height="38" HorizontalAlignment="Left">
                                     <Border CornerRadius="{StaticResource RadiusSmall}"
                                             Background="{Binding AccentTintColor, Converter={StaticResource HextoColorConverter}}">
-                                        <base:Img Radius="6" Width="22" Height="22" DecodeWidth="22"
+                                        <base:Img Radius="6" Width="26" Height="26" DecodeWidth="28"
                                                   URL="{Binding IconFile}"
                                                   Foreground="{Binding DisplayColor, Converter={StaticResource HextoColorConverter}}"
                                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
@@ -77,99 +138,36 @@
                                     </base:View>
                                 </Grid>
 
-                                <StackPanel Grid.Column="1" Margin="8,0,8,0" VerticalAlignment="Center">
-                                    <TextBlock Text="{Binding Name}" FontSize="13" FontWeight="SemiBold"
-                                               Foreground="{DynamicResource StandardTextBrush}"
-                                               TextTrimming="CharacterEllipsis" />
-                                    <TextBlock Text="{Binding CountText}" FontSize="11" Margin="0,2,0,0"
-                                               FontFeatures="tnum"
-                                               Foreground="{DynamicResource SubTextBrush}" />
-                                </StackPanel>
-
-                                <TextBlock Grid.Column="2" Text="{Binding DurationText}"
-                                           FontSize="14" FontWeight="SemiBold"
-                                           FontFeatures="tnum"
-                                           Foreground="{DynamicResource StandardTextBrush}"
-                                           VerticalAlignment="Center" />
-                            </Grid>
-
-                            <Grid Grid.Row="2" ColumnDefinitions="*,Auto" VerticalAlignment="Bottom"
-                                  IsVisible="{Binding HasDuration}">
-                                <Border Height="3" CornerRadius="1.5"
-                                        Background="{DynamicResource DividerSubtleBrush}"
-                                        VerticalAlignment="Center">
-                                    <base:RatioBar Height="3" CornerRadius="1.5" MinWidth="3"
-                                                   Ratio="{Binding Ratio}"
-                                                   BarBrush="{Binding DisplayColor,Converter={StaticResource HextoColorConverter}}" />
-                                </Border>
-                                <TextBlock Grid.Column="1" Text="{Binding RatioText}" FontSize="11" Margin="6,0,0,0"
-                                           FontFeatures="tnum"
-                                           Foreground="{DynamicResource SubTextBrush}" VerticalAlignment="Center" />
-                            </Grid>
-                        </Grid>
-                    </Grid>
-                </Border>
-            </ControlTemplate>
-        </Setter>
-
-        <Style Selector="^[IsCard=True]">
-            <Setter Property="MinWidth" Value="156" />
-            <Setter Property="Height" Value="148" />
-            <Setter Property="Padding" Value="14,12" />
-            <Setter Property="Template">
-                <ControlTemplate>
-                    <Border x:Name="CardRoot"
-                            x:DataType="models:CategoryCardModel"
-                            Background="{TemplateBinding Background}"
-                            BorderBrush="{TemplateBinding BorderBrush}"
-                            BorderThickness="{TemplateBinding BorderThickness}"
-                            CornerRadius="{TemplateBinding CornerRadius}"
-                            Padding="{TemplateBinding Padding}">
-                        <Grid RowDefinitions="Auto,Auto,*,Auto">
-                            <Grid ColumnDefinitions="*,Auto">
-                                <Grid Width="40" Height="40" HorizontalAlignment="Left">
-                                    <Border CornerRadius="{StaticResource RadiusMedium}" Background="{Binding AccentTintColor, Converter={StaticResource HextoColorConverter}}">
-                                        <base:Img Radius="6" Width="30" Height="30" DecodeWidth="30"
-                                                  URL="{Binding IconFile}"
-                                                  Foreground="{Binding DisplayColor, Converter={StaticResource HextoColorConverter}}"
-                                                  HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                    </Border>
-                                    <base:View Value="{Binding IsMatchFlag}">
-                                        <Ellipse Width="8" Height="8" Fill="{DynamicResource ThemeBrush}"
-                                                 HorizontalAlignment="Right" VerticalAlignment="Top"
-                                                 Margin="0,-2,-2,0"
-                                                 ToolTip.Tip="{Binding MatchTip}" />
-                                    </base:View>
-                                </Grid>
-
                                 <TextBlock Grid.Column="1" Text="{Binding CountText}" FontSize="11"
                                            FontFeatures="tnum"
                                            Foreground="{DynamicResource SubTextBrush}"
-                                           VerticalAlignment="Bottom" HorizontalAlignment="Right" />
+                                           VerticalAlignment="Center" HorizontalAlignment="Right" />
                             </Grid>
 
-                            <TextBlock Grid.Row="1" Text="{Binding Name}" FontSize="14" FontWeight="SemiBold"
+                            <TextBlock Grid.Row="1" Text="{Binding Name}" FontSize="14.5" FontWeight="SemiBold"
                                        Margin="0,12,0,0"
                                        Foreground="{DynamicResource StandardTextBrush}"
                                        TextTrimming="CharacterEllipsis" />
 
-                            <TextBlock Grid.Row="2" Text="{Binding DurationText}"
+                            <TextBlock Grid.Row="2"
+                                       base:DurationText.Value="{Binding DurationText}"
                                        FontSize="20" FontWeight="SemiBold"
                                        FontFeatures="tnum"
                                        Foreground="{DynamicResource StandardTextBrush}"
                                        VerticalAlignment="Center" />
 
-                            <Grid Grid.Row="3" ColumnDefinitions="*,Auto" Margin="0,6,0,0"
-                                  IsVisible="{Binding HasDuration}">
+                            <Grid Grid.Row="3" ColumnDefinitions="*,Auto" Margin="0,6,0,0">
                                 <Border Height="4" CornerRadius="2"
-                                        Background="{DynamicResource DividerSubtleBrush}"
+                                        Background="{DynamicResource Surface3Brush}"
                                         VerticalAlignment="Center">
-                                    <base:RatioBar Height="4" CornerRadius="2" MinWidth="3"
+                                    <base:RatioBar Height="4" CornerRadius="2" MinWidth="0"
+                                                   IsVisible="{Binding HasDuration}"
                                                    Ratio="{Binding Ratio}"
                                                    BarBrush="{Binding DisplayColor,Converter={StaticResource HextoColorConverter}}" />
                                 </Border>
-                                <TextBlock Grid.Column="1" Text="{Binding RatioText}" FontSize="11" Margin="6,0,0,0"
+                                <TextBlock Grid.Column="1" Text="{Binding RatioText}" FontSize="11" Margin="8,0,0,0"
                                            FontFeatures="tnum"
+                                           IsVisible="{Binding HasDuration}"
                                            Foreground="{DynamicResource SubTextBrush}" VerticalAlignment="Center" />
                             </Grid>
                         </Grid>

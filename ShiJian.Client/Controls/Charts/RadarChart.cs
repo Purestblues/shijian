@@ -77,7 +77,7 @@ public class RadarChart : Control
         if (Values == null || Values.Count < 3) return;
 
         var center = new Point(Bounds.Width / 2, Bounds.Height / 2);
-        var radius = Math.Min(Bounds.Width, Bounds.Height) / 2 * 0.7;
+        var radius = Math.Min(Bounds.Width, Bounds.Height) / 2 * 0.62;
 
         DrawGrid(context, center, radius);
 
@@ -141,30 +141,26 @@ public class RadarChart : Control
         if (Labels == null || Labels.Count != Values.Count) return;
 
         var typeface = new Typeface(AppTypography.CurrentFontFamily);
-        var brush = ResolveBrush("SubTextBrush", "#5F6E82");
+        var brush = ResolveBrush("SubTextBrush", "#566175");
 
         for (var i = 0; i < Labels.Count; i++)
         {
-            // 计算标签的位置
+            // 计算标签的位置，并严格夹紧在可视范围内防止边缘裁切
             var angle = 2 * Math.PI * i / Values.Count - Math.PI / 2;
             var labelPoint = new Point(
-                center.X + (radius + 25) * Math.Cos(angle),
-                center.Y + (radius + 20) * Math.Sin(angle));
+                center.X + (radius + 18) * Math.Cos(angle),
+                center.Y + (radius + 14) * Math.Sin(angle));
 
-            // 创建格式化文本
             var formattedText = new FormattedText(
                 Labels[i],
                 CultureInfo.CurrentCulture,
                 FlowDirection.LeftToRight,
                 typeface,
-                12,
+                11,
                 brush);
-            // 调整标签位置，使其居中
-            labelPoint = new Point(
-                labelPoint.X - formattedText.Width / 2,
-                labelPoint.Y - formattedText.Height / 2);
-            // 绘制标签
-            context.DrawText(formattedText, labelPoint);
+            var x = Math.Clamp(labelPoint.X - formattedText.Width / 2, 4, Math.Max(4, Bounds.Width - formattedText.Width - 4));
+            var y = Math.Clamp(labelPoint.Y - formattedText.Height / 2, 2, Math.Max(2, Bounds.Height - formattedText.Height - 2));
+            context.DrawText(formattedText, new Point(x, y));
         }
     }
 

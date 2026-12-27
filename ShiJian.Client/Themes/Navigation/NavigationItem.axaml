@@ -16,10 +16,10 @@
 
     <ControlTheme x:Key="{x:Type controls:NavigationItem}"
                   TargetType="controls:NavigationItem">
-        <Setter Property="Height" Value="38" />
-        <Setter Property="Margin" Value="0,2" />
-        <Setter Property="Padding" Value="12,0" />
-        <Setter Property="CornerRadius" Value="{StaticResource RadiusMedium}" />
+        <Setter Property="Height" Value="36" />
+        <Setter Property="Margin" Value="0,1" />
+        <Setter Property="Padding" Value="11,0" />
+        <Setter Property="CornerRadius" Value="{StaticResource RadiusSmall}" />
         <Setter Property="Cursor" Value="Hand" />
         <Setter Property="Foreground" Value="{DynamicResource SubTextBrush}" />
         <Setter Property="FontWeight" Value="Normal" />
@@ -105,9 +105,9 @@
                                    HorizontalAlignment="Center" />
                         <TextBlock x:Name="TitleText"
                                    Grid.Column="1"
-                                   Margin="12,0,0,0"
+                                   Margin="11,0,0,0"
                                    Text="{TemplateBinding Title}"
-                                   FontSize="13"
+                                   FontSize="13.5"
                                    FontWeight="{TemplateBinding FontWeight}"
                                    Foreground="{TemplateBinding Foreground}"
                                    VerticalAlignment="Center"

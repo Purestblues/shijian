@@ -26,14 +26,14 @@ public static class ChartColorHelper
     private const string FallbackColor = "#7E8B9B";
 
     /// <summary>主题色拿不到时的兜底（与 Theme.axaml 的默认 ThemeColor 一致）</summary>
-    private const string FallbackAccent = "#527CE6";
+    private const string FallbackAccent = "#4C76E0";
 
     /// <summary>图形元素的最低对比度（WCAG 2.1 AA 对非文本图形的要求）</summary>
     public const double TargetContrast = 3d;
 
     /// <summary>主题背景拿不到时的浅色 / 深色兜底（与 ThemeServicer 的实色背景一致）</summary>
-    private static readonly Color LightBackground = Color.Parse("#ECEFF4");
-    private static readonly Color DarkBackground = Color.Parse("#181A20");
+    private static readonly Color LightBackground = Color.Parse("#EEF1F6");
+    private static readonly Color DarkBackground = Color.Parse("#161920");
 
     private const int AdjustIterations = 14;
 
@@ -190,6 +190,81 @@ public static class ChartColorHelper
         var idx = Math.Clamp((int)Math.Floor(eased * stops.Length), 0, stops.Length - 1);
         if (level >= 0.999) idx = stops.Length - 1;
         return ramp[stops[idx]];
+    }
+
+    /// <summary>
+    /// 方案 A 低饱和北欧哑光色彩校准：将刺眼荧光/高饱和色收敛到柔和区间，再保证 WCAG ≥ 3:1 对比度。
+    /// </summary>
+    public static string ResolveNordFor(string? color, bool isSystem, Color background)
+    {
+        var isDark = RelativeLuminance(background) < 0.5;
+        if (isSystem)
+            return ToHex(EnsureContrast(ParseOr(AccentHex, FallbackAccent), background));
+
+        var parsed = ParseOr(color, FallbackColor);
+        var tempered = TemperForNord(parsed, isDark);
+        return ToHex(EnsureContrast(tempered, background));
+    }
+
+    /// <summary>
+    /// 柔化高饱和色至北欧哑光色域（保留色相，压缩刺眼饱和度与极端明度）。
+    /// </summary>
+    public static Color TemperForNord(Color color, bool isDark)
+    {
+        RgbToHsl(color, out var h, out var s, out var l);
+        var maxSat = isDark ? 0.56 : 0.52;
+        if (s > maxSat)
+            s = maxSat + (s - maxSat) * 0.10;
+
+        if (s > 0.12)
+        {
+            if (isDark)
+                l = Math.Clamp(l, 0.54, 0.70);
+            else
+                l = Math.Clamp(l, 0.39, 0.56);
+        }
+
+        return HslToRgb(h, s, l);
+    }
+
+    private static void RgbToHsl(Color c, out double h, out double s, out double l)
+    {
+        var r = c.R / 255d;
+        var g = c.G / 255d;
+        var b = c.B / 255d;
+        var max = Math.Max(r, Math.Max(g, b));
+        var min = Math.Min(r, Math.Min(g, b));
+        var d = max - min;
+        l = (max + min) / 2d;
+        if (d <= 1e-6)
+        {
+            h = 0;
+            s = 0;
+            return;
+        }
+        s = l > 0.5 ? d / (2d - max - min) : d / (max + min);
+        if (max == r) h = (g - b) / d + (g < b ? 6d : 0d);
+        else if (max == g) h = (b - r) / d + 2d;
+        else h = (r - g) / d + 4d;
+        h *= 60d;
+    }
+
+    private static Color HslToRgb(double h, double s, double l)
+    {
+        var c = (1d - Math.Abs(2d * l - 1d)) * s;
+        var x = c * (1d - Math.Abs((h / 60d) % 2d - 1d));
+        var m = l - c / 2d;
+        double r, g, b;
+        if (h < 60) { r = c; g = x; b = 0; }
+        else if (h < 120) { r = x; g = c; b = 0; }
+        else if (h < 180) { r = 0; g = c; b = x; }
+        else if (h < 240) { r = 0; g = x; b = c; }
+        else if (h < 300) { r = x; g = 0; b = c; }
+        else { r = c; g = 0; b = x; }
+        return Color.FromRgb(
+            (byte)Math.Clamp((int)Math.Round((r + m) * 255d), 0, 255),
+            (byte)Math.Clamp((int)Math.Round((g + m) * 255d), 0, 255),
+            (byte)Math.Clamp((int)Math.Round((b + m) * 255d), 0, 255));
     }
 
     private static Color EnsureContrast(Color color, Color background)

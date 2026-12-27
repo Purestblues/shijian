@@ -172,8 +172,9 @@
         </Style>
         <Style Selector="Border.cat-pill TextBlock.pill-time">
             <Setter Property="Foreground" Value="{DynamicResource SubTextBrush}" />
-            <Setter Property="FontSize" Value="10" />
+            <Setter Property="FontSize" Value="11" />
             <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="FontFeatures" Value="tnum" />
             <Setter Property="VerticalAlignment" Value="Center" />
             <Setter Property="Margin" Value="5,0,0,0" />
         </Style>
@@ -227,7 +228,7 @@
             <Setter Property="Margin" Value="6,0,16,0" />
         </Style>
         <Style Selector="TextBlock.section-label">
-            <Setter Property="FontSize" Value="10" />
+            <Setter Property="FontSize" Value="11" />
             <Setter Property="FontWeight" Value="SemiBold" />
             <Setter Property="Foreground" Value="{DynamicResource SubTextBrush}" />
             <Setter Property="VerticalAlignment" Value="Center" />
@@ -311,9 +312,9 @@
         <Style Selector="Button.sidebar-search">
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="BorderThickness" Value="0" />
-            <Setter Property="Padding" Value="12,0" />
-            <Setter Property="Height" Value="38" />
-            <Setter Property="CornerRadius" Value="{StaticResource RadiusMedium}" />
+            <Setter Property="Padding" Value="11,0" />
+            <Setter Property="Height" Value="36" />
+            <Setter Property="CornerRadius" Value="{StaticResource RadiusSmall}" />
             <Setter Property="HorizontalAlignment" Value="Stretch" />
             <Setter Property="HorizontalContentAlignment" Value="Stretch" />
             <Setter Property="VerticalContentAlignment" Value="Center" />
@@ -330,7 +331,7 @@
         </Style>
         <Style Selector="Button.sidebar-search /template/ ContentPresenter">
             <Setter Property="Background" Value="{DynamicResource HoverBackgroundTransparentBrush}" />
-            <Setter Property="CornerRadius" Value="{StaticResource RadiusMedium}" />
+            <Setter Property="CornerRadius" Value="{StaticResource RadiusSmall}" />
             <Setter Property="Transitions">
                 <Transitions>
                     <BrushTransition Property="Background" Duration="0:0:0.15" Easing="0.40,0,0.20,1" />
@@ -413,7 +414,7 @@
                                             VerticalAlignment="Center"
                                             IsVisible="{Binding !IsSidebarCollapsed}">
                                         <TextBlock Text="Ctrl+K"
-                                                   FontSize="10"
+                                                   FontSize="11"
                                                    Foreground="{DynamicResource SubTextBrush}" />
                                     </Border>
                                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
@@ -421,8 +422,8 @@
                                                    FontSize="15"
                                                    VerticalAlignment="Center" />
                                         <TextBlock Text="{DynamicResource Search}"
-                                                   FontSize="13"
-                                                   Margin="12,0,0,0"
+                                                   FontSize="13.5"
+                                                   Margin="11,0,0,0"
                                                    VerticalAlignment="Center"
                                                    IsVisible="{Binding !IsSidebarCollapsed}" />
                                     </StackPanel>
@@ -445,7 +446,7 @@
             <Border x:Name="PageHost" Grid.Column="1"
                     Background="{DynamicResource Surface0Brush}"
                     Margin="0,36,0,0"
-                    CornerRadius="8,0,0,0"
+                    CornerRadius="12,0,0,0"
                     BorderThickness="1,1,0,0"
                     BorderBrush="{DynamicResource DividerSubtleBrush}"
                     ClipToBounds="True">
@@ -530,7 +531,7 @@
                                 Command="{Binding CloseCommand}"
                                 ToolTip.Tip="{DynamicResource Close}">
                             <TextBlock Text="esc"
-                                       FontSize="10"
+                                       FontSize="11"
                                        FontWeight="SemiBold"
                                        Foreground="{DynamicResource SubTextBrush}" />
                         </Button>
@@ -565,7 +566,7 @@
                                     <Panel>
                                         <!-- 分组标题 -->
                                         <TextBlock Text="{Binding DisplayName}"
-                                                   FontSize="10"
+                                                   FontSize="11"
                                                    FontWeight="SemiBold"
                                                    Foreground="{DynamicResource SubTextBrush}"
                                                    Margin="14,0,0,0"
@@ -673,7 +674,7 @@
                                                     Classes.badge-web="{Binding Type, Converter={x:Static conv:SearchResultTypeConverter.IsWebConverter}}"
                                                     Classes.badge-cat-app="{Binding Type, Converter={x:Static conv:SearchResultTypeConverter.IsCategoryAppConverter}}"
                                                     Classes.badge-cat-web="{Binding Type, Converter={x:Static conv:SearchResultTypeConverter.IsCategoryWebConverter}}">
-                                                <TextBlock FontSize="9"
+                                                <TextBlock FontSize="11"
                                                            FontWeight="SemiBold"
                                                            Text="{Binding Type, Converter={StaticResource SearchTypeConverter}}" />
                                             </Border>

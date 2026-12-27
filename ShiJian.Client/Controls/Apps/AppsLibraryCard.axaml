@@ -12,9 +12,10 @@
             <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}" />
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="CornerRadius" Value="{StaticResource RadiusMedium}" />
-            <Setter Property="Padding" Value="16,14" />
+            <Setter Property="BoxShadow" Value="{DynamicResource ElevationCard}" />
+            <Setter Property="Padding" Value="18,15" />
             <Setter Property="Margin" Value="5" />
-            <Setter Property="Height" Value="156" />
+            <Setter Property="Height" Value="158" />
             <Setter Property="Cursor" Value="Hand" />
             <Setter Property="RenderTransform" Value="scale(1)" />
             <Setter Property="RenderTransformOrigin" Value="50%,50%" />
@@ -27,7 +28,7 @@
             </Setter>
         </Style>
         <Style Selector="Border.appWideCard:pointerover">
-            <Setter Property="Background" Value="{DynamicResource ListItemCardHoverBgBrush}" />
+            <Setter Property="Background" Value="{DynamicResource CardBgBrush}" />
             <Setter Property="BorderBrush" Value="{DynamicResource ThemeBrush}" />
         </Style>
         <Style Selector="Border.appWideCard:pressed">
@@ -36,85 +37,68 @@
     </UserControl.Styles>
 
     <Border x:Name="CardBorder" Classes="appWideCard">
-        <Grid ColumnDefinitions="0.92*,1,1.08*" ColumnSpacing="14">
+        <Grid ColumnDefinitions="0.92*,1,1.08*" ColumnSpacing="16">
 
-            <!-- 左侧：基本信息 + 轻量分类标签 + 累计/今日 -->
+            <!-- 左侧：清爽单行元信息 + 单枚分类标签 + 分体大数时长 -->
             <Grid Grid.Column="0" RowDefinitions="Auto,Auto,*" MinWidth="0">
                 <Grid Grid.Row="0" ColumnDefinitions="Auto,*" ColumnSpacing="10">
-                    <Border Grid.Column="0" Width="36" Height="36" CornerRadius="9"
+                    <Border Grid.Column="0" Width="34" Height="34" CornerRadius="{StaticResource RadiusSmall}"
                             Background="{DynamicResource Surface3Brush}"
+                            BorderBrush="{DynamicResource DividerSubtleBrush}"
+                            BorderThickness="1"
                             VerticalAlignment="Center">
-                        <base:Img Width="24" Height="24" DecodeWidth="24" Radius="6"
+                        <base:Img Width="22" Height="22" DecodeWidth="24" Radius="5"
                                   URL="{Binding Icon}"
                                   FallbackText="{Binding FallbackText}"
                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
                     </Border>
 
                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2" MinWidth="0">
-                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="5">
-                            <TextBlock Text="{Binding Name}"
-                                       FontSize="13.5" FontWeight="SemiBold"
-                                       Foreground="{DynamicResource DefaultTextBrush}"
-                                       TextTrimming="CharacterEllipsis"
-                                       ToolTip.Tip="{Binding Name}"
-                                       VerticalAlignment="Center" />
-                            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4"
-                                        VerticalAlignment="Center">
-                                <Border Background="{DynamicResource ThemeTintBrush}"
-                                        CornerRadius="4" Padding="5,1"
-                                        IsVisible="{Binding IsMerged}"
-                                        ToolTip.Tip="{Binding MemberTooltip}">
-                                    <TextBlock Text="{Binding MergedText}" FontSize="10"
-                                               Foreground="{DynamicResource ThemeBrush}" />
-                                </Border>
-                                <Border Background="{DynamicResource Surface3Brush}"
-                                        CornerRadius="4" Padding="5,1">
-                                    <TextBlock Text="{Binding KindLabel}" FontSize="10"
-                                               Foreground="{DynamicResource SubTextBrush}" />
-                                </Border>
-                            </StackPanel>
-                        </Grid>
-                        <TextBlock Text="{Binding Subtitle}"
+                        <TextBlock Text="{Binding Name}"
+                                   FontSize="14.5" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource DefaultTextBrush}"
+                                   TextTrimming="CharacterEllipsis"
+                                   ToolTip.Tip="{Binding Name}" />
+                        <TextBlock Text="{Binding MetaSummary}"
                                    FontSize="11"
                                    Foreground="{DynamicResource SubTextBrush}"
                                    TextTrimming="CharacterEllipsis"
-                                   ToolTip.Tip="{Binding Subtitle}" />
+                                   ToolTip.Tip="{Binding MemberTooltip}" />
                     </StackPanel>
                 </Grid>
 
-                <!-- 轻量分类标签（无下拉框，左对齐） -->
                 <base:CategoryTagBadge Grid.Row="1"
-                                       Margin="0,9,0,0"
+                                       Margin="0,10,0,0"
                                        Label="{Binding CategoryName}"
                                        ColorHex="{Binding CategoryColor}"
                                        IconFile="{Binding CategoryIcon}" />
 
-                <!-- 底部：历史累计总时长 + 今日 -->
                 <Grid Grid.Row="2" ColumnDefinitions="*,Auto" Margin="0,10,0,0"
                       VerticalAlignment="Bottom">
                     <StackPanel Grid.Column="0" Spacing="1">
                         <TextBlock Text="{DynamicResource AppsLifetimeTotalLabel}"
-                                   FontSize="10.5"
+                                   FontSize="11"
                                    Foreground="{DynamicResource SubTextBrush}" />
-                        <TextBlock Text="{Binding TotalText}"
+                        <TextBlock base:DurationText.Value="{Binding TotalText}"
                                    FontSize="19" FontWeight="SemiBold" LetterSpacing="-0.3" FontFeatures="tnum"
                                    Foreground="{DynamicResource DefaultTextBrush}" />
                     </StackPanel>
-                    <StackPanel Grid.Column="1" HorizontalAlignment="Right"
-                                VerticalAlignment="Bottom" Spacing="1">
-                        <TextBlock FontSize="11" FontFeatures="tnum"
-                                   Foreground="{DynamicResource SubTextBrush}">
-                            <Run Text="{DynamicResource TodayPrefix}" />
-                            <Run Text=" " />
-                            <Run Text="{Binding TodayText}"
-                                 FontWeight="SemiBold"
-                                 Foreground="{DynamicResource DefaultTextBrush}" />
-                        </TextBlock>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4"
+                                HorizontalAlignment="Right" VerticalAlignment="Bottom">
+                        <TextBlock Text="{DynamicResource TodayPrefix}"
+                                   FontSize="11"
+                                   Foreground="{DynamicResource SubTextBrush}"
+                                   VerticalAlignment="Center" />
+                        <TextBlock base:DurationText.Value="{Binding TodayText}"
+                                   base:DurationText.IsCompact="True"
+                                   FontSize="11.5" FontWeight="SemiBold" FontFeatures="tnum"
+                                   Foreground="{DynamicResource DefaultTextBrush}"
+                                   VerticalAlignment="Center" />
                     </StackPanel>
                 </Grid>
             </Grid>
 
-            <!-- 中间竖线 -->
+            <!-- 中间发丝竖线 -->
             <Border Grid.Column="1" Width="1"
                     Background="{DynamicResource DividerSubtleBrush}"
                     Margin="0,2" />
@@ -126,15 +110,17 @@
                                FontSize="11"
                                Foreground="{DynamicResource SubTextBrush}"
                                VerticalAlignment="Center" />
-                    <TextBlock Grid.Column="1" FontSize="11" FontFeatures="tnum"
-                               Foreground="{DynamicResource SubTextBrush}"
-                               VerticalAlignment="Center">
-                        <Run Text="{DynamicResource AppsPast7DaysPrefix}" />
-                        <Run Text=" " />
-                        <Run Text="{Binding Past7DaysTotalText}"
-                             FontWeight="SemiBold"
-                             Foreground="{DynamicResource DefaultTextBrush}" />
-                    </TextBlock>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                        <TextBlock Text="{DynamicResource AppsPast7DaysPrefix}"
+                                   FontSize="11"
+                                   Foreground="{DynamicResource SubTextBrush}"
+                                   VerticalAlignment="Center" />
+                        <TextBlock base:DurationText.Value="{Binding Past7DaysTotalText}"
+                                   base:DurationText.IsCompact="True"
+                                   FontSize="11.5" FontWeight="SemiBold" FontFeatures="tnum"
+                                   Foreground="{DynamicResource DefaultTextBrush}"
+                                   VerticalAlignment="Center" />
+                    </StackPanel>
                 </Grid>
 
                 <charts:SparklineChart Grid.Row="1"
@@ -142,20 +128,20 @@
                                        Values="{Binding Past7DaysSeconds}"
                                        Labels="{Binding Past7DaysLabels}"
                                        StrokeHex="{Binding SeriesColorHex}"
-                                       TrackBrush="{DynamicResource CardBorderBrush}"
+                                       TrackBrush="{DynamicResource DividerSubtleBrush}"
                                        DotCenterBrush="{DynamicResource CardBgBrush}" />
 
                 <Grid Grid.Row="2" ColumnDefinitions="*,*,*" Margin="2,2,2,0">
                     <TextBlock Grid.Column="0" Text="{Binding SparkStartLabel}"
-                               FontSize="10" FontFeatures="tnum"
+                               FontSize="11" FontFeatures="tnum"
                                Foreground="{DynamicResource SubTextBrush}"
                                HorizontalAlignment="Left" />
                     <TextBlock Grid.Column="1" Text="{Binding SparkMidLabel}"
-                               FontSize="10" FontFeatures="tnum"
+                               FontSize="11" FontFeatures="tnum"
                                Foreground="{DynamicResource SubTextBrush}"
                                HorizontalAlignment="Center" />
                     <TextBlock Grid.Column="2" Text="{Binding SparkEndLabel}"
-                               FontSize="10" FontWeight="SemiBold"
+                               FontSize="11" FontWeight="SemiBold"
                                Foreground="{DynamicResource SubTextBrush}"
                                HorizontalAlignment="Right" />
                 </Grid>

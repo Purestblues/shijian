@@ -25,11 +25,11 @@ public class ThemeServicer : IThemeServicer
         new(ThemeVariant.Default, null, null),
         new(ThemeVariant.Light, null, null),
         new(ThemeVariant.Dark, null, null),
-        new(Azure, "#3B82C4", Color.Parse("#EBF2F7")),
+        new(Azure, "#337BC2", Color.Parse("#EAF2F8")),
     };
 
-    private static readonly Color LightSolid = Color.Parse("#ECEFF4");
-    private static readonly Color DarkSolid = Color.Parse("#181A20");
+    private static readonly Color LightSolid = Color.Parse("#EEF1F6");
+    private static readonly Color DarkSolid = Color.Parse("#161920");
 
     private readonly IAppConfig _appConfig;
 
@@ -98,18 +98,18 @@ public class ThemeServicer : IThemeServicer
         {
             accent = app.Resources.TryGetResource("ThemeColor", actualVariant, out var value)
                 ? value?.ToString()
-                : (isDark ? "#78A0F0" : "#527CE6");
+                : (isDark ? "#7BA3F5" : "#4C76E0");
         }
         else if (definition.LockedAccent is null &&
-                 string.Equals(accent, "#527CE6", StringComparison.OrdinalIgnoreCase) &&
-                 isDark)
+                 (string.Equals(accent, "#527CE6", StringComparison.OrdinalIgnoreCase) ||
+                  string.Equals(accent, "#4C76E0", StringComparison.OrdinalIgnoreCase)))
         {
-            accent = "#78A0F0";
+            accent = isDark ? "#7BA3F5" : "#4C76E0";
         }
 
         if (!Color.TryParse(accent, out var accentColor))
         {
-            accent = isDark ? "#78A0F0" : "#527CE6";
+            accent = isDark ? "#7BA3F5" : "#4C76E0";
             accentColor = Color.Parse(accent);
         }
 
@@ -135,7 +135,7 @@ public class ThemeServicer : IThemeServicer
     {
         var isAzure = variant == Azure;
         var accentBrush = new SolidColorBrush(accentColor);
-        var tintAlpha = isDark ? (byte)0x26 : (byte)0x24;
+        var tintAlpha = isDark ? (byte)0x26 : (byte)0x1F;
         var tintBrush = new SolidColorBrush(
             Color.FromArgb(tintAlpha, accentColor.R, accentColor.G, accentColor.B));
         var pillColor = ResolvePillColor(accentColor, isDark, isAzure);
@@ -194,27 +194,27 @@ public class ThemeServicer : IThemeServicer
 
     private static Color ResolvePillColor(Color accentColor, bool isDark, bool isAzure)
     {
-        if (isAzure) return Color.Parse("#CDE2F5");
-        if (!isDark && accentColor == Color.Parse("#527CE6")) return Color.Parse("#D2DEF5");
-        if (isDark && accentColor == Color.Parse("#78A0F0")) return Color.Parse("#2A3856");
-        var surface = isDark ? Color.Parse("#21252E") : Avalonia.Media.Colors.White;
+        if (isAzure) return Color.Parse("#CCE2F6");
+        if (!isDark && (accentColor == Color.Parse("#4C76E0") || accentColor == Color.Parse("#527CE6"))) return Color.Parse("#D9E4FA");
+        if (isDark && (accentColor == Color.Parse("#7BA3F5") || accentColor == Color.Parse("#78A0F0"))) return Color.Parse("#263552");
+        var surface = isDark ? Color.Parse("#1E222B") : Avalonia.Media.Colors.White;
         return BlendColor(surface, accentColor, isDark ? 0.24 : 0.16);
     }
 
     private static Color ResolveListHoverColor(Color accentColor, bool isDark, bool isAzure)
     {
-        if (isAzure) return Color.Parse("#BFD8EE");
-        if (!isDark && accentColor == Color.Parse("#527CE6")) return Color.Parse("#C5D5F2");
-        if (isDark && accentColor == Color.Parse("#78A0F0")) return Color.Parse("#324367");
-        var surface = isDark ? Color.Parse("#21252E") : Avalonia.Media.Colors.White;
+        if (isAzure) return Color.Parse("#BCD8F2");
+        if (!isDark && (accentColor == Color.Parse("#4C76E0") || accentColor == Color.Parse("#527CE6"))) return Color.Parse("#C9D8F7");
+        if (isDark && (accentColor == Color.Parse("#7BA3F5") || accentColor == Color.Parse("#78A0F0"))) return Color.Parse("#2F4164");
+        var surface = isDark ? Color.Parse("#1E222B") : Avalonia.Media.Colors.White;
         return BlendColor(surface, accentColor, isDark ? 0.30 : 0.22);
     }
 
     private static Color ResolveWebBadgeForeground(Color accentColor, bool isDark, bool isAzure)
     {
-        if (isAzure) return Color.Parse("#2C68A3");
-        if (!isDark && accentColor == Color.Parse("#527CE6")) return Color.Parse("#3E67CE");
-        if (isDark && accentColor == Color.Parse("#78A0F0")) return Color.Parse("#8DB1F6");
+        if (isAzure) return Color.Parse("#1F5B97");
+        if (!isDark && (accentColor == Color.Parse("#4C76E0") || accentColor == Color.Parse("#527CE6"))) return Color.Parse("#345AC2");
+        if (isDark && (accentColor == Color.Parse("#7BA3F5") || accentColor == Color.Parse("#78A0F0"))) return Color.Parse("#A8C4FB");
         var target = isDark ? Avalonia.Media.Colors.White : Avalonia.Media.Colors.Black;
         return BlendColor(accentColor, target, 0.22);
     }

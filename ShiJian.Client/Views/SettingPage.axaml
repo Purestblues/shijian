@@ -49,21 +49,18 @@
                                                IncludeGroups="采集与统计|Tracking" />
 
                     <!-- 网站统计监听端口 -->
-                    <Border Background="{DynamicResource CardBgBrush}"
-                            CornerRadius="{StaticResource RadiusMedium}"
-                            BorderBrush="{DynamicResource CardBorderBrush}"
-                            BorderThickness="1">
-                        <StackPanel Margin="15,14,15,14" Spacing="4">
+                    <Border Classes="card" Padding="20,16">
+                        <StackPanel Spacing="4">
                             <TextBlock Text="{DynamicResource WebSocketPortLabel}" Classes="cardTitle" />
                             <TextBlock Text="{DynamicResource WebSocketPortDesc}" Classes="caption"
                                        TextWrapping="Wrap" />
                             <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,8,0,0">
-                                <TextBox Width="120"
+                                <TextBox Width="120" Height="32"
                                          Text="{Binding WebSocketPortText,Mode=TwoWay}"
                                          Watermark="8908" />
                                 <Btn:Button Content="{DynamicResource Save}"
                                             Command="{Binding SaveWebSocketPortCommand}"
-                                            Height="30" Padding="14,0" />
+                                            Height="32" Padding="14,0" />
                             </StackPanel>
                             <TextBlock Text="{Binding WebSocketPortError}"
                                        IsVisible="{Binding HasWebSocketPortError}"
@@ -73,11 +70,8 @@
                     </Border>
 
                     <!-- 浏览器扩展加载引导 -->
-                    <Border Background="{DynamicResource CardBgBrush}"
-                            CornerRadius="{StaticResource RadiusMedium}"
-                            BorderBrush="{DynamicResource CardBorderBrush}"
-                            BorderThickness="1">
-                        <StackPanel Margin="15,14,15,14" Spacing="8">
+                    <Border Classes="card" Padding="20,16">
+                        <StackPanel Spacing="8">
                             <StackPanel Spacing="3">
                                 <TextBlock Text="{DynamicResource BrowserExtCardTitle}" Classes="cardTitle" />
                                 <TextBlock Text="{DynamicResource BrowserExtCardDesc}" Classes="caption"
@@ -118,11 +112,8 @@
                     </Border>
 
                     <!-- 默认浏览器（N2）：历史站点记录没有浏览器标识时归给它 -->
-                    <Border Background="{DynamicResource CardBgBrush}"
-                            CornerRadius="{StaticResource RadiusMedium}"
-                            BorderBrush="{DynamicResource CardBorderBrush}"
-                            BorderThickness="1">
-                        <StackPanel Margin="15,14,15,14" Spacing="3">
+                    <Border Classes="card" Padding="20,16">
+                        <StackPanel Spacing="3">
                             <TextBlock Text="{DynamicResource DefaultBrowser}" Classes="cardTitle" />
                             <TextBlock Text="{DynamicResource DefaultBrowserDesc}" Classes="caption"
                                        TextWrapping="Wrap" />
@@ -130,27 +121,21 @@
                                            HorizontalAlignment="Left"
                                            SelectedItem="{Binding SelectedBrowser,Mode=TwoWay}"
                                            Options="{Binding BrowserOptions}"
-                                           Padding="10,0" Height="30" />
+                                           Padding="10,0" Height="32" />
                         </StackPanel>
                     </Border>
 
                     <SettingPanel:SettingPanel Data="{Binding BehaviorSettings,Mode=TwoWay}" />
 
-                    <!-- 全局快捷键 -->
-                    <Border Background="{DynamicResource Surface2Brush}"
-                            CornerRadius="{StaticResource RadiusMedium}"
-                            BorderBrush="{DynamicResource CardBorderBrush}"
-                            BorderThickness="1"
-                            Padding="12">
-                        <StackPanel Spacing="8">
+                    <!-- 全局快捷键（去套娃：单外卡 + 内缩 1px 发丝分割线） -->
+                    <Border Classes="card" Padding="0" ClipToBounds="True">
+                        <StackPanel Spacing="0">
                             <StackPanel.Styles>
                                 <Style Selector="Border.shortcut-row">
                                     <Setter Property="Margin" Value="0" />
-                                    <Setter Property="Padding" Value="14,12" />
-                                    <Setter Property="Background" Value="{DynamicResource Surface3Brush}" />
-                                    <Setter Property="BorderBrush" Value="{DynamicResource DividerSubtleBrush}" />
-                                    <Setter Property="BorderThickness" Value="1" />
-                                    <Setter Property="CornerRadius" Value="{StaticResource RadiusMedium}" />
+                                    <Setter Property="Padding" Value="20,14" />
+                                    <Setter Property="Background" Value="{DynamicResource HoverBackgroundTransparentBrush}" />
+                                    <Setter Property="BorderThickness" Value="0" />
                                     <Setter Property="Transitions">
                                         <Transitions>
                                             <BrushTransition Property="Background" Duration="0:0:0.15" Easing="0.40,0,0.20,1" />
@@ -158,13 +143,13 @@
                                     </Setter>
                                 </Style>
                                 <Style Selector="Border.shortcut-row:pointerover">
-                                    <Setter Property="Background" Value="{DynamicResource Surface3HoverBrush}" />
+                                    <Setter Property="Background" Value="{DynamicResource HoverBackgroundBrush}" />
                                 </Style>
                                 <Style Selector="Grid.shortcut-row-grid">
                                     <Setter Property="Margin" Value="0" />
                                 </Style>
                                 <Style Selector="TextBlock.shortcut-title">
-                                    <Setter Property="FontSize" Value="14" />
+                                    <Setter Property="FontSize" Value="13.5" />
                                     <Setter Property="FontWeight" Value="Medium" />
                                     <Setter Property="Foreground" Value="{DynamicResource StandardTextBrush}" />
                                 </Style>
@@ -193,6 +178,8 @@
                                 </Grid>
                             </Border>
 
+                            <Border Height="1" Margin="20,0" Background="{DynamicResource DividerSubtleBrush}" />
+
                             <!-- 行 2：搜索 -->
                             <Border Classes="shortcut-row">
                                 <Grid Classes="shortcut-row-grid" ColumnDefinitions="*,Auto">
@@ -210,6 +197,8 @@
                                                              Value="{Binding SearchShortcut, Mode=TwoWay}" />
                                 </Grid>
                             </Border>
+
+                            <Border Height="1" Margin="20,0" Background="{DynamicResource DividerSubtleBrush}" />
 
                             <!-- 行 3：返回上一页 -->
                             <Border Classes="shortcut-row">
@@ -232,22 +221,16 @@
                     </Border>
                 </StackPanel>
 
-                <!-- Tab 3：数据 -->
+                <!-- Tab 3：数据（去套娃：单外卡 + 内缩 1px 发丝分割线） -->
                 <StackPanel x:Name="TabPanelData" IsVisible="False" Spacing="16">
-                    <Border Background="{DynamicResource Surface2Brush}"
-                            CornerRadius="{StaticResource RadiusMedium}"
-                            BorderBrush="{DynamicResource CardBorderBrush}"
-                            BorderThickness="1"
-                            Padding="12">
-                        <StackPanel Spacing="8">
+                    <Border Classes="card" Padding="0" ClipToBounds="True">
+                        <StackPanel Spacing="0">
                             <StackPanel.Styles>
                                 <Style Selector="Border.data-row">
                                     <Setter Property="Margin" Value="0" />
-                                    <Setter Property="Padding" Value="14,12" />
-                                    <Setter Property="Background" Value="{DynamicResource Surface3Brush}" />
-                                    <Setter Property="BorderBrush" Value="{DynamicResource DividerSubtleBrush}" />
-                                    <Setter Property="BorderThickness" Value="1" />
-                                    <Setter Property="CornerRadius" Value="{StaticResource RadiusMedium}" />
+                                    <Setter Property="Padding" Value="20,14" />
+                                    <Setter Property="Background" Value="{DynamicResource HoverBackgroundTransparentBrush}" />
+                                    <Setter Property="BorderThickness" Value="0" />
                                     <Setter Property="Transitions">
                                         <Transitions>
                                             <BrushTransition Property="Background" Duration="0:0:0.15" Easing="0.40,0,0.20,1" />
@@ -255,13 +238,13 @@
                                     </Setter>
                                 </Style>
                                 <Style Selector="Border.data-row:pointerover">
-                                    <Setter Property="Background" Value="{DynamicResource Surface3HoverBrush}" />
+                                    <Setter Property="Background" Value="{DynamicResource HoverBackgroundBrush}" />
                                 </Style>
                                 <Style Selector="Grid.data-row-grid">
                                     <Setter Property="Margin" Value="0" />
                                 </Style>
                                 <Style Selector="TextBlock.data-title">
-                                    <Setter Property="FontSize" Value="14" />
+                                    <Setter Property="FontSize" Value="13.5" />
                                     <Setter Property="FontWeight" Value="SemiBold" />
                                     <Setter Property="Foreground" Value="{DynamicResource DefaultTextBrush}" />
                                 </Style>
@@ -292,6 +275,8 @@
                                 </Grid>
                             </Border>
 
+                            <Border Height="1" Margin="20,0" Background="{DynamicResource DividerSubtleBrush}" />
+
                             <!-- 导出完整备份 (.shijian-backup) -->
                             <Border Classes="data-row">
                                 <Grid Classes="data-row-grid" ColumnDefinitions="*,Auto" ColumnSpacing="20">
@@ -305,6 +290,8 @@
                                 </Grid>
                             </Border>
 
+                            <Border Height="1" Margin="20,0" Background="{DynamicResource DividerSubtleBrush}" />
+
                             <!-- 导入备份 (.shijian-backup) -->
                             <Border Classes="data-row">
                                 <Grid Classes="data-row-grid" ColumnDefinitions="*,Auto" ColumnSpacing="20">
@@ -317,6 +304,8 @@
                                                 Command="{Binding ImportBackupCommand}" />
                                 </Grid>
                             </Border>
+
+                            <Border Height="1" Margin="20,0" Background="{DynamicResource DividerSubtleBrush}" />
 
                             <!-- 可选表格导出 (CSV) -->
                             <Border Classes="data-row">
@@ -340,6 +329,8 @@
                                     </StackPanel>
                                 </StackPanel>
                             </Border>
+
+                            <Border Height="1" Margin="20,0" Background="{DynamicResource DividerSubtleBrush}" />
 
                             <!-- 删除数据 -->
                             <Border Classes="data-row">

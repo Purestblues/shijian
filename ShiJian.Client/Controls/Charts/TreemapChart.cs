@@ -171,10 +171,10 @@ public class TreemapChart : Control
         _rects = TreemapLayout.ComputeSquarified(items, new Rect(0, 0, width, height));
         var selectedKey = SelectedKey;
         var hasSelection = !string.IsNullOrEmpty(selectedKey);
-        var hoverBrush = new SolidColorBrush(Color.FromArgb(26, 255, 255, 255));
-        var dimBrush = new SolidColorBrush(Color.FromArgb(64, 15, 20, 28));
+        var hoverBrush = new SolidColorBrush(Color.FromArgb(22, 255, 255, 255));
+        var dimBrush = new SolidColorBrush(Color.FromArgb(72, 22, 25, 32));
         var innerWhitePen = new Pen(Brushes.White, 2);
-        var outerAccentPen = new Pen(AccentBrush ?? new SolidColorBrush(Color.Parse("#527CE6")), 2);
+        var outerAccentPen = new Pen(AccentBrush ?? new SolidColorBrush(Color.Parse("#4C76E0")), 2);
 
         for (var i = 0; i < _rects.Count; i++)
         {
@@ -299,11 +299,13 @@ public class TreemapChart : Control
 
     private SolidColorBrush GetTileBrush(string? hex)
     {
-        var key = string.IsNullOrWhiteSpace(hex) ? "#527CE6" : hex;
+        var key = string.IsNullOrWhiteSpace(hex) ? "#4C76E0" : hex;
         if (_brushCache.TryGetValue(key, out var cached)) return cached;
 
-        var color = Color.TryParse(key, out var parsed) ? parsed : Color.Parse("#527CE6");
-        var brush = new SolidColorBrush(color);
+        var parsed = Color.TryParse(key, out var p) ? p : Color.Parse("#4C76E0");
+        var isDark = ChartColorHelper.RelativeLuminance(ChartColorHelper.BackgroundColor) < 0.5;
+        var tempered = ChartColorHelper.TemperForNord(parsed, isDark);
+        var brush = new SolidColorBrush(tempered);
         _brushCache[key] = brush;
         return brush;
     }
@@ -313,11 +315,11 @@ public class TreemapChart : Control
         if (box.Width < 52 || box.Height < 28) return;
 
         var useDarkText = RelativeLuminance(fillColor) > 0.56;
-        var primaryColor = useDarkText ? Color.Parse("#1E2430") : Colors.White;
-        var secondaryColor = useDarkText ? Color.FromArgb(210, 30, 36, 48) : Color.FromArgb(230, 255, 255, 255);
+        var primaryColor = useDarkText ? Color.Parse("#242B38") : Colors.White;
+        var secondaryColor = useDarkText ? Color.FromArgb(210, 36, 43, 56) : Color.FromArgb(230, 255, 255, 255);
 
-        var padX = 8d;
-        var padY = 6d;
+        var padX = 10d;
+        var padY = 8d;
         var maxTextWidth = Math.Max(10, box.Width - padX * 2);
 
         var nameTypeface = new Typeface(AppTypography.CurrentFontFamily, FontStyle.Normal, FontWeight.SemiBold);
@@ -326,7 +328,7 @@ public class TreemapChart : Control
             CultureInfo.CurrentUICulture,
             FlowDirection.LeftToRight,
             nameTypeface,
-            12,
+            12.5,
             new SolidColorBrush(primaryColor))
         {
             MaxTextWidth = maxTextWidth,

@@ -3,52 +3,52 @@
    大圆角阶梯。强调色取天蓝（避开客户端图表的珊瑚红与绿，也避开窗口交通灯三色）。 */
 
 :root {
-  /* 画布分层：窗口 → 画布 → 卡片 */
-  --desk: #E5E9F0;
-  --canvas: #ECEFF4;
+  /* 画布分层：窗口 → 画布 → 卡片 (方案 A Nord Frost Refined) */
+  --desk: #E6EBF2;
+  --canvas: #EEF1F6;
   --card: #FFFFFF;
-  --card-inset: #F2F4F8;
-  --hover: #E1E7EF;
+  --card-inset: #F4F6FA;
+  --hover: #E6EBF2;
 
   /* 线只做分隔，不参与分层 */
-  --line: #E0E5EE;
-  --line-strong: #D0D7E4;
+  --line: #DCE2EC;
+  --line-strong: #C5CFE0;
 
-  /* 文本 (Nord Polar Night 墨色梯度) */
-  --text: #2E3440;
-  --text-2: #4C566A;
-  --text-3: #677389;
-  --text-4: #8F9BB0;
+  /* 文本 (Nord Polar Night Refined 墨色梯度) */
+  --text: #242B38;
+  --text-2: #566175;
+  --text-3: #7B869B;
+  --text-4: #9BA5B8;
 
-  /* 强调：矢车菊蓝 Cornflower Frost (与桌面客户端同源) */
-  --accent: #527CE6;
-  --accent-hover: #426BD6;
+  /* 强调：矢车菊蓝 Refined Cornflower Frost (与桌面客户端同源) */
+  --accent: #4C76E0;
+  --accent-hover: #3D66CF;
   --accent-fg: #FFFFFF;
-  --accent-quiet: #E7EFF8;
-  --accent-2: #81A1C1;
-  --accent-3: #88C0D0;
-  --accent-4: #D8DEE9;
+  --accent-quiet: #E6EEFC;
+  --accent-2: #826DC2;
+  --accent-3: #5B87B5;
+  --accent-4: #DCE2EC;
 
-  /* 语义：Nord Aurora 柔和语义色 */
-  --ok: #4D9E6E;
-  --ok-deep: #3A8258;
-  --ok-quiet: #E8F3EC;
-  --warn: #B67B33;
+  /* 语义：Nord Aurora Refined 柔和语义色 */
+  --ok: #4E8F5B;
+  --ok-deep: #3B7347;
+  --ok-quiet: #E7F2E9;
+  --warn: #B88038;
   --warn-quiet: #F7EFE2;
-  --idle: #C5CEDB;
-  --idle-quiet: #E9EEF4;
-  --err: #BF616A;
-  --err-quiet: #F8EBED;
+  --idle: #C5CFE0;
+  --idle-quiet: #EAEFF6;
+  --err: #B95862;
+  --err-quiet: #F7EAEB;
 
-  --code-bg: #F0F3F7;
+  --code-bg: #F0F3F8;
 
   /* 分段控件选中药丸：必须比槽亮，不能复用 --card（深色下它比槽暗） */
   --seg-active: #FFFFFF;
 
-  /* 圆角阶梯：4 / 6 / 8 / 12 (与桌面端 Token 对齐) */
+  /* 圆角阶梯：6 / 10 / 10 / 12 (与桌面端 Token 对齐) */
   --r-control: 6px;
   --r-tile: 8px;
-  --r-card: 8px;
+  --r-card: 10px;
   --r-canvas: 12px;
 
   /* 桌面客户端设计系统标准别名 */
@@ -79,41 +79,41 @@
   :root:not([data-theme='light']) {
     color-scheme: dark;
 
-    --desk: #13151A;
-    --canvas: #181A20;
-    --card: #21252E;
-    --card-inset: #282D38;
-    --hover: #2E3440;
+    --desk: #111319;
+    --canvas: #161920;
+    --card: #1E222B;
+    --card-inset: #252A36;
+    --hover: #2B313F;
 
-    --line: #2D3340;
-    --line-strong: #3B4252;
+    --line: #2A303E;
+    --line-strong: #3A4254;
 
-    --text: #ECEFF4;
-    --text-2: #B8C2D1;
-    --text-3: #8893A6;
-    --text-4: #657084;
+    --text: #EDF0F5;
+    --text-2: #9DA8BC;
+    --text-3: #727E94;
+    --text-4: #5E687B;
 
-    --accent: #78A0F0;
-    --accent-hover: #8EB0F5;
-    --accent-fg: #181A20;
-    --accent-quiet: #1E2A42;
-    --accent-2: #81A1C1;
-    --accent-3: #5E81AC;
+    --accent: #7BA3F5;
+    --accent-hover: #90B3F8;
+    --accent-fg: #0F141D;
+    --accent-quiet: #263552;
+    --accent-2: #A494DE;
+    --accent-3: #5B87B5;
     --accent-4: #2E3B56;
 
-    --ok: #A3BE8C;
-    --ok-deep: #B5CC9E;
-    --ok-quiet: #1D2B22;
-    --warn: #EBCB8B;
+    --ok: #8EB889;
+    --ok-deep: #A5CBA1;
+    --ok-quiet: #1E2B20;
+    --warn: #DFBE7D;
     --warn-quiet: #2D2618;
     --idle: #434C5E;
     --idle-quiet: #252A34;
-    --err: #BF616A;
+    --err: #D87780;
     --err-quiet: #2E1D21;
 
     --code-bg: #1B1F27;
 
-    --seg-active: #333A48;
+    --seg-active: #2B313F;
 
     --sh-1: 0 1px 2px rgb(0 0 0 / 22%);
     --sh-card: 0 1px 2px rgb(0 0 0 / 26%);
@@ -126,41 +126,41 @@
 :root[data-theme='dark'] {
   color-scheme: dark;
 
-  --desk: #13151A;
-  --canvas: #181A20;
-  --card: #21252E;
-  --card-inset: #282D38;
-  --hover: #2E3440;
+  --desk: #111319;
+  --canvas: #161920;
+  --card: #1E222B;
+  --card-inset: #252A36;
+  --hover: #2B313F;
 
-  --line: #2D3340;
-  --line-strong: #3B4252;
+  --line: #2A303E;
+  --line-strong: #3A4254;
 
-  --text: #ECEFF4;
-  --text-2: #B8C2D1;
-  --text-3: #8893A6;
-  --text-4: #657084;
+  --text: #EDF0F5;
+  --text-2: #9DA8BC;
+  --text-3: #727E94;
+  --text-4: #5E687B;
 
-  --accent: #78A0F0;
-  --accent-hover: #8EB0F5;
-  --accent-fg: #181A20;
-  --accent-quiet: #1E2A42;
-  --accent-2: #81A1C1;
-  --accent-3: #5E81AC;
+  --accent: #7BA3F5;
+  --accent-hover: #90B3F8;
+  --accent-fg: #0F141D;
+  --accent-quiet: #263552;
+  --accent-2: #A494DE;
+  --accent-3: #5B87B5;
   --accent-4: #2E3B56;
 
-  --ok: #A3BE8C;
-  --ok-deep: #B5CC9E;
-  --ok-quiet: #1D2B22;
-  --warn: #EBCB8B;
+  --ok: #8EB889;
+  --ok-deep: #A5CBA1;
+  --ok-quiet: #1E2B20;
+  --warn: #DFBE7D;
   --warn-quiet: #2D2618;
   --idle: #434C5E;
   --idle-quiet: #252A34;
-  --err: #BF616A;
+  --err: #D87780;
   --err-quiet: #2E1D21;
 
   --code-bg: #1B1F27;
 
-  --seg-active: #333A48;
+  --seg-active: #2B313F;
 
   --sh-1: 0 1px 2px rgb(0 0 0 / 22%);
   --sh-card: 0 1px 2px rgb(0 0 0 / 26%);
@@ -464,7 +464,7 @@ a { color: inherit; text-decoration: none; }
 
 button {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-  height: 29px;
+  height: 32px;
   border: 0; border-radius: var(--r-control);
   padding: 0 13px; font: inherit; font-size: 12.5px; font-weight: 500;
   background: var(--card); color: var(--text);
@@ -492,7 +492,7 @@ button.icon:hover { background: var(--hover); color: var(--text); }
 
 input[type='text'], input[type='number'], textarea, select {
   width: 100%;
-  height: 29px;
+  height: 32px;
   padding: 0 10px;
   border: 0.5px solid var(--line-strong);
   border-radius: var(--r-control);

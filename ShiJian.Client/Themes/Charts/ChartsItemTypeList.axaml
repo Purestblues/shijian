@@ -84,7 +84,7 @@
             <ControlTemplate>
                 <!-- 扁平行：底部 1px 极淡发丝线，无圆角无阴影（相邻行由 BorderThickness 共享一条线） -->
                 <Border x:Name="RowBorder" BorderBrush="{DynamicResource DividerSubtleBrush}" BorderThickness="0,0,0,1"
-                        Padding="8,8" Background="{TemplateBinding Background}">
+                        Padding="8,6" Background="{TemplateBinding Background}">
                 <Grid>
                     <Border x:Name="SelectionAccent"
                             IsVisible="False"
@@ -148,11 +148,11 @@
                                             <Setter Property="Template">
                                                 <ControlTemplate>
                                                     <Border BorderBrush="Transparent"
-                                                            BorderThickness="2" x:Name="Border"
+                                                            BorderThickness="0" x:Name="Border"
                                                             x:DataType="model:ChartBadgeModel"
                                                             Background="{Binding Color,Converter={StaticResource HextoColorConverter}}"
-                                                            Margin="5,0,0,0" Padding="6,4"
-                                                            CornerRadius="6">
+                                                            Margin="5,0,0,0" Padding="6,2"
+                                                            CornerRadius="4">
                                                         <ContentPresenter VerticalAlignment="Center"
 
                                                                           ContentTemplate="{TemplateBinding ContentTemplate}"
@@ -176,7 +176,7 @@
 
                                             <WrapPanel Orientation="Horizontal">
                                                 <Border>
-                                                    <TextBlock Text="{Binding Name}" FontSize="10"
+                                                    <TextBlock Text="{Binding Name}" FontSize="11"
                                                                Foreground="{Binding TextColor,Converter={StaticResource HextoColorConverter}}" />
                                                 </Border>
 
@@ -191,9 +191,9 @@
                                 <base:RatioBar
                                     x:Name="ValueBlockObj"
                                     Grid.Column="0"
-                                    Height="3"
-                                    MinWidth="3"
-                                    CornerRadius="1.5"
+                                    Height="4"
+                                    MinWidth="4"
+                                    CornerRadius="2"
                                     BarBrush="{Binding EffectiveBarBrush, RelativeSource={RelativeSource TemplatedParent}}"
                                     VerticalAlignment="Center" />
 

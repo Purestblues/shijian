@@ -6,8 +6,8 @@
     <ControlTheme x:Key="{x:Type select:TabOption}" TargetType="select:TabOption">
         <Setter Property="Background" Value="{DynamicResource HoverBackgroundTransparentBrush}" />
         <Setter Property="Foreground" Value="{DynamicResource TabOptionTextBrush}" />
-        <Setter Property="Padding" Value="12,6" />
-        <Setter Property="CornerRadius" Value="{StaticResource RadiusSmall}" />
+        <Setter Property="Padding" Value="11,4" />
+        <Setter Property="CornerRadius" Value="{StaticResource RadiusXs}" />
         <Setter Property="HorizontalAlignment" Value="Center" />
         <Setter Property="VerticalAlignment" Value="Center" />
 

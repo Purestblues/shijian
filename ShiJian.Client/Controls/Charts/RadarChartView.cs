@@ -133,7 +133,7 @@ public class RadarChartView : TemplatedControl
 
         var radar = new RadarChart
         {
-            Labels = list.Select(x => x.Name.Length > 4 ? x.Name[..4] : x.Name).ToList(),
+            Labels = list.Select(x => x.Name.Length > 6 ? x.Name[..5] + "…" : x.Name).ToList(),
             Values = currentValues,
             CompareValues = compareValues,
             MaxValue = maxValue

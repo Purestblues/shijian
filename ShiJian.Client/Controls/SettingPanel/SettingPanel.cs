@@ -295,11 +295,10 @@ public class SettingPanel : TemplatedControl
     {
         if (configList == null || configList.Count == 0) return;
         var itemContainer = new StackPanel();
-        itemContainer.Spacing = 8;
+        itemContainer.Spacing = 0;
 
         var sortList = configList.OrderBy(m => m.Attribute.Index).ToList();
-        var itemCornerRadius =
-            ((CornerRadius?)Application.Current?.FindResource("RadiusMedium")) ?? new CornerRadius(8);
+        var addedCount = 0;
         for (var i = 0; i < sortList.Count; i++)
         {
             var config = sortList[i];
@@ -307,10 +306,22 @@ public class SettingPanel : TemplatedControl
             var control = RenderConfigItem(config.Attribute, config.PropertyInfo);
             if (control != null)
             {
+                if (addedCount > 0)
+                {
+                    var divider = new Border
+                    {
+                        Height = 1,
+                        Margin = new Thickness(20, 0),
+                        Background = SpliteLineBrush ?? (Application.Current?.FindResource("DividerSubtleBrush") as IBrush)
+                    };
+                    itemContainer.Children.Add(divider);
+                }
+
                 if (control is SettingPanelItem item)
-                    item.CornerRadius = itemCornerRadius;
+                    item.CornerRadius = new CornerRadius(0);
 
                 itemContainer.Children.Add(control);
+                addedCount++;
             }
         }
 
@@ -321,14 +332,14 @@ public class SettingPanel : TemplatedControl
     private StackPanel GetCreateGroupContainer(Control item, string groupName = null)
     {
         var container = new StackPanel();
-        container.Margin = new Thickness(0, 8, 0, 16);
+        container.Margin = new Thickness(0, 8, 0, 18);
         if (groupName != null)
         {
             var groupNameControl = new TextBlock();
             groupNameControl.Text = groupName;
-            groupNameControl.FontSize = 13;
+            groupNameControl.FontSize = 12;
             groupNameControl.FontWeight = FontWeight.SemiBold;
-            groupNameControl.Margin = new Thickness(4, 0, 0, 8);
+            groupNameControl.Margin = new Thickness(2, 0, 0, 8);
             groupNameControl.Foreground = (IBrush)Application.Current?.FindResource("SettingGroupTitleBrush");
             container.Children.Add(groupNameControl);
         }
@@ -336,10 +347,13 @@ public class SettingPanel : TemplatedControl
         var border = new Border();
         border.Background = Background;
         border.CornerRadius =
-            ((CornerRadius?)Application.Current?.FindResource("RadiusMedium")) ?? new CornerRadius(8);
+            ((CornerRadius?)Application.Current?.FindResource("RadiusMedium")) ?? new CornerRadius(10);
         border.BorderBrush = BorderBrush;
         border.BorderThickness = new Thickness(1);
-        border.Padding = new Thickness(12);
+        border.Padding = new Thickness(0);
+        border.ClipToBounds = true;
+        if (Application.Current?.FindResource("ElevationCard") is BoxShadows cardShadow)
+            border.BoxShadow = cardShadow;
         border.Child = item;
 
         container.Children.Add(border);

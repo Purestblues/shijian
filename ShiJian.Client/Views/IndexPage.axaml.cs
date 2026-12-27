@@ -128,6 +128,11 @@ public partial class IndexPage : UserControl
             Grid.SetColumnSpan(HeroHighlightsGrid, 1);
             HeroHighlightsGrid.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Right;
             HeroHighlightsGrid.Margin = new Thickness(0);
+            if (TopEntityHighlightBorder != null)
+            {
+                TopEntityHighlightBorder.BorderThickness = new Thickness(1, 0, 0, 0);
+                TopEntityHighlightBorder.Padding = new Thickness(16, 2, 0, 2);
+            }
         }
         else
         {
@@ -136,6 +141,11 @@ public partial class IndexPage : UserControl
             Grid.SetColumnSpan(HeroHighlightsGrid, 3);
             HeroHighlightsGrid.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left;
             HeroHighlightsGrid.Margin = new Thickness(0, 6, 0, 0);
+            if (TopEntityHighlightBorder != null)
+            {
+                TopEntityHighlightBorder.BorderThickness = new Thickness(0);
+                TopEntityHighlightBorder.Padding = new Thickness(0, 2, 0, 2);
+            }
         }
     }
 
