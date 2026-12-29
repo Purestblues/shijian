@@ -3,8 +3,10 @@ using Avalonia.Headless;
 using Avalonia.Markup.Xaml.Styling;
 using Avalonia.Themes.Simple;
 using System;
+using Xunit;
 
 [assembly: AvaloniaTestApplication(typeof(ShiJian.Tests.TestAppBuilder))]
+[assembly: CollectionBehavior(DisableTestParallelization = true)]
 
 namespace ShiJian.Tests;
 
